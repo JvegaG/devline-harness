@@ -1,0 +1,41 @@
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+import { fail } from './args.mjs';
+import { runCommand } from './exec.mjs';
+import { changedFingerprint, fingerprint } from './fingerprint.mjs';
+import { changedSince, snapshot } from './snapshot.mjs';
+
+/**
+ * Copia para quien revisa sin garantizar que solo lee, con lo mismo que hay en `dir` aunque no esté en un commit.
+ * Tiene su propio `.git`: un worktree comparte ramas, configuración y hooks, y desde él se podrían cambiar los del original.
+ */
+export function createDisposableCopy(dir, scratch) {
+  const tree = snapshot(dir) ?? fail(`git no puede leer ${dir}: quien no garantiza solo lectura no puede revisar ahí`);
+  const git = (...args) => runCommand('git', args, dir).trim();
+  const root = git('rev-parse', '--show-toplevel');
+  const author = ['-c', 'user.name=harness', '-c', 'user.email=harness@example.invalid', '-c', 'commit.gpgsign=false'];
+  const commit = git(...author, 'commit-tree', tree, ...headOf(git), '-m', 'copia para revisar');
+
+  const copy = join(scratch, 'copia');
+  mkdirSync(copy);
+  const inCopy = (...args) => runCommand('git', args, copy);
+  inCopy('init', '-q', '--template=', '-b', 'copia-para-revisar', `--object-format=${git('rev-parse', '--show-object-format')}`);
+  // Los objetos se leen del original sin copiarlos; lo nuevo se escribe solo en la copia.
+  mkdirSync(join(copy, '.git', 'objects', 'info'), { recursive: true });
+  writeFileSync(join(copy, '.git', 'objects', 'info', 'alternates'), `${resolve(dir, git('rev-parse', '--git-path', 'objects'))}\n`);
+  inCopy('fetch', '-q', root, '+refs/*:refs/*');
+  inCopy('checkout', '-q', '--detach', commit);
+  mkdirSync(join(copy, '.git', 'info'), { recursive: true });
+  appendFileSync(join(copy, '.git', 'info', 'exclude'), '.harness-out/\n');
+
+  const before = fingerprint(root);
+  return {
+    dir: join(copy, git('rev-parse', '--show-prefix')),
+    changes: () => [...new Set([...(changedSince(copy, tree) ?? ['(git ya no puede leer la copia)']), ...changedFingerprint(before, fingerprint(root))])],
+  };
+}
+
+function headOf(git) {
+  try { return ['-p', git('rev-parse', '--verify', '-q', 'HEAD')]; } catch { return []; }
+}
