@@ -1,0 +1,33 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { deepMerge } from './merge.mjs';
+import { DATA_DIR, HARNESS_DIR } from './paths.mjs';
+
+const kindOf = (value) => (Array.isArray(value) ? 'lista' : value === null ? 'null' : typeof value);
+
+/** Lo que el usuario cambia tiene que existir en la política y ser del mismo tipo: un umbral mal escrito dejaría de exigirse. */
+function problemsOf(base, own, path = '') {
+  if (kindOf(base) !== kindOf(own)) return [`«${path || 'policy.json'}» debe ser ${kindOf(base)}`];
+  if (kindOf(base) !== 'object') return [];
+  return Object.keys(own).flatMap((key) => {
+    const at = path ? `${path}.${key}` : key;
+    return Object.hasOwn(base, key) ? problemsOf(base[key], own[key], at) : [`«${at}» no existe`];
+  });
+}
+
+function parse(path) {
+  try { return JSON.parse(readFileSync(path, 'utf8')); } catch (error) { throw new Error(`política rota: ${path} (${error.message})`); }
+}
+
+/** El `policy.json` del usuario solo lleva lo que cambia; el resto sigue viniendo del harness. */
+export function loadPolicy() {
+  if (process.env.HARNESS_POLICY) return parse(process.env.HARNESS_POLICY);
+  const base = parse(join(HARNESS_DIR, 'policy.json'));
+  const path = join(DATA_DIR, 'policy.json');
+  if (!existsSync(path)) return base;
+  const own = parse(path);
+  const problems = problemsOf(base, own);
+  if (problems.length) throw new Error(`política rota: ${path} (${problems.join('; ')})`);
+  return deepMerge(base, own);
+}

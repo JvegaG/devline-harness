@@ -6,9 +6,9 @@ import { deferralStatus, deferrals, findingsById, fixedInOwnPr, inheritedBy, par
 import { POLICY, append, readEvents, samePr, stableFraction, withLedger } from '../lib/ledger.mjs';
 import { isCommitHash } from '../lib/pull-request.mjs';
 import { reportProblems } from '../lib/review-report.mjs';
+import { repoIdentity } from '../lib/repo-identity.mjs';
 import { showFinding } from '../lib/show.mjs';
 import { modelOf, reviewerOf, severityOf } from '../lib/vocabulary.mjs';
-import { loadProfile } from '../profile.mjs';
 
 const newId = () => randomUUID().slice(0, 8);
 
@@ -143,7 +143,7 @@ export const findingCommands = {
     const finding = findingsById(readEvents()).get(positional[0]);
     if (!finding) fail('uso: show <id> [--dir <repo>] (hallazgo existente)');
     const dir = flags.dir ?? process.cwd();
-    if (!flags.dir && loadProfile(dir).repo !== finding.repo) fail(`el hallazgo es de ${finding.repo} y esta carpeta es de otro repo: show ${finding.id} --dir <carpeta de ${finding.repo}>`);
+    if (repoIdentity(dir).repo !== finding.repo) fail(`el hallazgo es de ${finding.repo} y esta carpeta es de otro repo: show ${finding.id} --dir <carpeta de ${finding.repo}>`);
     console.log(showFinding({ finding, dir, tolerance: POLICY.autoLabel.lineTolerance }));
   },
 

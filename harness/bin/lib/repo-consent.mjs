@@ -17,16 +17,16 @@ export const needsConsent = (rules) => Object.keys(rules).some((key) => !PROTECT
 export const protectionsIn = (rules) => Object.fromEntries(PROTECTIONS.filter((key) => rules[key]).map((key) => [key, rules[key]]));
 
 /** Cambia con cualquier regla, y también si en la misma carpeta hay ahora otro repo. */
-export const fingerprint = ({ remote, rules }) => sha256(JSON.stringify({ remote, rules }));
+export const fingerprint = ({ origin, rules }) => sha256(JSON.stringify({ origin, rules }));
 
-export function isTrusted({ repoKey, remote, rules }) {
+export function isTrusted({ repoKey, origin, rules }) {
   const file = consentFile(repoKey);
-  return !needsConsent(rules) || (existsSync(file) && readFileSync(file, 'utf8').trim() === fingerprint({ remote, rules }));
+  return !needsConsent(rules) || (existsSync(file) && readFileSync(file, 'utf8').trim() === fingerprint({ origin, rules }));
 }
 
-export function trust({ repoKey, remote, rules }) {
+export function trust({ repoKey, origin, rules }) {
   mkdirSync(TRUST_DIR, { recursive: true, mode: 0o700 });
   const draft = `${consentFile(repoKey)}.${process.pid}`;
-  writeFileSync(draft, `${fingerprint({ remote, rules })}\n`, { mode: 0o600 });
+  writeFileSync(draft, `${fingerprint({ origin, rules })}\n`, { mode: 0o600 });
   renameSync(draft, consentFile(repoKey));
 }

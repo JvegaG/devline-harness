@@ -1,4 +1,5 @@
 import { changedPositions } from './patch.mjs';
+import { fail } from './args.mjs';
 import { runCommand } from './exec.mjs';
 
 const CONTEXT_LINES = 3;
@@ -11,6 +12,10 @@ function fileAt(exec, dir, file, ref) {
   } catch {
     return null;
   }
+}
+
+function hasCommit(exec, dir, sha) {
+  try { exec('git', ['cat-file', '-e', `${sha}^{commit}`], dir); return true; } catch { return false; }
 }
 
 function excerpt(lines, line) {
@@ -31,6 +36,7 @@ function relevantFixes(exec, dir, commits, finding, tolerance) {
 
 export function showFinding({ finding, dir, tolerance, exec = runCommand }) {
   const info = JSON.parse(exec('gh', ['pr', 'view', String(finding.pr), '--json', 'commits'], dir));
+  if (finding.sha && !info.commits.some(({ oid }) => oid === finding.sha) && !hasCommit(exec, dir, finding.sha)) fail(`el PR #${finding.pr} de esta carpeta no tiene el commit revisado (${finding.sha.slice(0, 8)}): es de otro repo que se llama igual`);
   const reviewTs = Date.parse(finding.ts);
   const reviewed = info.commits.filter((c) => Date.parse(c.committedDate) <= reviewTs).at(-1);
   const later = info.commits.filter((c) => Date.parse(c.committedDate) > reviewTs);

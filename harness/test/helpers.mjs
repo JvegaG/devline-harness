@@ -28,9 +28,6 @@ export function createRepo({ name = 'demo', main = 'main' } = {}) {
   return { dir, git, write, commit, sha: (ref = 'HEAD') => git('rev-parse', ref), read: (file) => readFileSync(join(dir, file), 'utf8') };
 }
 
-// Las pruebas nunca leen ni escriben los datos de quien las lanza.
-for (const key of ['HARNESS_DATA_DIR', 'HARNESS_LEDGER', 'HARNESS_POLICY']) delete process.env[key];
-
 /** `trust.mjs` tal como se usa, con su ledger propio y un `gh` y un Codex de mentira. */
 export function createCli({ events = [], gh = {} } = {}) {
   const home = newDir();
@@ -53,6 +50,7 @@ process.stdout.write(typeof answers[key] === 'string' ? answers[key] : JSON.stri
 `);
   chmodSync(join(bin, 'gh'), 0o755);
   const env = { ...process.env, HOME: home, NVM_DIR: join(home, 'sin-nvm'), PATH: `${bin}:${process.env.PATH}`, HARNESS_LEDGER: ledger, HARNESS_CODEX_DIR: join(home, 'codex'), HARNESS_QUOTA_FILE: join(home, 'quota.json') };
+  delete env.HARNESS_DATA_DIR;
   const call = (cmd, args, options) => spawnSync(cmd, args, { env, encoding: 'utf8', ...options });
   return {
     home, env,

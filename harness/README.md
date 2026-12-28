@@ -18,4 +18,4 @@ Reglas que vienen del entorno del dueño y no del harness (aplícalas solo si el
 
 Pruebas del propio harness: `cd harness && node --test test/*.test.mjs`. Después de cada merge: `trust.mjs sweep --dir <repo>`.
 
-Tus datos no están en este repo: mediciones (`ledger/`), lecciones (`lessons/<dueño>/<repo>.md`), perfiles (`profiles/<dueño>/<repo>.json`), cambios a la política (`policy.json`, solo con lo que cambies) y archivos aceptados (`trusted/`) viven en `~/.local/share/devline-harness/`. `HARNESS_DATA_DIR` cambia esa carpeta. Lo que se puede borrar (logs, encargos, worktrees) está en `~/.cache/devline-harness/`.
+Tus datos no están en este repo: mediciones (`ledger/`), lecciones (`lessons/<servidor>/<dueño>/<repo>.md`), perfiles (`profiles/<servidor>/<dueño>/<repo>.json`), cambios a la política (`policy.json`, solo con lo que cambies; las listas se suman a las del harness) y archivos aceptados (`trusted/`) viven en `~/.local/share/devline-harness/`. `HARNESS_DATA_DIR` cambia esa carpeta. Lo que se puede borrar (logs, encargos, worktrees) está en `~/.cache/devline-harness/`.

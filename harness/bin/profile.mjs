@@ -1,35 +1,20 @@
 #!/usr/bin/env node
 // Perfil de un repo para el harness: detecta stacks y puertas, y lo mezcla con overrides opcionales.
 // uso: profile.mjs [dir] [--json]
-//   overrides (el último gana): <datos>/profiles/<dueño>/<repo>.json  →  <repo>/.harness.json
+//   overrides (el último gana): <datos>/profiles/<servidor>/<dueño>/<repo>.json  →  <repo>/.harness.json
 //   --trust <huella>: acepta <repo>/.harness.json; hasta entonces solo vale lo que añade revisión humana
 import { existsSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
-import { execSync } from 'node:child_process';
+import { join } from 'node:path';
 
 import { isMain } from './lib/is-main.mjs';
-import { DATA_DIR } from './lib/paths.mjs';
+import { deepMerge } from './lib/merge.mjs';
 import { readRules } from './lib/profile-rules.mjs';
 import { fingerprint, isTrusted, needsConsent, protectionsIn, trust } from './lib/repo-consent.mjs';
+import { personalFile, repoIdentity } from './lib/repo-identity.mjs';
 import { detectStacks, otherStack, testPatternsOf } from './lib/stacks.mjs';
-import { shellQuote, visible } from './lib/visible.mjs';
+import { safeJson, shellQuote, visible } from './lib/visible.mjs';
 
 const REPO_FILE = '.harness.json';
-
-function gitRoot(dir) {
-  try { return execSync('git rev-parse --show-toplevel', { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); }
-  catch { return resolve(dir); }
-}
-
-function deepMerge(a, b) {
-  if (Array.isArray(a) && Array.isArray(b)) return [...new Set([...a, ...b])];
-  if (a && b && typeof a === 'object' && typeof b === 'object') {
-    const out = { ...a };
-    for (const [k, v] of Object.entries(b)) out[k] = k in a ? deepMerge(a[k], v) : v;
-    return out;
-  }
-  return b ?? a;
-}
 
 /** Un stack del perfil corrige al detectado en la misma carpeta; uno de otra carpeta se añade. */
 function mergeStacks(detected, overrides) {
@@ -42,16 +27,6 @@ function applyProfile(profile, { stacks, ...rest }) {
   return { ...deepMerge(profile, rest), stacks: stacks ? mergeStacks(profile.stacks, stacks) : profile.stacks };
 }
 
-// Un worktree puede llamarse de cualquier forma: el repo es la carpeta que guarda el .git común.
-function mainFolder(root) {
-  try {
-    const common = execSync('git rev-parse --path-format=absolute --git-common-dir', { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
-    return basename(common) === '.git' ? dirname(common) : root;
-  } catch {
-    return root;
-  }
-}
-
 /** `.harness.json` viene con el repo y lo pudo escribir cualquiera: hasta que el usuario lo acepta, solo puede proteger más. */
 function applyRepoRules(profile, rules) {
   const trusted = isTrusted({ ...profile, rules });
@@ -59,31 +34,14 @@ function applyRepoRules(profile, rules) {
   return { ...merged, alwaysHumanRepo: profile.alwaysHumanRepo || merged.alwaysHumanRepo, pendingRules: trusted ? null : rules };
 }
 
-/** Sin usuario ni clave: hay quien guarda el token en la URL. */
-function remoteUrl(root) {
-  try { return execSync('git remote get-url origin', { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim().replace(/^(\w+:\/\/)[^/@]*@/, '$1'); } catch { return null; }
-}
-
-const REMOTE_NAME = /(?:^|[/:])([\w.-]+)\/([\w.-]+?)(?:\.git)?\/*$/;
-
-/** Dos repos que se llaman igual no comparten perfil ni lecciones: van por dueño. */
-function personalFile(kind, name, remote) {
-  const owner = REMOTE_NAME.exec(remote ?? '')?.[1];
-  return join(DATA_DIR, kind, ...(owner && !/^\.+$/.test(owner) ? [owner] : []), name);
-}
-
 export function loadProfile(dir = process.cwd()) {
-  const root = gitRoot(dir);
-  const repoKey = mainFolder(root);
-  const folder = basename(repoKey);
-  const remote = remoteUrl(root);
-  // Para GitHub y para el ledger el repo se llama como en el remoto, aunque la carpeta tenga otro nombre.
-  const repo = remote ? basename(remote.replace(/\/+$/, ''), '.git') : folder;
+  const identity = repoIdentity(dir);
+  const { root } = identity;
   const stacks = detectStacks(root);
   const langCount = {};
   for (const s of stacks) langCount[s.lang] = (langCount[s.lang] ?? 0) + 1;
   const base = {
-    repo, root, repoKey, remote,
+    ...identity,
     primaryLang: Object.entries(langCount).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'unknown',
     stacks,
     testPatterns: testPatternsOf(stacks),
@@ -93,11 +51,11 @@ export function loadProfile(dir = process.cwd()) {
     ticket: { inProgressCmd: null, branchFrom: 'main' },
     acceptance: { baseUrl: null, startCmd: null, notes: null },
     docs: { dir: null, kb: null },
-    lessons: personalFile('lessons', `${repo}.md`, remote),
+    lessons: personalFile('lessons', '.md', identity),
     pendingRules: null,
     source: ['detección'],
   };
-  const own = personalFile('profiles', `${repo}.json`, remote);
+  const own = personalFile('profiles', '.json', identity);
   const ownRules = readRules(own);
   const personal = ownRules ? { ...applyProfile(base, ownRules), source: [...base.source, own] } : base;
   const shared = join(root, REPO_FILE);
@@ -116,10 +74,10 @@ function trustRepo(profile, given) {
   return say(`Aceptado el ${REPO_FILE} de ${profile.repoKey}. Si cambia, se vuelve a preguntar.`);
 }
 
-function printPending({ root, remote, pendingRules: rules }) {
+function printPending({ root, origin, pendingRules: rules }) {
   console.log(`\n⚠ Este repo trae reglas propias en ${REPO_FILE} y NO se usan hasta que el usuario las vea y las acepte:`);
-  JSON.stringify(rules, null, 2).split('\n').forEach((line) => say(`  | ${line}`));
-  say(`Si dice que sí: profile.mjs ${shellQuote(root)} --trust ${fingerprint({ remote, rules })}`);
+  safeJson(rules).split('\n').forEach((line) => say(`  | ${line}`));
+  say(`Si dice que sí: profile.mjs ${shellQuote(root)} --trust ${fingerprint({ origin, rules })}`);
 }
 
 function printProfile(p) {
@@ -147,7 +105,7 @@ function main(args) {
   const given = trustAt < 0 ? null : args.splice(trustAt, 2)[1] ?? '';
   const profile = loadProfile(args.find((a) => !a.startsWith('--')) ?? process.cwd());
   if (given !== null) return trustRepo(profile, given);
-  return args.includes('--json') ? console.log(JSON.stringify(profile, null, 2)) : printProfile(profile);
+  return args.includes('--json') ? console.log(safeJson(profile)) : printProfile(profile);
 }
 
 if (isMain(import.meta.url)) {

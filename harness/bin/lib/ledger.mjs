@@ -1,22 +1,11 @@
 import { closeSync, existsSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { DATA_DIR, HARNESS_DIR } from './paths.mjs';
+import { DATA_DIR } from './paths.mjs';
+import { loadPolicy } from './policy.mjs';
 
 export const DAY = 86_400_000;
 export const LEDGER = process.env.HARNESS_LEDGER ?? join(DATA_DIR, 'ledger', 'events.jsonl');
-
-const readPolicy = (path) => JSON.parse(readFileSync(path, 'utf8'));
-
-/** El `policy.json` del usuario solo lleva lo que cambia; el resto sigue viniendo del harness. */
-function loadPolicy() {
-  const base = readPolicy(process.env.HARNESS_POLICY ?? join(HARNESS_DIR, 'policy.json'));
-  const path = join(DATA_DIR, 'policy.json');
-  const own = !process.env.HARNESS_POLICY && existsSync(path) ? readPolicy(path) : {};
-  const isGroup = (value) => value && typeof value === 'object' && !Array.isArray(value);
-  return { ...base, ...Object.fromEntries(Object.entries(own).map(([key, value]) => [key, isGroup(value) && isGroup(base[key]) ? { ...base[key], ...value } : value])) };
-}
-
 export const POLICY = loadPolicy();
 
 const LOCK = `${LEDGER}.lock`;
@@ -93,17 +82,6 @@ export function readEvents() {
 }
 
 export const samePr = (event, repo, pr) => event.repo === repo && String(event.pr) === String(pr);
-
-export function globToRegex(glob) {
-  const re = glob
-    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*\*\//g, '\u0000')
-    .replace(/\*\*/g, '\u0001')
-    .replace(/\*/g, '[^/]*')
-    .replace(/\u0000/g, '(?:.*/)?')
-    .replace(/\u0001/g, '.*');
-  return new RegExp(`^${re}$`);
-}
 
 export function stableFraction(id) {
   let hash = 0;
