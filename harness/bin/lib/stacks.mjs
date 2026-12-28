@@ -1,6 +1,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+import { shellQuote } from './visible.mjs';
+
 const SKIP = new Set(['node_modules', '.git', 'dist', 'build', 'target', '.next', '.venv', 'venv', 'vendor', 'coverage', '.turbo']);
 const MANIFESTS = ['package.json', 'Cargo.toml', 'pyproject.toml', 'requirements.txt', 'go.mod', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'composer.json', 'Gemfile'];
 
@@ -143,7 +145,7 @@ function looseStack(root) {
     dir: '.', lang: 'infra', kind: 'infra', pm: null,
     gates: {
       install: null, typecheck: null,
-      lint: [compose && `docker compose -f '${compose.replaceAll("'", "'\\''")}' config -q`, shell && 'shellcheck $(git ls-files "*.sh")'].filter(Boolean).join(' && ') || null,
+      lint: [compose && `docker compose -f ${shellQuote(compose)} config -q`, shell && 'shellcheck $(git ls-files "*.sh")'].filter(Boolean).join(' && ') || null,
       test: testFiles.some((f) => /\.(c|m)?js$/.test(f)) ? `node --test ${testDir}/` : testFiles.some((f) => f.endsWith('.bats')) ? `bats ${testDir}` : testFiles.some((f) => f.endsWith('.py')) ? `pytest -q ${testDir}` : null,
       e2e: null, format: null, mutation: null,
     },

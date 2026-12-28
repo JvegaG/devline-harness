@@ -17,7 +17,7 @@ fi
 
 link() {
   local from="$1" to="$2"
-  if [ -L "$to" ] && [ "$(readlink "$to")" = "$from" ]; then return; fi
+  if [ "$from" -ef "$to" ]; then return; fi
   if [ -e "$to" ] || [ -L "$to" ]; then mv "$to" "$to.bak-$stamp"; warn "existía $to: guardado como $to.bak-$stamp"; fi
   ln -s "$from" "$to"
 }

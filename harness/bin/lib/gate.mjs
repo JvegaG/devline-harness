@@ -1,16 +1,17 @@
-import { POLICY, globToRegex, samePr } from './ledger.mjs';
+import { matchesGlob } from './glob.mjs';
+import { POLICY, samePr } from './ledger.mjs';
 import { levelOf } from './stats.mjs';
 import { JUDGES, familyOf } from './vocabulary.mjs';
 
 export function sensitiveFiles(files, extraGlobs = []) {
-  const include = [...POLICY.alwaysHuman, ...extraGlobs].map(globToRegex);
-  const except = (POLICY.alwaysHumanExcept ?? []).map(globToRegex);
-  return files.filter((f) => include.some((re) => re.test(f)) && !except.some((re) => re.test(f)));
+  const include = [...POLICY.alwaysHuman, ...extraGlobs];
+  const except = POLICY.alwaysHumanExcept ?? [];
+  return files.filter((file) => include.some((glob) => matchesGlob(glob, file)) && !except.some((glob) => matchesGlob(glob, file)));
 }
 
 export function measureSize(files) {
-  const exclude = (POLICY.sizeExclude ?? []).map(globToRegex);
-  const counted = files.filter((f) => !exclude.some((re) => re.test(f.path)));
+  const exclude = POLICY.sizeExclude ?? [];
+  const counted = files.filter((f) => !exclude.some((glob) => matchesGlob(glob, f.path)));
   const lines = (list) => list.reduce((sum, f) => sum + f.additions + f.deletions, 0);
   return { lines: lines(counted), files: counted.length, rawLines: lines(files), rawFiles: files.length };
 }

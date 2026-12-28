@@ -14,7 +14,7 @@ Only the latest version receives fixes.
 
 ## Repositories you did not write
 
-A repository can include a `.harness.json` file with commands and rules. Nothing in it is used until you see the whole file and accept it, and you are asked again whenever it changes. The only exception is a rule that asks for more human review. Even an accepted file cannot remove a human review that your own profile requires.
+A repository can include a `.harness.json` file with commands and rules. Nothing in it is used until you see all its rules and accept them, and you are asked again whenever one changes. The only exception is a rule that asks for more human review. Even an accepted file cannot remove a human review that your own profile requires.
 
 ## Your data
 

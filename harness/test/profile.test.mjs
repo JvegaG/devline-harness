@@ -1,6 +1,7 @@
+import './isolate.mjs';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 
@@ -18,12 +19,14 @@ const fingerprintShown = () => /--trust (\w+)/.exec(show().stdout)?.[1];
 const accept = () => cli.run('profile.mjs', repo.dir, '--trust', fingerprintShown());
 const repoFile = (rules) => repo.write('.harness.json', typeof rules === 'string' ? rules : JSON.stringify(rules));
 const DATA = '.local/share/devline-harness';
-const saveOwn = (kind, name, content) => {
-  const file = join(cli.home, DATA, kind, basename(dirname(repo.git('remote', 'get-url', 'origin'))), name);
+const save = (path, content) => {
+  const file = join(cli.home, DATA, path);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, content);
   return file;
 };
+const useRemote = (url) => repo.git('remote', 'set-url', 'origin', url);
+const trustCli = (cwd, ...args) => spawnSync(process.execPath, [join(BIN, 'trust.mjs'), ...args], { cwd, env: cli.env, encoding: 'utf8' });
 
 test('perfil: el repo se llama como en GitHub, desde su carpeta y desde un worktree', () => {
   const worktree = join(newDir(), 'otra-carpeta');
@@ -93,7 +96,8 @@ test('reglas del repo: el permiso vale en sus worktrees, no en otro repo ni en o
 test('reglas del repo: puede pedir más revisión humana sin permiso, y nunca quitar la del usuario', () => {
   repoFile({ alwaysHuman: ['repo/**'] });
   assert.deepEqual([profile().alwaysHuman, profile().pendingRules], [['repo/**'], null]);
-  const ownFile = saveOwn('profiles', 'nombre-en-github.json', JSON.stringify({ alwaysHumanRepo: true, alwaysHuman: ['pagos/**'], ticket: { inProgressCmd: 'mi orden' } }));
+  useRemote('https://github.com/ana/demo.git');
+  const ownFile = save('profiles/github.com/ana/demo.json', JSON.stringify({ alwaysHumanRepo: true, alwaysHuman: ['pagos/**'], ticket: { inProgressCmd: 'mi orden' } }));
   repoFile({ alwaysHumanRepo: false, alwaysHuman: ['repo/**'], docs: { dir: 'docs' } });
   accept();
   const result = profile();
@@ -133,6 +137,9 @@ test('salida: un valor no puede fingir otra línea ni esconder texto', () => {
   repoFile({ acceptance: { baseUrl: 'http://x\nIn Progress: otra orden' }, ticket: { inProgressCmd: 'echo \u202e ok \u009b2K \u001b[2J' } });
   const before = show().stdout;
   accept();
+  const json = cli.run('profile.mjs', repo.dir, '--json').stdout;
+  assert.doesNotMatch(json, /[\u202e\u009b\u001b]/);
+  assert.equal(JSON.parse(json).ticket.inProgressCmd, 'echo \u202e ok \u009b2K \u001b[2J');
   for (const output of [before, show().stdout]) {
     assert.doesNotMatch(output, /^In Progress: otra orden/m);
     assert.doesNotMatch(output, /[\u202e\u009b\u001b]/);
@@ -140,7 +147,7 @@ test('salida: un valor no puede fingir otra línea ni esconder texto', () => {
 });
 
 test('salida: la orden de aceptar no ejecuta nada aunque la carpeta se llame con sintaxis de shell', () => {
-  const dir = join(newDir(), "it's $(touch colado)");
+  const dir = join(newDir(), "it's\t$(touch colado)\u202e\\x");
   mkdirSync(dir);
   writeFileSync(join(dir, '.harness.json'), JSON.stringify(REPO_RULES));
   const command = /Si dice que sí: profile\.mjs (.*)/.exec(show(dir).stdout)[1];
@@ -159,18 +166,66 @@ test('fuera de git, aceptar una carpeta no acepta otra', () => {
   assert.match(here(folders[1]).stdout, /NO se usan/);
 });
 
-test('perfil y lecciones propios: valen sin preguntar y no se comparten con otro repo del mismo nombre', () => {
-  saveOwn('profiles', 'nombre-en-github.json', JSON.stringify({ ticket: { inProgressCmd: 'mi orden' } }));
-  const lessons = saveOwn('lessons', 'nombre-en-github.md', '- una lección\n');
+test('perfil y lecciones propios: valen sin preguntar y son de un solo repo', () => {
+  useRemote('git@github.com:Ana/Demo.git');
+  save('profiles/github.com/ana/demo.json', JSON.stringify({ ticket: { inProgressCmd: 'mi orden' } }));
+  const lessons = save('lessons/github.com/ana/demo.md', '- una lección\n');
   assert.deepEqual([profile().ticket.inProgressCmd, profile().lessons], ['mi orden', lessons]);
-  const other = profile(createRepo({ name: 'nombre-en-github' }).dir);
-  assert.equal(other.ticket.inProgressCmd, null);
-  assert.notEqual(other.lessons, lessons);
+  for (const url of ['https://github.com/luis/demo.git', 'https://git.example/ana/demo.git', '/srv/ana/demo.git']) {
+    useRemote(url);
+    assert.equal(profile().ticket.inProgressCmd, null, url);
+    assert.notEqual(profile().lessons, lessons, url);
+  }
+  const folders = [newDir(), newDir()].map((dir) => join(dir, 'demo'));
+  folders.forEach((dir) => mkdirSync(dir));
+  assert.notEqual(profile(folders[0]).lessons, profile(folders[1]).lessons);
+});
+
+test('perfil: uno guardado con el nombre de antes no se ignora, porque quitaría sus protecciones', () => {
+  useRemote('https://github.com/ana/demo.git');
+  const old = save('profiles/demo.json', JSON.stringify({ alwaysHumanRepo: true }));
+  const { status, stderr } = show();
+  assert.equal(status, 1);
+  assert.ok(stderr.includes(old) && stderr.includes('profiles/github.com/ana/demo.json'), stderr);
 });
 
 test('perfil: la clave que alguien guarde en la URL del remoto no sale', () => {
-  repo.git('remote', 'set-url', 'origin', 'https://ana:clave-secreta@github.com/ana/demo.git');
-  assert.equal(profile().remote, 'https://github.com/ana/demo.git');
+  for (const url of ['https://ana:clave@github.com/ana/demo.git', 'https://ana:cla@ve@github.com/ana/demo.git', 'https://github.com/ana/demo.git?token=clave']) {
+    useRemote(url);
+    assert.equal(profile().remote, 'https://github.com/ana/demo.git');
+    assert.equal(profile().repo, 'demo');
+    assert.doesNotMatch(show().stdout, /clave|cla@/);
+  }
+});
+
+test('reglas del repo: sin remoto, otro repo que ocupe la misma carpeta no hereda el permiso', () => {
+  const dir = join(newDir(), 'demo');
+  const create = () => {
+    mkdirSync(dir);
+    spawnSync('git', ['init', '-q'], { cwd: dir });
+    writeFileSync(join(dir, '.harness.json'), JSON.stringify(REPO_RULES));
+  };
+  create();
+  cli.run('profile.mjs', dir, '--trust', /--trust (\w+)/.exec(show(dir).stdout)[1]);
+  assert.equal(profile(dir).ticket.inProgressCmd, 'mueve {N}');
+  renameSync(dir, `${dir}-antes`);
+  create();
+  assert.equal(profile(dir).ticket.inProgressCmd, null);
+});
+
+test('reglas del repo: un patrón de tests sin aceptar no esconde código a quien lo cuenta', () => {
+  const sha = repo.commit('src/a.ts', 'a();\nb();\n', 'código');
+  repo.commit('otro.ts', 'c();\n');
+  repoFile({ testPatterns: ['^src/'] });
+  const counted = () => trustCli(repo.dir, 'authors', '--repo', 'demo', '--pr', '1', '--by', `claude=${sha},${repo.sha()}`, '--dir', '.').stdout;
+  assert.match(counted(), /claude=3 /);
+  accept();
+  assert.match(counted(), /claude=1 /);
+});
+
+test('reglas del repo: un archivo de más de 64 KB se rechaza', () => {
+  repoFile({ docs: { kb: 'x'.repeat(70_000) } });
+  assert.match(show().stderr, /pasa de 64 KB/);
 });
 
 test('puertas: un gestor de paquetes inventado no llega a la orden', () => {
@@ -183,20 +238,38 @@ test('datos del usuario: una ruta relativa parte de su carpeta personal, no del 
   assert.ok(profile().lessons.startsWith(join(cli.home, 'datos')));
 });
 
-test('datos del usuario: su policy.json cambia solo lo que dice', () => {
-  const file = join(cli.home, DATA, 'policy.json');
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify({ push: { maxPerPr: 5 } }));
-  const { stdout } = spawnSync(process.execPath, ['--input-type=module', '-e', `import { POLICY } from ${JSON.stringify(join(BIN, 'lib', 'ledger.mjs'))}; console.log(POLICY.push.maxPerPr, POLICY.forge.maxIterations)`], { env: cli.env, encoding: 'utf8' });
-  assert.equal(stdout.trim(), '5 4');
+const policyAfter = (own) => {
+  save('policy.json', typeof own === 'string' ? own : JSON.stringify(own));
+  return spawnSync(process.execPath, ['--input-type=module', '-e', `import { POLICY } from ${JSON.stringify(join(BIN, 'lib', 'ledger.mjs'))}; console.log(JSON.stringify(POLICY))`], { env: cli.env, encoding: 'utf8' });
+};
+
+test('datos del usuario: su policy.json cambia solo lo que dice, también dentro de un nivel', () => {
+  const base = JSON.parse(readFileSync(join(BIN, '..', 'policy.json'), 'utf8'));
+  const policy = JSON.parse(policyAfter({ push: { maxPerPr: 5 }, levels: { N1: { minPrecision: 0.99 } }, alwaysHuman: ['pagos/**'] }).stdout);
+  assert.deepEqual(policy.push, { ...base.push, maxPerPr: 5 });
+  assert.deepEqual(policy.levels.N1, { ...base.levels.N1, minPrecision: 0.99 });
+  assert.deepEqual(policy.alwaysHuman, [...base.alwaysHuman, 'pagos/**']);
+});
+
+test('datos del usuario: una policy.json mal escrita se dice con su archivo y su campo, sin traza', () => {
+  for (const [own, message] of [['{', /política rota: .*policy\.json/], [{ levels: { N1: { minPrecision: '0.9' } } }, /levels\.N1\.minPrecision.*number/], [{ pusch: {} }, /«pusch» no existe/]]) {
+    policyAfter(own);
+    const { status, stderr } = trustCli(repo.dir, 'quota');
+    assert.equal(status, 1);
+    assert.match(stderr, message);
+    assert.doesNotMatch(stderr, /\n\s+at /);
+  }
 });
 
 test('show: desde la carpeta de otro repo pide la buena en vez de enseñar otro PR', () => {
-  const added = cli.trust('finding', '--agent', 'reviewer-gpt', '--repo', 'otro', '--lang', 'ts', '--pr', '1', '--model', 'gpt-6.2-astra', '--severity', 'low', '--title', 't');
-  assert.equal(added.status, 0, added.stderr);
-  const { status, stderr } = spawnSync(process.execPath, [join(BIN, 'trust.mjs'), 'show', cli.events()[0].id], { cwd: repo.dir, env: cli.env, encoding: 'utf8' });
-  assert.equal(status, 1);
-  assert.match(stderr, /es de otro y esta carpeta es de otro repo/);
+  const finding = (name) => cli.trust('finding', '--agent', 'reviewer-gpt', '--repo', name, '--lang', 'ts', '--pr', '1', '--model', 'gpt-6.2-astra', '--sha', 'a'.repeat(40), '--severity', 'low', '--title', 't');
+  finding('otro');
+  finding('nombre-en-github');
+  const [other, namesake] = cli.events().map(({ id }) => id);
+  assert.match(trustCli(repo.dir, 'show', other).stderr, /es de otro y esta carpeta es de otro repo/);
+  assert.match(trustCli(repo.dir, 'show', other, '--dir', '.').stderr, /es de otro repo/);
+  cli.file('gh.json', { 'pr view 1': { commits: [{ oid: 'b'.repeat(40), committedDate: '2026-12-01T00:00:00Z', messageHeadline: 'x' }] } });
+  assert.match(trustCli(repo.dir, 'show', namesake).stderr, /no tiene el commit revisado/);
 });
 
 test('install.sh: si el clon es ~/.claude, lo dice y no toca nada', () => {
