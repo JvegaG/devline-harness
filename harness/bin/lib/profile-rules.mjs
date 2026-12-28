@@ -12,7 +12,7 @@ function isPattern(value) {
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const TEXT = { ok: isText, is: 'a text' };
 const GLOB = { ok: (value) => isText(value) && value.length <= 200, is: 'a path of at most 200 characters' };
-const FLAG = { ok: (value) => typeof value === 'boolean', is: 'true o false' };
+const FLAG = { ok: (value) => typeof value === 'boolean', is: 'true or false' };
 const PATTERN = { ok: isPattern, is: 'a valid regular expression' };
 
 /** The only things a profile can say. The repo's identity, instructions and lessons do not come from here. */

@@ -11,7 +11,7 @@ const CONFIG_FILE = /\.(?:ya?ml|env|properties|ini|toml|conf|cfg|tfvars|sh)$|(?:
 const UNQUOTED = new RegExp(`${NAMED}${GIVES}${VALUE}\\s*(?:#.*)?$`, 'i');
 
 const SECRETS = [
-  ['clave privada', /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY/],
+  ['private key', /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY/],
   ['GitHub token', /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})/],
   ['Anthropic or OpenAI key', /\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{24,}/],
   ['AWS key', /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/],
@@ -19,7 +19,7 @@ const SECRETS = [
   ['Slack token', /\bxox[abprs]-[A-Za-z0-9-]{10,}/],
   ['npm token', /\bnpm_[A-Za-z0-9]{36}\b/],
   ['payment key', /\b(?:sk|rk)_live_[A-Za-z0-9]{16,}|\bpdl_live_[A-Za-z0-9_]{16,}/],
-  ['token JWT', /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
+  ['JWT token', /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/],
   ['password in a URL', /\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@'"`$<{]*:(?!(?:password|contraseña|pass|postgres|secret|user|test|x+|\*+)@)[^\s@'"`$<{]{6,}@(?!(?:localhost|127\.0\.0\.1)\b)/i],
   ['secret written in the code', new RegExp(`${NAMED}${GIVES}(["'\`])${VALUE}\\1`, 'i')],
   // In a command or in compose, in any file: `-e DB_PASSWORD=…`, `${DB_PASSWORD:-…}`.

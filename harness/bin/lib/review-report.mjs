@@ -1,4 +1,5 @@
 import { POLICY } from './ledger.mjs';
+import { withCurrentArea } from './security-areas.mjs';
 import { SEVERITIES } from './vocabulary.mjs';
 
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -53,6 +54,13 @@ function shapeProblems(report) {
 }
 
 const verdictProblems = (name, rows, field) => rows.map((row, index) => (typeof row[field] === 'boolean' ? null : `${name}[${index}]: ${field} is missing (true or false)`));
+
+/** The report with today's area names: it may have been written before the harness was in English. */
+export function withCurrentAreas(report) {
+  if (!isRow(report)) return report;
+  const { security, findings } = report;
+  return { ...report, ...(isList(security) && { security: security.map(withCurrentArea) }), ...(isList(findings) && { findings: findings.map(withCurrentArea) }) };
+}
 
 /** What the report lacks to be trusted. Empty if it is complete. */
 export function reportProblems(report) {

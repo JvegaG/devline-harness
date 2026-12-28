@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 
 import { DATA_DIR } from './paths.mjs';
 import { loadPolicy } from './policy.mjs';
+import { withCurrentArea } from './security-areas.mjs';
 import { canonicalModel } from './vocabulary.mjs';
 
 export const DAY = 86_400_000;
@@ -76,18 +77,12 @@ function parseLine(line, index) {
   try { return JSON.parse(line); } catch { throw new Error(`line ${index + 1} of the ledger is broken: ${LEDGER}`); }
 }
 
-/** Names the security areas had before the harness was in English. */
-const FORMER_AREAS = {
-  entradas: 'inputs', permisos: 'permissions', inyeccion: 'injection', secretos: 'secrets', 'datos-privados': 'private-data',
-  red: 'network', archivos: 'files', abuso: 'abuse', dependencias: 'dependencies', modelos: 'models',
-};
-
 export function readEvents() {
   return readLedger().split('\n')
     .map((line, index) => (line ? parseLine(line, index) : null))
     .filter(Boolean)
     .map((event) => (event.model ? { ...event, model: canonicalModel(event.model) } : event))
-    .map((event) => (Object.hasOwn(FORMER_AREAS, event.area ?? '') ? { ...event, area: FORMER_AREAS[event.area] } : event));
+    .map(withCurrentArea);
 }
 
 export const samePr = (event, repo, pr) => event.repo === repo && String(event.pr) === String(pr);
