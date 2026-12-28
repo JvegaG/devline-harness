@@ -1,6 +1,6 @@
 {
   "version": 3.2,
-  "notes": "Política GLOBAL y agnóstica del proyecto. Lo específico de cada repo (rutas sensibles extra, repo siempre humano, comando In Progress, URL de aceptación) va en ~/.local/share/devline-harness/profiles/<repo>.json o en <repo>/.harness.json; profile.mjs lo mezcla con la detección automática. autoMergeEnabled=false: /land solo informa.",
+  "notes": "Política GLOBAL y agnóstica del proyecto. Lo específico de cada repo (rutas sensibles extra, repo siempre humano, comando In Progress, URL de aceptación) va en ~/.local/share/devline-harness/profiles/<dueño>/<repo>.json o en <repo>/.harness.json; profile.mjs lo mezcla con la detección automática. autoMergeEnabled=false: /land solo informa.",
   "dataWindowDays": 90,
   "minRepoLabeled": 15,
   "recallConfidenceZ": 1.2816,

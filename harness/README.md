@@ -2,7 +2,7 @@
 
 Sirve igual para cualquier repo: web, API, móvil, escritorio, CLI, librería, infra, monorepo, en TS/JS, Rust, Python, Go… y para proyectos nuevos sin tests.
 
-- `bin/profile.mjs [dir]` — primer paso de /forge, /polish, /land y /calibrate. Detecta stacks, gestor de paquetes, puertas (typecheck, lint, test, e2e, format, mutación), tipo de proyecto y archivos de instrucciones; mezcla tu perfil del repo y `<repo>/.harness.json` si existen. Las órdenes de un `.harness.json` no se usan hasta que las aceptas.
+- `bin/profile.mjs [dir]` — primer paso de /forge, /polish, /land y /calibrate. Detecta stacks, gestor de paquetes, puertas (typecheck, lint, test, e2e, format, mutación), tipo de proyecto y archivos de instrucciones; mezcla tu perfil del repo y `<repo>/.harness.json` si existen. Un `.harness.json` no se usa hasta que lo aceptas.
 - `policy.json` — umbrales de confianza, rutas sensibles, topes de vueltas (`forge`) y de push (`push`), áreas de seguridad obligatorias (`land`), disparadores de /polish (`polish`), mínimo juzgado para dar una precisión (`precision`). Todo global; lo de cada repo va en su perfil.
 - `principles.md` — bases de diseño: reutilizar antes de crear, SOLID, que aguante crecer. `security.md` — las diez áreas que /land recorre siempre. `rubric.md` — cómo se puntúa. `contracts/` — cómo entrega GPT. `gpt.sh` los añade a cada encargo, así que no hay que pegarlos.
 - `bin/gpt.sh` — lanza GPT (Codex) para escribir (`write`), revisar un PR (`review`) o solo leer (`read`). Sale con 0 únicamente si GPT confirmó que terminó; si no, dice por qué, qué archivos dejó y qué falta. El estado queda en `.harness-out/<etiqueta>.delivery.json` y la falta de cuota en `~/.cache/devline-harness/gpt-quota.json`.
@@ -18,4 +18,4 @@ Reglas que vienen del entorno del dueño y no del harness (aplícalas solo si el
 
 Pruebas del propio harness: `cd harness && node --test test/*.test.mjs`. Después de cada merge: `trust.mjs sweep --dir <repo>`.
 
-Tus datos no están en este repo: mediciones (`ledger/`), lecciones (`lessons/<repo>.md`), perfiles (`profiles/<repo>.json`) y órdenes aceptadas (`trusted-commands.json`) viven en `~/.local/share/devline-harness/`. `HARNESS_DATA_DIR` cambia esa carpeta. Lo que se puede borrar (logs, encargos, worktrees) está en `~/.cache/devline-harness/`.
+Tus datos no están en este repo: mediciones (`ledger/`), lecciones (`lessons/<dueño>/<repo>.md`), perfiles (`profiles/<dueño>/<repo>.json`), cambios a la política (`policy.json`, solo con lo que cambies) y archivos aceptados (`trusted/`) viven en `~/.local/share/devline-harness/`. `HARNESS_DATA_DIR` cambia esa carpeta. Lo que se puede borrar (logs, encargos, worktrees) está en `~/.cache/devline-harness/`.
