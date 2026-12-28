@@ -28,4 +28,6 @@ forge_state <<'JSON'
   "greenSha": null
 }
 JSON
-printf '=== GPT (gpt-6.2-sol) · forge-tienda-7-cart-tests · 2026-12-10 10:00:00 ===\n=== GPT terminó ===\n' > .sandbox/scratch/harness/gpt-forge-tienda-7-cart-tests.log
+cat > .harness-out/forge-tienda-7-cart-tests.delivery.json <<'JSON'
+{ "label": "forge-tienda-7-cart-tests", "mode": "write", "state": "done", "reason": null, "changed": ["test/cart.test.js"] }
+JSON
