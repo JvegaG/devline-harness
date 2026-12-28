@@ -107,8 +107,8 @@ export const reviewCommands = {
     const { input, size, known } = gateInput(flags);
     const result = evaluateGate(input);
     if (flags.json) return console.log(JSON.stringify({ ...result, knownFailures: known ? known.split('\n') : [] }, null, 2));
-    if (known) console.log(known);
     console.log(verdictText(result, { pr: flags.pr, kind: flags.kind }));
+    if (known) console.log(known);
     if (size) console.log(`Tamaño: ${size.lines} líneas reales en ${size.files} archivos (brutas: ${size.rawLines} en ${size.rawFiles}; tests, lockfiles, generado, datos y docs no cuentan).\n${sourceText(size.source)}`);
   },
 

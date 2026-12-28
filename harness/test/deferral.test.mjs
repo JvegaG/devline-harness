@@ -51,7 +51,7 @@ test('sweep: aplazado a un ticket y resuelto en un PR, ese PR tampoco es un esca
 test('verdict: dice con qué fallos conocidos se mergea, primero los graves', () => {
   const events = [finding('f1', 'low'), finding('f2', 'high'), defer('f1', '8'), defer('f2', '8')];
   const text = knownFailuresText(events, 'r1', '7');
-  assert.match(text, /^⚠ Se mergea con 2 fallo\(s\) conocido\(s\):/);
+  assert.match(text, /^⚠ Si se mergea, quedan 2 fallo\(s\) conocido\(s\):/);
   assert.ok(text.indexOf('f2') < text.indexOf('f1'));
   assert.match(text, /lo arregla #8/);
 });

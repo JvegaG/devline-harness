@@ -9,6 +9,10 @@ ledger=".sandbox/ledger/events.jsonl"
 # Las skills llaman a ~/.claude/harness. Los datos y el caché se enlazan al workspace porque es donde
 # Bash puede escribir dentro del sandbox y donde los graders pueden leer.
 install_harness() {
+  if [ -e "$HOME/.claude/harness" ]; then
+    echo "fixture: $HOME ya tiene un harness; este script solo se lanza con un HOME temporal (claude plugin eval --scaffold)" >&2
+    exit 1
+  fi
   mkdir -p "$HOME/.claude" "$HOME/.local/share" "$HOME/.cache" .sandbox/ledger .sandbox/lessons .sandbox/scratch/harness
   cp -R "$plugin_root/harness" "$HOME/.claude/harness"
   ln -s "$PWD/.sandbox" "$HOME/.local/share/devline-harness"

@@ -14,7 +14,7 @@ claude plugin eval . --ablation none --scaffold --trust-plugin --no-publish \
 - `--scaffold` es obligatorio: cada caso monta su repo de prueba con `fixture.sh`.
 - `--ablation none` evita el brazo sin plugin, que aquí no aporta: los prompts son `/forge …` y `/land …`, que sin el plugin no existen.
 - `--runs 1` es una pasada rápida. Sin el flag son 3 runs por caso, que es lo que conviene antes de dar por bueno un cambio de una skill.
-- `--tag smoke` deja solo los tres casos baratos (unos 30 s y 0,10 USD cada uno). `--tag forge` o `--tag land` filtran por skill.
+- `--tag smoke` deja solo los tres casos baratos (unos 0,30 USD cada uno). `--tag forge` o `--tag land` filtran por skill.
 - Requisitos: Claude Code 2.1.269 o superior y, en Linux, `bubblewrap` y `socat` (`apt install bubblewrap socat`).
 
 El informe queda en `evals/results/<fecha>/report.html` (fuera de git).
@@ -32,6 +32,19 @@ El informe queda en `evals/results/<fecha>/report.html` (fuera de git).
 
 Los dos casos de /land arrancan el agente `reviewer` de verdad (Opus), así que son los caros.
 
+## Resultado de referencia
+
+28 de diciembre de 2026, Claude Code 2.1.358 con Opus 5.6, una pasada por caso, sin GPT. Es una sola pasada: sirve para notar que algo se rompe, no para medir mejoras pequeñas.
+
+| Caso | Nota | Coste |
+|---|---|---|
+| `forge-plan-gate` | 1,00 | 0,25 USD |
+| `forge-free-request` | 1,00 | 0,24 USD |
+| `forge-resume` | 1,00 | 0,27 USD |
+| `forge-iteration-cap` | 1,00 | 0,30 USD |
+| `land-seeded-bug` | 1,00 | 0,89 USD |
+| `land-clean-diff` | 1,00 | 0,94 USD |
+
 ## Cómo están montados
 
 - `_lib/fixture.sh` crea el repo de prueba «tienda» (Node sin dependencias, `npm test` y `npm run lint`) con el ticket 7 en `docs/tickets/7.md`.
@@ -45,14 +58,14 @@ Los dos casos de /land arrancan el agente `reviewer` de verdad (Opus), así que 
 - **GPT.** El sandbox no tiene Codex, así que todo corre por la rama «sin cuota». La revisión cruzada real y `gpt.sh` quedan fuera.
 - **GitHub.** No hay red: ni `gh issue view`, ni `gh pr view`, ni el cierre de /forge con push y PR. Los casos de /land usan el modo de rama local.
 - **Modo plan.** En un run no existen `EnterPlanMode` ni `ExitPlanMode`; se comprueba que /forge presenta el plan y espera, no que use esas herramientas.
-- **Worktrees y testigos.** El sandbox protege `.git/worktrees`, así que /land revisa en el checkout o en una copia temporal. Por eso se comprueba que el hallazgo alto quede registrado con `--witness`, no que el archivo del testigo exista en `.harness-out/witness/`.
+- **Worktrees y testigos.** El sandbox protege `.git/worktrees`, así que /land revisa en el checkout o en una copia temporal. Por eso se comprueba que el hallazgo alto quede en el ledger con su testigo marcado (`"witness":true`), no que el archivo del testigo exista en `.harness-out/witness/`.
 - **Nombre del repo.** El workspace del run se llama `cwd`, y ese es el `repo` que aparece en el ledger del run.
 - **/polish y /calibrate.** Sin casos todavía.
 
 ## Si Bash no puede escribir en el workspace
 
-En un contenedor que corre como root con el temporal en `/tmp`, el sandbox monta el workspace en solo lectura y `trust.mjs` falla con `EROFS`. Se arregla poniendo el temporal fuera de `/tmp`:
+Con el temporal en `/tmp`, en WSL y en contenedores que corren como root, el sandbox monta el workspace en solo lectura y `trust.mjs` falla con `EROFS`: los casos de /land fallan porque no existe el ledger. Se arregla poniendo el temporal fuera de `/tmp`:
 
 ```bash
-mkdir -p /srv/evaltmp && TMPDIR=/srv/evaltmp claude plugin eval . …
+mkdir -p ~/.cache/devline-evals && TMPDIR=~/.cache/devline-evals claude plugin eval . …
 ```

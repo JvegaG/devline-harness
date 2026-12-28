@@ -7,9 +7,13 @@ export function gitleaksFindings({ dir, base, exec }) {
   const scratch = mkdtempSync(join(tmpdir(), 'harness-gitleaks-'));
   const report = join(scratch, 'report.json');
   try {
-    exec('gitleaks', ['git', '--no-banner', '--redact', '--exit-code', '0', '--report-format', 'json', '--report-path', report, `--log-opts=${base}..HEAD`, '.'], dir);
+    // `--remerge-diff`: sin él, git no enseña lo que se escribió al resolver un merge.
+    exec('gitleaks', ['git', '--no-banner', '--redact', '--exit-code', '0', '--report-format', 'json', '--report-path', report, `--log-opts=--remerge-diff ${base}..HEAD`, '.'], dir);
     const rows = existsSync(report) ? JSON.parse(readFileSync(report, 'utf8')) ?? [] : [];
-    return rows.map(({ File, StartLine, RuleID, Commit }) => ({ file: File, line: StartLine, kind: `${RuleID} (gitleaks)`, commit: Commit.slice(0, 8) }));
+    // En el diff de un merge, gitleaks deja en la ruta el prefijo `b/` de git.
+    const merges = rows.some(({ File }) => File.startsWith('b/')) ? exec('git', ['rev-list', '--merges', `${base}..HEAD`], dir).split('\n') : [];
+    const pathOf = ({ File, Commit }) => (merges.includes(Commit) ? File.replace(/^b\//, '') : File);
+    return rows.map((row) => ({ file: pathOf(row), line: row.StartLine, kind: `${row.RuleID} (gitleaks)`, commit: row.Commit.slice(0, 8) }));
   } catch (error) {
     if (error.code === 'ENOENT') return null;
     throw error;

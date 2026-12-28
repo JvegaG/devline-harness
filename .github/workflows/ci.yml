@@ -20,14 +20,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # A private repository pays ten times more for each macOS minute; a public one pays nothing.
+        os: ${{ fromJSON(github.event.repository.private && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
+          node-version: 22
       - name: Run the tests
         working-directory: harness
         run: node --test test/*.test.mjs
@@ -46,9 +47,14 @@ jobs:
           persist-credentials: false
       - name: ShellCheck
         run: git ls-files -z '*.sh' | xargs -0 shellcheck -x -P SCRIPTDIR -S warning
-      - name: Look for secrets in every commit
+      - name: Install gitleaks
         run: |
           curl -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
-          "$RUNNER_TEMP/gitleaks" git --redact --no-banner .
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      # `-m`: by default git hides what was changed while resolving a merge.
+      - name: Look for secrets in every commit
+        run: gitleaks git --redact --no-banner --log-opts="--full-history --all -m" .
+      - name: Check that a secret added in a merge is found
+        run: node --test harness/test/gitleaks.test.mjs
