@@ -1,10 +1,12 @@
 import './isolate.mjs';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 
-import { clean, createCli, createRepo, reviewReport } from './helpers.mjs';
+import { BIN, clean, createCli, createRepo, reviewReport } from './helpers.mjs';
 
 const DONE = { status: 'done', files: ['nuevo.ts'], done: ['a'], pending: [], tests: { command: 'node --test', result: '3 en verde' } };
 const answer = (value) => `echo '${JSON.stringify(value)}'`;
@@ -33,7 +35,6 @@ function addProvider(id, script, { file = id, ...extra } = {}) {
 
 const agent = (id, { mode = 'write', label = 'b1' } = {}) => cli.run('agent.sh', id, label, repo.dir, mode, 'low', cli.file('encargo.md', 'haz el bloque'));
 const reportOf = (label = 'b1') => join(repo.dir, '.harness-out', `${label}.json`);
-const worktrees = () => repo.git('worktree', 'list').split('\n').length;
 
 test('un proveedor del usuario escribe con el mismo contrato que los del harness', () => {
   addProvider('falso', `cat > recibido.txt; echo "$1 $2 $3" >> recibido.txt; ${answer({ ...DONE, files: ['recibido.txt'] })}`);
@@ -82,28 +83,11 @@ test('el usuario fija el orden y a quién no usar', () => {
   assert.match(excluded.stdout, /excluido en su configuración/);
 });
 
-test('sin garantía de solo lectura revisa en una copia con lo que aún no está en un commit', () => {
-  repo.write('sin-commit.ts', 'pendiente\n');
-  addProvider('falso', `cat > /dev/null; echo "{\\"dir\\":\\"$PWD\\",\\"visto\\":\\"$(cat sin-commit.ts)\\"}"`);
-  const result = agent('falso', { mode: 'read' });
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-  const report = JSON.parse(readFileSync(reportOf(), 'utf8'));
-  assert.notEqual(report.dir, repo.dir);
-  assert.equal(report.visto, 'pendiente');
-  assert.equal(existsSync(report.dir), false);
-  assert.equal(worktrees(), 1);
-  assert.match(repo.git('status', '--porcelain'), /^\?\? sin-commit\.ts$/);
-});
-
-test('si quien solo tenía que leer cambia algo, su informe no vale y no se deja', () => {
-  for (const change of ['echo roto > base.ts', `echo roto > ${repo.dir}/base.ts`]) {
-    addProvider('falso', `cat > /dev/null; ${change}; ${answer({ findings: [] })}`);
-    const result = agent('falso', { mode: 'review' });
-    assert.equal(result.status, 5, result.stdout);
-    assert.match(result.stdout, /solo tenía que leer y cambió base\.ts/);
-    assert.equal(existsSync(reportOf()), false);
-    assert.equal(worktrees(), 1);
-  }
+test('a quien no garantiza solo lectura no se le encarga revisar', () => {
+  addProvider('falso', answer({ findings: [] }));
+  const result = agent('falso', { mode: 'review' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /por ahora solo puede escribir/);
 });
 
 test('quien garantiza solo lectura revisa en la carpeta, sin copia', () => {

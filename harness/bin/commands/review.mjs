@@ -5,7 +5,8 @@ import { authorLinesByFamily, evaluateGate, hasStaleAuthors, independenceReason,
 import { runCommand } from '../lib/exec.mjs';
 import { POLICY, append, readEvents } from '../lib/ledger.mjs';
 import { countPushes, isCommitHash, pendingPush, pushBudget, pushHistory, readPullRequest, reviewGap } from '../lib/pull-request.mjs';
-import { availableProviders, externalProviders, providerStatus } from '../lib/quota.mjs';
+import { availableProviders, externalProviders } from '../lib/provider-choice.mjs';
+import { providerStatus } from '../lib/quota.mjs';
 import { latestQuality } from '../lib/runs.mjs';
 import { computeStats } from '../lib/stats.mjs';
 import { FAMILIES, modelOf, reviewerOf } from '../lib/vocabulary.mjs';

@@ -67,7 +67,7 @@ export function startDelivery({ provider, dir, label, mode, pid, now = Date.now(
   return writeDelivery(dir, label, { provider: provider.id, name: provider.name, label, mode, state: 'running', pid, startedAt: new Date(now).toISOString(), before: mode === 'write' ? snapshot(dir) : null });
 }
 
-export function finishDelivery({ provider, dir, label, status, output, tampered }) {
+export function finishDelivery({ provider, dir, label, status, output, tampered = [] }) {
   const started = readDelivery(dir, label);
   const quotaError = quotaErrorLine(provider, output);
   if (quotaError) quotaHit(provider, quotaError);

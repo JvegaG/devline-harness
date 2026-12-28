@@ -153,15 +153,17 @@ test('resume: solo da por hecho lo que GPT confirmó; lo demás lo termina Claud
   writeFileSync(join(repo.dir, '.harness-out/forge-r.json'), JSON.stringify({
     phase: 'build', round: 1, maxIterations: 4,
     blocks: [
-      { id: 'A', status: 'done' }, { id: 'J', status: 'done', writer: 'gpt', label: 'b' }, { id: 'K', status: 'done', writer: 'gpt', label: 'nunca' }, { id: 'L', status: 'done', writer: 'GPT' }, { id: 'M', status: 'delivered' }, running('B', { writer: 'gpt', label: 'b' }), running('C', { writer: 'gpt', label: 'c' }), running('D', { writer: 'gpt', label: 'd' }),
+      { id: 'A', status: 'done' }, { id: 'J', status: 'done', writer: 'gpt', label: 'b' }, { id: 'K', status: 'done', writer: 'gpt', label: 'nunca' }, { id: 'L', status: 'done', writer: 'GPT' }, { id: 'M', status: 'delivered' }, { id: 'N', status: 'done', writer: 'gpt-6.2-sol' }, { id: 'O', status: 'done', writer: 'retirado', label: 'x' }, { id: 'P', status: 'done', writer: 'implementer' }, running('B', { writer: 'gpt', label: 'b' }), running('C', { writer: 'gpt', label: 'c' }), running('D', { writer: 'gpt', label: 'd' }),
       running('E', { writer: 'gpt', label: 'viva' }), running('F', { writer: 'gpt', label: 'cortada' }),
       running('G', { writer: 'gpt', label: 'nunca' }), running('H', { writer: 'implementer' }), { id: 'I', status: 'pending' },
     ],
   }));
   const { stdout } = cli.trust('resume', '--dir', repo.dir, '--run', 'r');
-  assert.match(stdout, /^Hechos: A, J$/m);
+  assert.match(stdout, /^Hechos: A, J, P$/m);
   assert.match(stdout, /- K: .*no consta que su autor lo entregara/);
   assert.match(stdout, /- L: .*no consta/);
+  assert.match(stdout, /- N: .*no consta/);
+  assert.match(stdout, /- O: .*no consta/);
   assert.match(stdout, /- M: .*«delivered», que no existe/);
   assert.match(stdout, /^Entregados y confirmados.*: B$/m);
   assert.match(stdout, /^Su autor sigue con ellos.*: E$/m);

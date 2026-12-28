@@ -1,8 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { PROVIDERS } from './providers.mjs';
-
 export const statePath = (dir, run) => join(dir, '.harness-out', `forge-${run}.json`);
 
 export function loadForgeState(dir, run) {
@@ -13,7 +11,8 @@ export function loadForgeState(dir, run) {
 const UNPROVEN = { state: 'unconfirmed', reason: 'el estado lo da por hecho, pero no consta que su autor lo entregara' };
 
 const KNOWN = ['done', 'running', 'pending'];
-const isExternal = ({ writer }) => PROVIDERS.some(({ id, required }) => !required && id === writer?.toLowerCase());
+/** Ante un escritor desconocido se pide su entrega: darlo por hecho sin ella dejaría pasar un bloque a medias. */
+const isExternal = ({ writer }) => Boolean(writer) && !/claude|opus|sonnet|implementer|e2e-tester|refactorer/i.test(writer);
 const unknownStatus = ({ id, status }) => ({ id, delivery: { state: 'unconfirmed', reason: `el estado del bloque es «${status}», que no existe (${KNOWN.join(', ')})` } });
 
 /** Un bloque de otro proveedor está hecho solo si lo dijo él. Si no, lo que dejara escrito lo continúa Claude. */
