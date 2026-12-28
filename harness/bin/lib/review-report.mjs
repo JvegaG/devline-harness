@@ -42,11 +42,11 @@ function silentFailures({ security, findings, previous = [] }) {
     .map(({ area }) => `security: «${area}» tiene un fallo, pero ningún hallazgo lo recoge (category "security" y area "${area}", o, en esa misma fila de security, "previous": "<id>" del que sigue abierto)`);
 }
 
-const LISTS = ['findings', 'security', 'failurePaths', 'reuse', 'tests', 'quality'];
+const LISTS = ['findings', 'security', 'failurePaths', 'reuse', 'tests', 'ticketCoverage', 'quality'];
 
 function shapeProblems(report) {
   if (!isRow(report)) return ['el informe no es un objeto JSON'];
-  return [...LISTS, ...['previous', 'ticketCoverage'].filter((key) => report[key] !== undefined)].map((key) => {
+  return [...LISTS, ...(report.previous === undefined ? [] : ['previous'])].map((key) => {
     if (!isList(report[key])) return `falta «${key}»${key === 'security' ? ': la revisión no recorrió las áreas de seguridad' : ' (puede ir vacía)'}`;
     return report[key].every(isRow) ? null : `«${key}» tiene una fila que no es un objeto`;
   }).filter(Boolean);
@@ -63,7 +63,7 @@ export function reportProblems(report) {
     ...securityProblems(report.security),
     ...verdictProblems('failurePaths', report.failurePaths, 'ok'),
     ...verdictProblems('tests', report.tests, 'bites'),
-    ...verdictProblems('ticketCoverage', report.ticketCoverage ?? [], 'met'),
+    ...verdictProblems('ticketCoverage', report.ticketCoverage, 'met'),
     ...qualityProblems(report.quality),
     ...previousProblems(report.previous),
     ...silentFailures(report),

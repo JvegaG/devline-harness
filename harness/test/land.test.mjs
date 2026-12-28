@@ -291,3 +291,12 @@ test('verdict: la autoría tiene que ser posterior a la penúltima revisión, no
   assert.match(reasons(cliWith(a, authors({ gpt: 5 }), b, elsewhere, reviewed({ sha: head }))), /la autoría es anterior/);
   assert.doesNotMatch(reasons(cliWith(a, b, authors({ gpt: 5, claude: 1 }), reviewed({ sha: head }))), /la autoría es anterior/);
 });
+
+test('record: el informe tiene que decir qué criterios comprobó, y avisa si no comprobó ninguno', () => {
+  const cli = cliWith();
+  const { ticketCoverage, ...without } = reviewReport();
+  assert.deepEqual(ticketCoverage, []);
+  assert.match(record(cli, without).stderr, /falta «ticketCoverage»/);
+  assert.match(record(cli, reviewReport()).stdout, /no comprueba ningún criterio/);
+  assert.doesNotMatch(record(cli, reviewReport({ ticketCoverage: [{ criterion: 'C1', met: true, evidence: 'a.ts:1' }] })).stdout, /ningún criterio/);
+});

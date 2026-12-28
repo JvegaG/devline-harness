@@ -34,7 +34,7 @@ Los dos casos de /land arrancan el agente `reviewer` de verdad (Opus), así que 
 
 ## Resultado de referencia
 
-28 de diciembre de 2026, Claude Code 2.1.358 con Opus 5.6, una pasada por caso, sin GPT. Es una sola pasada: sirve para notar que algo se rompe, no para medir mejoras pequeñas.
+28 de diciembre de 2026, Claude Code 2.1.358 con Opus 5.6, una pasada por caso, sin GPT. El último cambio de texto de `/forge` y `/land` es posterior a la primera tanda, así que `forge-free-request` y los dos casos de `/land` se repitieron después. Es una sola pasada: sirve para notar que algo se rompe, no para medir mejoras pequeñas.
 
 | Caso | Nota | Coste |
 |---|---|---|

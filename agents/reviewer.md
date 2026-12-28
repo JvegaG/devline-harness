@@ -30,7 +30,7 @@ Segunda pasada: si el encargo trae hallazgos anteriores con id, responde a todos
 
 Calidad, en la misma pasada: puntúa cada módulo de producción del diff (carpeta) con `~/.claude/harness/rubric.md` y da sus deducciones principales. Si un módulo queda por debajo de 7, /land recomendará /polish para él.
 
-Salida: JSON y nada más. `security`, `failurePaths`, `reuse`, `tests` y `quality` van siempre, aunque alguna quede vacía (`security` nunca): sin ellas el informe se rechaza.
+Salida: JSON y nada más. `security`, `failurePaths`, `reuse`, `tests`, `ticketCoverage` y `quality` van siempre, aunque alguna quede vacía (`security` nunca): sin ellas el informe se rechaza. `ticketCoverage` responde a cada criterio de aceptación del encargo, venga de un ticket, del plan o del cuerpo del PR.
 ```json
 {"findings":[{"severity":"high","file":"src/x.ts","line":10,"title":"...","evidence":"...","category":"security|bug|rule|design","area":"solo si es security","witness":".harness-out/witness/x.spec.ts"}],"previous":[{"id":"a1b2c3d4","fixed":true,"evidence":"..."}],"security":[{"area":"entradas","applies":true,"ok":true,"evidence":"qué se miró"}],"reuse":[{"symbol":"nuevo","existing":"src/y.ts:4 o null","ok":true,"evidence":"cómo se buscó"}],"tests":[{"criterion":"...","test":"src/x.spec.ts:20 o null","bites":true}],"ticketCoverage":[{"criterion":"...","met":true,"evidence":"..."}],"failurePaths":[{"step":"...","failure":"...","userSees":"...","ok":true}],"quality":[{"module":"src/x","final":7.8,"deductions":[{"file":"src/x/a.ts","line":12,"dim":"design","why":"..."}]}]}
 ```
