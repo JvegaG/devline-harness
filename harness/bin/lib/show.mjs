@@ -14,10 +14,6 @@ function fileAt(exec, dir, file, ref) {
   }
 }
 
-function hasCommit(exec, dir, sha) {
-  try { exec('git', ['cat-file', '-e', `${sha}^{commit}`], dir); return true; } catch { return false; }
-}
-
 function excerpt(lines, line) {
   const from = Math.max(0, line - 1 - CONTEXT_LINES);
   const to = Math.min(lines.length, line + CONTEXT_LINES);
@@ -34,14 +30,21 @@ function relevantFixes(exec, dir, commits, finding, tolerance) {
   });
 }
 
-export function showFinding({ finding, dir, tolerance, exec = runCommand }) {
-  const info = JSON.parse(exec('gh', ['pr', 'view', String(finding.pr), '--json', 'commits'], dir));
-  if (finding.sha && !info.commits.some(({ oid }) => oid === finding.sha) && !hasCommit(exec, dir, finding.sha)) fail(`el PR #${finding.pr} de esta carpeta no tiene el commit revisado (${finding.sha.slice(0, 8)}): es de otro repo que se llama igual`);
-  const reviewTs = Date.parse(finding.ts);
-  const reviewed = info.commits.filter((c) => Date.parse(c.committedDate) <= reviewTs).at(-1);
-  const later = info.commits.filter((c) => Date.parse(c.committedDate) > reviewTs);
+/** El commit que leyó el revisor. Los hallazgos antiguos no lo guardaban: para ellos, el último de antes del hallazgo. */
+function reviewedAt(commits, { sha, pr, ts }) {
+  if (!sha) return commits.findLastIndex((c) => Date.parse(c.committedDate) <= Date.parse(ts));
+  const at = commits.findIndex(({ oid }) => oid === sha);
+  if (at < 0) fail(`el PR #${pr} de esta carpeta no tiene el commit revisado (${sha.slice(0, 8)}): aún no se ha subido, o la carpeta es de otro repo que se llama igual`);
+  return at;
+}
 
-  const out = [`${finding.id} · ${finding.severity} · ${finding.agent} · ${finding.repo}#${finding.pr}`, `${finding.file}:${finding.line} — ${finding.title}`, ''];
+export function showFinding({ finding, dir, tolerance, exec = runCommand }) {
+  const info = JSON.parse(exec('gh', ['pr', 'view', String(finding.pr), '--json', 'commits,url'], dir));
+  const at = reviewedAt(info.commits, finding);
+  const reviewed = info.commits[at];
+  const later = info.commits.slice(at + 1);
+
+  const out = [`${finding.id} · ${finding.severity} · ${finding.agent} · ${finding.repo}#${finding.pr}`, `PR consultado: ${info.url}`, `${finding.file}:${finding.line} — ${finding.title}`, ''];
   const lines = finding.file && reviewed ? fileAt(exec, dir, finding.file, reviewed.oid) : null;
   out.push(`Código al revisar (${reviewed?.oid.slice(0, 7) ?? '?'}):`, lines ? excerpt(lines, finding.line) : '  (el archivo no existía o el hallazgo no tiene archivo)', '');
 
