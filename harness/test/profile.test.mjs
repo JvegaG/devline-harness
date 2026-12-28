@@ -269,6 +269,11 @@ test('datos del usuario: una policy.json mal escrita se dice con su archivo y su
   }
 });
 
+test('HARNESS_POLICY: se comprueba igual que la del usuario', () => {
+  cli.env.HARNESS_POLICY = cli.file('otra.json', { alwaysHuman: ['a', 7] });
+  assert.match(cli.trust('quota').stderr, /otra\.json.*«alwaysHuman\[1\]» debe ser string/);
+});
+
 test('show: desde la carpeta de otro repo pide la buena en vez de enseñar otro PR', () => {
   const finding = (name) => cli.trust('finding', '--agent', 'reviewer-gpt', '--repo', name, '--lang', 'ts', '--pr', '1', '--model', 'gpt-6.2-astra', '--sha', 'a'.repeat(40), '--severity', 'low', '--title', 't');
   finding('otro');
@@ -285,13 +290,14 @@ test('show: enseña el commit que leyó el revisor aunque ya hubiera otro poster
   const finding = { id: 'x', severity: 'low', agent: 'reviewer-gpt', repo: 'demo', pr: '1', sha: 'a'.repeat(40), ts: '2026-12-02T00:00:00Z', file: 'a.ts', line: 1, title: 't' };
   const exec = (cmd, args) => {
     const call = args.join(' ');
-    if (call.startsWith('pr view')) return JSON.stringify({ commits: [commit('a'), commit('b')] });
+    if (call.startsWith('pr view')) return JSON.stringify({ url: 'https://github.com/ana/demo/pull/1', commits: [commit('a'), commit('b')] });
     if (call.includes('/contents/')) return Buffer.from(call.includes('ref=aaa') ? 'lo revisado' : 'lo de después').toString('base64');
     return JSON.stringify({ files: [{ filename: 'a.ts', patch: '@@ -1 +1 @@\n-lo revisado\n+lo de después' }] });
   };
   const shown = showFinding({ finding, dir: '.', tolerance: 5, exec });
   assert.match(shown, /Código al revisar \(aaaaaaa\):\n.*lo revisado/);
   assert.match(shown, /Commit posterior bbbbbbb/);
+  assert.match(shown, /PR consultado: https:\/\/github\.com\/ana\/demo\/pull\/1/);
 });
 
 test('install.sh: con las carpetas ya enlazadas al clon no toca los originales', () => {
@@ -301,7 +307,8 @@ test('install.sh: con las carpetas ya enlazadas al clon no toca los originales',
   for (const folder of ['skills', 'agents']) symlinkSync(join(clone, folder), join(cli.home, '.claude', folder));
   assert.equal(spawnSync('bash', [join(clone, 'install.sh')], { env: cli.env, encoding: 'utf8' }).status, 0);
   assert.deepEqual(readdirSync(join(clone, 'skills')).sort(), ['calibrate', 'forge', 'land', 'polish']);
-  assert.match(readFileSync(join(clone, 'skills', 'forge', 'SKILL.md'), 'utf8'), /name: forge/);
+  for (const file of ['skills/forge/SKILL.md', 'agents/reviewer.md']) assert.match(readFileSync(join(clone, file), 'utf8'), /^name: /m);
+  assert.equal(readdirSync(join(clone, 'agents')).filter((name) => name.includes('.bak')).length, 0);
 });
 
 test('install.sh: si el clon es ~/.claude, lo dice y no toca nada', () => {

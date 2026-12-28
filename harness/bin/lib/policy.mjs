@@ -24,14 +24,14 @@ function parse(path) {
 
 /** El `policy.json` del usuario solo lleva lo que cambia; el resto sigue viniendo del harness. */
 function readPolicy() {
-  if (process.env.HARNESS_POLICY) return parse(process.env.HARNESS_POLICY);
   const base = parse(join(HARNESS_DIR, 'policy.json'));
-  const path = join(DATA_DIR, 'policy.json');
+  const path = process.env.HARNESS_POLICY || join(DATA_DIR, 'policy.json');
   if (!existsSync(path)) return base;
   const own = parse(path);
   const problems = problemsOf(base, own);
   if (problems.length) throw new Error(`política rota: ${path} (${problems.join('; ')})`);
-  return deepMerge(base, own);
+  // `HARNESS_POLICY` sustituye claves enteras, para poder quitar elementos de una lista; el archivo del usuario suma.
+  return process.env.HARNESS_POLICY ? { ...base, ...own } : deepMerge(base, own);
 }
 
 /** Con la política rota no se mide ni se decide nada: se dice cuál es y se para, venga de la herramienta que venga. */
