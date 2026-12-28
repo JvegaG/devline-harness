@@ -31,7 +31,7 @@ Rúbrica: `~/.claude/harness/rubric.md`. Política: `policy.json` → `polish`. 
 ## Juez por pares contra la base
 - `judge` recibe solo diffs (base vs candidato) y la rúbrica, dos veces con el orden invertido (AB y BA) sin saber cuál es la base, porque el orden sesga a los jueces. Devuelve `{"winner":"A|B|tie","score":…,"deductions":[…]}`.
 - Un candidato pasa si gana en los dos órdenes; entre dos que pasan decide la nota.
-- Confirmación de otra familia: un proveedor disponible, mejor uno que no escribiera el candidato (`agent.sh <proveedor> "judge-<run>" <repo> read high <prompt.md>`; el JSON se pide como respuesta final y `agent.sh` imprime la ruta donde lo deja) compara solo el que pasó contra la base, una vez, en orden al azar. Si prefiere la base, gana la base. Con código 4 decide Opus y se dice en el informe.
+- Confirmación de otra familia: un proveedor disponible, mejor uno que no escribiera el candidato (`agent.sh <proveedor> "judge-<run>" <worktree del candidato> read high <prompt.md>`; el JSON se pide como respuesta final y `agent.sh` imprime la ruta donde lo deja) compara solo el que pasó contra la base, una vez, en orden al azar. Si prefiere la base, gana la base. Con código 4 decide Opus y se dice en el informe.
 - Registra la decisión de cada juez sobre cada candidato (una, no una por orden): `trust.mjs pref --repo <r> --lang <l> --item <run>-<cand> --rater judge-opus|judge-<proveedor> --choice cand|base|tie`.
 - Segunda ronda (como máximo `maxRounds`): solo si ningún candidato pasó y la base sigue por debajo de `triggerBelow`. El mejor recibe sus deducciones y mejora una vez; puertas y juez otra vez (`iter --cause judge`).
 

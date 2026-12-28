@@ -3,7 +3,9 @@ import { PROVIDERS } from './providers.mjs';
 
 export const SEVERITIES = ['high', 'medium', 'low'];
 export const REVIEWERS = PROVIDERS.map(({ id }) => `reviewer-${id}`);
-export const JUDGES = PROVIDERS.map(({ id, judge = id }) => `judge-${judge}`);
+const judgeOf = ({ id, judge = id }) => `judge-${judge}`;
+export const JUDGES = PROVIDERS.map(judgeOf);
+export const MAIN_JUDGE = judgeOf(PROVIDERS.find(({ required }) => required));
 /** `human` es lo que no escribió un modelo: el dueño o un robot como Dependabot. */
 export const FAMILIES = [...PROVIDERS.map(({ id }) => id), 'human'];
 

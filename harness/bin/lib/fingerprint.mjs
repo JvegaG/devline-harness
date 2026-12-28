@@ -37,7 +37,7 @@ export function fingerprint(root) {
   addFiles(hooks, resolve(root, git('rev-parse', '--git-common-dir'), 'hooks'));
   for (const [path, value] of hooks) entries.set(`(hook) ${path}`, value);
   entries.set('(HEAD de git)', `${git('rev-parse', 'HEAD')} ${git('symbolic-ref', '-q', 'HEAD')}`);
-  entries.set('(configuración de git)', git('config', '--local', '--list').split('\n').filter((line) => !line.startsWith('branch.')).join('\n'));
+  entries.set('(configuración de git)', [git('config', '--local', '--list'), git('config', '--worktree', '--list')].join('\n').split('\n').filter((line) => !line.startsWith('branch.')).join('\n'));
   return entries;
 }
 
