@@ -199,7 +199,7 @@ test('verdict: an inherited serious finding not confirmed makes the PR not eligi
 
 test('record: an inherited one that was fixed and fails again is reopened', () => {
   const cli = cliWith(finding('f1', { pr: '3' }), { type: 'defer', id: 'f1', to: '7' }, { type: 'resolve', id: 'f1', by: 'demo#7' });
-  assert.equal(record(cli, reviewReport({ previous: [{ id: 'f1', fixed: false, evidence: 'ha vuelto' }] })).status, 0);
+  assert.equal(record(cli, reviewReport({ previous: [{ id: 'f1', fixed: false, evidence: 'it came back' }] })).status, 0);
   assert.match(reasons(cli), /f1 high/);
 });
 
@@ -244,7 +244,7 @@ test('defer: deferring a finding to its own PR does not remove it from the open 
 test('verdict: what was dismissed without judging is reported, whoever did it', () => {
   const dismissed = (...more) => verdict(cliWith(reviewed({ sha: head }), finding('f1'), { type: 'dismiss', id: 'f1' }, ...more)).stdout;
   assert.match(dismissed(), /1 high or medium finding\(s\) dismissed without a fix[\s\S]*f1 high/);
-  assert.doesNotMatch(dismissed({ type: 'label', by: 'human', id: 'f1', label: 'false' }), /descartados/);
+  assert.doesNotMatch(dismissed({ type: 'label', by: 'human', id: 'f1', label: 'false' }), /dismissed/);
 });
 
 test('verdict: an unmet criterion makes the PR not eligible', () => {
@@ -281,7 +281,7 @@ test('verdict: also reports what was dismissed that another PR left to it or the
   const out = (...events) => verdict(cliWith(reviewed({ sha: head }), ...events, { type: 'dismiss', id: 'f1' })).stdout;
   assert.match(out(finding('f1', { pr: '3' }), { type: 'defer', id: 'f1', to: '7' }), /dismissed[\s\S]*f1 high/);
   assert.match(out(finding('f1'), { type: 'label', by: 'human', id: 'f1', label: 'valid' }), /dismissed[\s\S]*f1 high/);
-  assert.doesNotMatch(out(finding('f1'), { type: 'resolve', id: 'f1', by: 'demo#7' }), /descartados/);
+  assert.doesNotMatch(out(finding('f1'), { type: 'resolve', id: 'f1', by: 'demo#7' }), /dismissed/);
 });
 
 test('verdict: the authorship must be later than the last review but one, not only than the first', () => {

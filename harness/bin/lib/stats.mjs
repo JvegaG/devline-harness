@@ -144,7 +144,7 @@ function missingForReviewer(s, rule, now) {
   if (s.precision === null) missing.push(`precision not measured${s.precisionMissing ? ` (${s.precisionMissing} to judge)` : ''}`);
   else if (s.precision < rule.minPrecision) missing.push(`precision ${Math.round(s.precision * 100)}% < ${rule.minPrecision * 100}%`);
   if (s.seededHigh < rule.minSeededHigh) missing.push(`${rule.minSeededHigh - s.seededHigh} more seeded severe bugs`);
-  else if (s.severeRecallLower < rule.minSevereRecall) missing.push(`recall graves (cota) ${Math.round(s.severeRecallLower * 100)}% < ${rule.minSevereRecall * 100}%`);
+  else if (s.severeRecallLower < rule.minSevereRecall) missing.push(`severe recall (lower bound) ${Math.round(s.severeRecallLower * 100)}% < ${rule.minSevereRecall * 100}%`);
   const escapes = recentEscapes(s, rule.windowDays, now);
   if (escapes > rule.maxEscapes) missing.push(`${escapes} escape(s) in ${rule.windowDays} days`);
   return missing;

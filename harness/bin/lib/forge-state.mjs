@@ -14,7 +14,9 @@ const KNOWN = ['done', 'running', 'pending'];
 /** For an unknown writer we ask for its delivery: taking it as done without one would let half-finished work through. */
 const CLAUDE_WORDS = new Set(['claude', 'code', 'opus', 'sonnet', 'haiku', 'fable', 'implementer', 'e2e', 'tester', 'refactorer']);
 const isClaudeWord = (word) => CLAUDE_WORDS.has(word) || /^\d+m?$/.test(word);
-const isExternal = ({ writer }) => Boolean(writer) && !writer.toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean).every(isClaudeWord);
+const wordsOf = (writer) => writer.toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean);
+const isClaude = (words) => words.every(isClaudeWord) && words.some((word) => CLAUDE_WORDS.has(word));
+const isExternal = ({ writer }) => Boolean(writer) && !isClaude(wordsOf(writer));
 const unknownStatus = ({ id, status }) => ({ id, delivery: { state: 'unconfirmed', reason: `the state of the block is "${status}", which does not exist (${KNOWN.join(', ')})` } });
 
 /** Another provider's block is done only if that provider said so. If not, Claude continues whatever it left written. */

@@ -50,7 +50,7 @@ function secretKinds(file, text) {
 const hidesSecret = (path) => SECRETS.some(([, pattern]) => pattern.test(path)) || networkData(path).length > 0;
 
 /** The path is printed too: if it holds a secret or an address, it is shown without them. */
-export const safePath = (path) => String(path).split('/').map((part) => (hidesSecret(part) ? '[oculto]' : part)).join('/');
+export const safePath = (path) => String(path).split('/').map((part) => (hidesSecret(part) ? '[hidden]' : part)).join('/');
 
 /** Secrets, and what could be one, that a push would publish. Says where and of what kind, never the value. */
 export function findSecrets({ added, files }) {

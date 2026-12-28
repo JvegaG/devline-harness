@@ -35,7 +35,7 @@
     "order": [],
     "exclude": [],
     "retryAfterMinutes": 60,
-    "notes": "Who is given work besides Claude. order: who goes first (ids in harness/providers); those not listed go after, in the harness's order. exclude: who not to use even if installed. When one runs out of quota, ~/.cache/devline-harness/quota-<id>.json keeps until when: the time the provider gives or, if it gives none, retryAfterMinutes. It is deleted when it answers again."
+    "notes": "Who is given work besides Claude. order: who goes first (ids in harness/providers); those not listed go after, in the harness's order. An experimental provider is only used if it is in order. exclude: who not to use even if installed. When one runs out of quota, ~/.cache/devline-harness/quota-<id>.json keeps until when: the time the provider gives or, if it gives none, retryAfterMinutes. It is deleted when it answers again."
   },
   "push": {
     "maxPerPr": 2,

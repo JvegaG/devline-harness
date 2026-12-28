@@ -49,7 +49,7 @@ test('write: half done, it lists what is missing so that Claude finishes it', ()
   const result = gpt(writes('new.ts') + says({ status: 'incomplete', pending: ['the retry is missing'], reason: 'no network' }));
   assert.equal(result.status, 6);
   assert.match(result.stdout, /no network.*missing: the retry is missing/);
-  assert.equal(judgeDelivery({ provider: GPT, mode: 'write', status: 0, report: { ...DONE, pending: ['algo'] }, changed: ['a'] }).state, 'incomplete');
+  assert.equal(judgeDelivery({ provider: GPT, mode: 'write', status: 0, report: { ...DONE, pending: ['something'] }, changed: ['a'] }).state, 'incomplete');
 });
 
 test("write: confirming with pending items, without criteria, without tests or with another block's files is not finishing", () => {
@@ -93,15 +93,15 @@ test('when GPT answers again it is no longer out of quota; a failure of its own 
 });
 
 test('out of quota: says so, remembers it and says what GPT left half done', () => {
-  const result = gpt(writes('medio.ts') + says(QUOTA) + 'process.exitCode = 1;');
+  const result = gpt(writes('half.ts') + says(QUOTA) + 'process.exitCode = 1;');
   assert.equal(result.status, 4);
   assert.match(result.stdout, /^OUT OF QUOTA$/m);
-  assert.match(result.stdout, /medio\.ts/);
+  assert.match(result.stdout, /half\.ts/);
   assert.equal(cli.trust('quota').status, 4);
 });
 
 test('crash: exits with an error even if there was text', () => {
-  const result = gpt(writes('medio.ts') + says(DONE) + 'process.exitCode = 1;');
+  const result = gpt(writes('half.ts') + says(DONE) + 'process.exitCode = 1;');
   assert.equal(result.status, 7);
   assert.match(result.stdout, /Codex failed \(code 1\)/);
 });
@@ -133,12 +133,12 @@ test("review: the order always carries the reviewer's rules and the security one
 
 test('reading without a report does not exit successfully, and does not leave the previous one', () => {
   assert.equal(gpt(says({ findings: [] }), { mode: 'read' }).status, 0);
-  assert.equal(gpt(says('no he podido'), { mode: 'read' }).status, 5);
+  assert.equal(gpt(says('I could not'), { mode: 'read' }).status, 5);
   assert.throws(() => repo.read('.harness-out/block_1.json'));
 });
 
 test('unknown mode: rejected before calling GPT', () => {
-  assert.equal(gpt(says(DONE), { mode: 'escribir' }).status, 1);
+  assert.equal(gpt(says(DONE), { mode: 'compose' }).status, 1);
 });
 
 test('resume: only what GPT confirmed counts as done; Claude finishes the rest', () => {
@@ -153,7 +153,7 @@ test('resume: only what GPT confirmed counts as done; Claude finishes the rest',
   writeFileSync(join(repo.dir, '.harness-out/forge-r.json'), JSON.stringify({
     phase: 'build', round: 1, maxIterations: 4,
     blocks: [
-      { id: 'A', status: 'done' }, { id: 'J', status: 'done', writer: 'gpt', label: 'b' }, { id: 'K', status: 'done', writer: 'gpt', label: 'never' }, { id: 'L', status: 'done', writer: 'GPT' }, { id: 'M', status: 'delivered' }, { id: 'N', status: 'done', writer: 'gpt-6.2-sol' }, { id: 'O', status: 'done', writer: 'retired', label: 'x' }, { id: 'P', status: 'done', writer: 'implementer' }, { id: 'Q', status: 'done', writer: 'gpt+sonnet' }, { id: 'R', status: 'done', writer: 'claude-opus-5-6' }, { id: 'S', status: 'done', writer: 'implementer (claude-opus-5-6[1m])' }, running('B', { writer: 'gpt', label: 'b' }), running('C', { writer: 'gpt', label: 'c' }), running('D', { writer: 'gpt', label: 'd' }),
+      { id: 'A', status: 'done' }, { id: 'J', status: 'done', writer: 'gpt', label: 'b' }, { id: 'K', status: 'done', writer: 'gpt', label: 'never' }, { id: 'L', status: 'done', writer: 'GPT' }, { id: 'M', status: 'delivered' }, { id: 'N', status: 'done', writer: 'gpt-6.2-sol' }, { id: 'O', status: 'done', writer: 'retired', label: 'x' }, { id: 'P', status: 'done', writer: 'implementer' }, { id: 'Q', status: 'done', writer: 'gpt+sonnet' }, { id: 'T', status: 'done', writer: '6.2 - ???' }, { id: 'R', status: 'done', writer: 'claude-opus-5-6' }, { id: 'S', status: 'done', writer: 'implementer (claude-opus-5-6[1m])' }, running('B', { writer: 'gpt', label: 'b' }), running('C', { writer: 'gpt', label: 'c' }), running('D', { writer: 'gpt', label: 'd' }),
       running('E', { writer: 'gpt', label: 'alive' }), running('F', { writer: 'gpt', label: 'cut' }),
       running('G', { writer: 'gpt', label: 'never' }), running('H', { writer: 'implementer' }), { id: 'I', status: 'pending' },
     ],
@@ -165,6 +165,7 @@ test('resume: only what GPT confirmed counts as done; Claude finishes the rest',
   assert.match(stdout, /- N: .*no record/);
   assert.match(stdout, /- O: .*no record/);
   assert.match(stdout, /- Q: .*no record/);
+  assert.match(stdout, /- T: .*no record/);
   assert.match(stdout, /- M: .*"delivered", which does not exist/);
   assert.match(stdout, /^Delivered and confirmed.*: B$/m);
   assert.match(stdout, /^Their author is still on them.*: E$/m);

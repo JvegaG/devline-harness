@@ -91,7 +91,7 @@ export function sweepExec({ log = '', author = 'own', corrected = 3, commitParen
     const call = `${cmd} ${args.join(' ')}`;
     calls.push(call);
     if (call.startsWith('gh repo')) return 'main\n';
-    if (call.includes('git/ref/heads/main')) return 'punta\n';
+    if (call.includes('git/ref/heads/main')) return 'tip\n';
     if (args[0] === 'cat-file') return '';
     if (call.startsWith('gh pr list')) return JSON.stringify(prs.map((number) => ({ number: Number(number), state: 'MERGED', mergedAt: '2026-12-02T00:00:00Z', mergeCommit: { oid: 'own' } })));
     if (call.startsWith('gh pr view')) return JSON.stringify(prInfo && call.includes('mergeCommit') ? prInfo : { commits });

@@ -27,5 +27,5 @@ test("privacy: no file carries anyone's personal path", () => {
 test('privacy: the check recognises Linux, macOS and Windows paths', () => {
   const paths = [['', 'home', 'pepe', 'x'].join('/'), ['', 'Users', 'pepe'].join('/'), ['c:', 'Users', 'pepe'].join('\\'), ['', 'home', 'ángel'].join('/'), ['', 'home', 'ana', 'x'].join('/'), ['', 'Users', 'me'].join('/'), ['', 'home', 'pepe', 'x'].join('-')];
   for (const path of paths) assert.deepEqual(personalPaths(path), [1], path);
-  assert.deepEqual(personalPaths('~/repo $HOME/x /home/<usuario>/x'), []);
+  assert.deepEqual(personalPaths('~/repo $HOME/x /home/<user>/x'), []);
 });

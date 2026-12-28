@@ -10,8 +10,8 @@ import { loadForgeState, resumePlan } from '../lib/forge-state.mjs';
 import { measureSize, parseNumstat } from '../lib/gate.mjs';
 import { currentDelivery, deliveryText } from '../lib/delivery.mjs';
 import { POLICY, append, readEvents } from '../lib/ledger.mjs';
-import { providerOf } from '../lib/providers.mjs';
-import { externalProviders } from '../lib/provider-choice.mjs';
+import { PROVIDERS, providerOf } from '../lib/providers.mjs';
+import { externalProviders, isOff } from '../lib/provider-choice.mjs';
 import { providerStatus, quotaClear } from '../lib/quota.mjs';
 import { findReuse } from '../lib/reuse.mjs';
 import { budgetText, iterationBudget } from '../lib/runs.mjs';
@@ -123,6 +123,7 @@ export const forgeCommands = {
     }
     const rows = external.map((provider) => ({ provider, status: providerStatus(provider) }));
     for (const { provider, status } of rows) console.log(`${provider.id}: ${status.reason ?? 'available'}${provider.experimental ? ' (experimental)' : ''}`);
+    for (const { id } of PROVIDERS.filter((provider) => isOff(provider) && provider.installed())) console.log(`${id}: experimental, off (to use it, add it to providers.order in policy.json)`);
     const ready = rows.filter(({ status }) => status.available).map(({ provider }) => provider.id);
     console.log(ready.length ? `Writes first: ${ready[0]}. Then: ${[...ready.slice(1), 'claude'].join(', ')}` : 'Only Claude: Claude writes and reviews');
     if (!ready.length) process.exitCode = 4;
@@ -133,7 +134,7 @@ export const forgeCommands = {
     requiredText(flags, 'dir', 'label');
     const delivery = currentDelivery(flags.dir, flags.label);
     if (!delivery) fail(`there is no work order with the label ${flags.label} in ${flags.dir}`);
-    console.log(delivery.state === 'running' ? `running: ${delivery.name} sigue trabajando` : `${delivery.state}: ${deliveryText(delivery)}`);
+    console.log(delivery.state === 'running' ? `running: ${delivery.name} is still working` : `${delivery.state}: ${deliveryText(delivery)}`);
     if (delivery.state !== 'done') process.exitCode = 6;
   },
 

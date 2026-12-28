@@ -328,7 +328,7 @@ test('quota: the state expires and the provider is available again', () => {
 });
 
 test("quota: only Codex's error line counts, not GPT's work that mentions 429", () => {
-  const real = 'trabajando…\n[codex] Codex error: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 11:01 PM.\n[codex] Turn failed.';
+  const real = 'working…\n[codex] Codex error: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 11:01 PM.\n[codex] Turn failed.';
   const work = '- HTTP 408, 429 and 503 are transient. 429 uses backoff; client quota and rate limit documented.\n=== GPT finished ===';
   assert.match(quotaErrorLine(providerOf('gpt'), real), /usage limit/);
   assert.equal(quotaErrorLine(providerOf('gpt'), work), null);
