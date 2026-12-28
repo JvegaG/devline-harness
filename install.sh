@@ -19,14 +19,15 @@ link() {
 
 echo "Harness de agentes → $dest"
 mkdir -p "$dest/skills" "$dest/agents"
-if [ "$src" = "$dest" ]; then
-  ok "el clon es ~/.claude: no hace falta enlazar"
-else
-  for skill in forge polish land calibrate; do link "$src/skills/$skill" "$dest/skills/$skill"; done
-  for agent in "$src"/agents/*.md; do link "$agent" "$dest/agents/$(basename "$agent")"; done
-  link "$src/harness" "$dest/harness"
-  ok "skills, agentes y harness enlazados a $src"
-fi
+for skill in forge polish land calibrate; do link "$src/skills/$skill" "$dest/skills/$skill"; done
+for agent in "$src"/agents/*.md; do link "$agent" "$dest/agents/$(basename "$agent")"; done
+link "$src/harness" "$dest/harness"
+ok "skills, agentes y harness enlazados a $src"
+
+data="${HARNESS_DATA_DIR:-$HOME/.local/share/devline-harness}"
+mkdir -p "$data/ledger" "$data/lessons" "$data/profiles"
+chmod 700 "$data"
+ok "tus mediciones, lecciones y perfiles: $data"
 
 node - "$dest/settings.json" "$stamp" <<'JS'
 const fs = require('fs');

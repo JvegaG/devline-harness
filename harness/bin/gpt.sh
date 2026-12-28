@@ -43,7 +43,7 @@ without_frontmatter() { awk 'NR==1 && /^---$/ {skip=1; next} skip && /^---$/ {sk
 # Revisar y juzgar con el modelo más capaz; escribir con el rápido. GPT_MODEL lo sobrescribe.
 write_flag=""; model="${GPT_MODEL:-gpt-6.2-astra}"
 if [ "$mode" = "write" ]; then write_flag="--write"; model="${GPT_MODEL:-gpt-6.2-sol}"; fi
-logdir="$HOME/.cache/claude-scratch/harness"; mkdir -p "$logdir"
+logdir="$HOME/.cache/devline-harness"; mkdir -p "$logdir"
 log="$logdir/gpt-${label//[^A-Za-z0-9_-]/_}.log"
 echo "=== GPT ($model) · $label · $(date '+%F %T') ===" > "$log"
 echo "$log"

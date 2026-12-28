@@ -1,12 +1,11 @@
 import { closeSync, existsSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+import { DATA_DIR, HARNESS_DIR } from './paths.mjs';
 
 export const DAY = 86_400_000;
-export const LEDGER = process.env.HARNESS_LEDGER ?? join(ROOT, 'ledger', 'events.jsonl');
-export const POLICY = JSON.parse(readFileSync(process.env.HARNESS_POLICY ?? join(ROOT, 'policy.json'), 'utf8'));
+export const LEDGER = process.env.HARNESS_LEDGER ?? join(DATA_DIR, 'ledger', 'events.jsonl');
+export const POLICY = JSON.parse(readFileSync(process.env.HARNESS_POLICY ?? join(HARNESS_DIR, 'policy.json'), 'utf8'));
 
 const LOCK = `${LEDGER}.lock`;
 const LOCK_WAIT = 10_000;

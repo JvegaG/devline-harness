@@ -141,7 +141,7 @@ export const findingCommands = {
   show({ positional, flags }) {
     const finding = findingsById(readEvents()).get(positional[0]);
     if (!finding) fail('uso: show <id> [--dir <repo>] (hallazgo existente)');
-    const dir = flags.dir ?? `${process.env.HOME}/projects/${finding.repo}`;
+    const dir = flags.dir ?? process.cwd();
     console.log(showFinding({ finding, dir, tolerance: POLICY.autoLabel.lineTolerance }));
   },
 

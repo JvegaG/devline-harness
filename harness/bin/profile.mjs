@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // Perfil de un repo para el harness: detecta stacks y puertas, y lo mezcla con overrides opcionales.
 // uso: profile.mjs [dir] [--json]
-//   overrides (el último gana): ~/.claude/harness/profiles/<repo>.json  →  <repo>/.harness.json
+//   overrides (el último gana): <datos>/profiles/<repo>.json  →  <repo>/.harness.json
+//   --trust <huella>: acepta las órdenes de <repo>/.harness.json; hasta entonces no se usan
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { execSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 
 import { isMain } from './lib/is-main.mjs';
+import { DATA_DIR } from './lib/paths.mjs';
+import { commandsOf, fingerprint, isTrusted, trust, withoutCommands } from './lib/repo-commands.mjs';
 
-const HARNESS = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SKIP = new Set(['node_modules', '.git', 'dist', 'build', 'target', '.next', '.venv', 'venv', 'vendor', 'coverage', '.turbo']);
 const MANIFESTS = ['package.json', 'Cargo.toml', 'pyproject.toml', 'requirements.txt', 'go.mod', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'composer.json', 'Gemfile'];
 
@@ -226,13 +227,21 @@ function applyProfile(profile, { stacks, ...rest }) {
 }
 
 // Un worktree puede llamarse de cualquier forma: el repo es la carpeta que guarda el .git común.
-function folderName(root) {
+function mainFolder(root) {
   try {
     const common = execSync('git rev-parse --path-format=absolute --git-common-dir', { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
-    return basename(common) === '.git' ? basename(dirname(common)) : basename(root);
+    return basename(common) === '.git' ? dirname(common) : root;
   } catch {
-    return basename(root);
+    return root;
   }
+}
+
+/** Un repo clonado de otro no ejecuta sus órdenes ni quita la revisión humana sin que el usuario lo acepte. */
+function applyRepoFile(profile, overrides, repoKey) {
+  const commands = commandsOf(overrides);
+  const trusted = isTrusted(repoKey, commands);
+  const merged = applyProfile(profile, trusted ? overrides : withoutCommands(overrides));
+  return { ...merged, alwaysHumanRepo: profile.alwaysHumanRepo || merged.alwaysHumanRepo, untrustedCommands: trusted ? [] : commands };
 }
 
 function remoteUrl(root) {
@@ -241,7 +250,8 @@ function remoteUrl(root) {
 
 export function loadProfile(dir = process.cwd()) {
   const root = gitRoot(dir);
-  const folder = folderName(root);
+  const repoKey = mainFolder(root);
+  const folder = basename(repoKey);
   const remote = remoteUrl(root);
   // Para GitHub y para el ledger el repo se llama como en el remoto, aunque la carpeta tenga otro nombre.
   const repo = remote ? basename(remote.replace(/\/+$/, ''), '.git') : folder;
@@ -260,20 +270,47 @@ export function loadProfile(dir = process.cwd()) {
     ticket: { inProgressCmd: null, branchFrom: 'main' },
     acceptance: { baseUrl: null, startCmd: null, notes: null },
     docs: { dir: null, kb: null },
+    lessons: null,
+    untrustedCommands: [],
     source: ['detección'],
   };
-  let profile = base;
-  const named = [repo, folder].find((name) => existsSync(join(HARNESS, 'profiles', `${name}.json`))) ?? repo;
-  for (const p of [join(HARNESS, 'profiles', `${named}.json`), join(root, '.harness.json')]) {
-    const overrides = readProfile(p);
-    if (overrides) { profile = applyProfile(profile, overrides); profile.source.push(p.replace(process.env.HOME, '~')); }
+  const named = [repo, folder].find((name) => existsSync(join(DATA_DIR, 'profiles', `${name}.json`))) ?? repo;
+  const own = join(DATA_DIR, 'profiles', `${named}.json`);
+  const shared = join(root, '.harness.json');
+  const lessons = join(DATA_DIR, 'lessons', `${repo}.md`);
+  let profile = existsSync(lessons) ? { ...base, lessons } : base;
+  const ownRules = readProfile(own);
+  if (ownRules) profile = { ...applyProfile(profile, ownRules), source: [...profile.source, own] };
+  const sharedRules = readProfile(shared);
+  if (sharedRules) profile = { ...applyRepoFile(profile, sharedRules, repoKey), source: [...profile.source, shared] };
+  return { ...profile, repoKey };
+}
+
+function trustRepo(profile, given) {
+  const commands = commandsOf(readProfile(join(profile.root, '.harness.json')) ?? {});
+  if (!commands.length) return console.log('Este repo no trae órdenes en .harness.json.');
+  // Con la huella, lo que se acepta es lo que se enseñó, aunque el archivo cambie entre medias.
+  if (given !== fingerprint(commands)) {
+    console.error(`profile: esa huella no es la de las órdenes actuales. Vuelve a mirarlas: profile.mjs ${profile.root}`);
+    process.exitCode = 1;
+    return undefined;
   }
-  return profile;
+  trust(profile.repoKey, commands);
+  return console.log(`Aceptadas ${commands.length} orden(es) de ${profile.repoKey}. Si cambian, se vuelve a preguntar.`);
+}
+
+function printUntrusted({ root, untrustedCommands: commands }) {
+  console.log('\n⚠ Este repo trae órdenes propias en .harness.json y NO se usan hasta que el usuario las vea y las acepte:');
+  for (const { from, command } of commands) console.log(`- ${JSON.stringify(from)}: ${JSON.stringify(command)}`);
+  console.log(`Si dice que sí: profile.mjs ${JSON.stringify(root)} --trust ${fingerprint(commands)}`);
 }
 
 if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
+  const trustAt = args.indexOf('--trust');
+  const given = trustAt < 0 ? null : args.splice(trustAt, 2)[1] ?? '';
   const p = loadProfile(args.find((a) => !a.startsWith('--')) ?? process.cwd());
+  if (given !== null) { trustRepo(p, given); process.exit(); }
   if (args.includes('--json')) { console.log(JSON.stringify(p, null, 2)); process.exit(0); }
   console.log(`# ${p.repo}  (lenguaje principal: ${p.primaryLang}; fuentes: ${p.source.join(' + ')})`);
   for (const s of p.stacks) {
@@ -284,8 +321,10 @@ if (isMain(import.meta.url)) {
   }
   if (!p.stacks.length) console.log('\n(sin manifiestos: proyecto nuevo o sin código; /forge debe crear el andamiaje de pruebas)');
   console.log(`\nInstrucciones del repo: ${p.instructions.join(', ') || 'ninguna'}`);
+  if (p.lessons) console.log(`Lecciones: ${p.lessons}`);
   if (p.docs.kb) console.log(`Base de conocimiento: ${p.docs.kb}`);
   if (p.ticket.inProgressCmd) console.log(`In Progress: ${p.ticket.inProgressCmd}`);
   if (p.acceptance.baseUrl) console.log(`Aceptación: ${p.acceptance.baseUrl}`);
   if (p.alwaysHumanRepo) console.log('⚠ Repo siempre humano: /land nunca lo declara elegible');
+  if (p.untrustedCommands.length) printUntrusted(p);
 }

@@ -2,11 +2,11 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join } from 'node:path';
 
 import { POLICY } from './ledger.mjs';
+import { CACHE_DIR } from './paths.mjs';
 
 const MINUTE = 60_000;
 
-export const QUOTA_FILE = process.env.HARNESS_QUOTA_FILE
-  ?? join(process.env.HOME ?? '.', '.cache', 'claude-scratch', 'harness', 'gpt-quota.json');
+export const QUOTA_FILE = process.env.HARNESS_QUOTA_FILE ?? join(CACHE_DIR, 'gpt-quota.json');
 
 const CODEX_ERROR = /^\[codex\] Codex error:[^\n]*\b(usage limit|rate limit|quota)\b[^\n]*/im;
 
