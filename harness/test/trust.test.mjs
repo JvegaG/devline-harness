@@ -1,8 +1,10 @@
+import './isolate.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { evaluateGate, measureSize, parseNumstat, authorLinesByFamily, recordedAuthorLines, reviewerPlan, sensitiveFiles, writingFamilies } from '../bin/lib/gate.mjs';
-import { globToRegex, POLICY } from '../bin/lib/ledger.mjs';
+import { matchesGlob } from '../bin/lib/glob.mjs';
+import { POLICY } from '../bin/lib/ledger.mjs';
 import { gptStatus, quotaClear, quotaErrorLine, quotaHit, resetFromLog } from '../bin/lib/quota.mjs';
 import { budgetText, iterationBudget, latestQuality, polishCandidates } from '../bin/lib/runs.mjs';
 import { computeStats, levelOf, wilsonLower } from '../bin/lib/stats.mjs';
@@ -169,10 +171,18 @@ test('tamaño: datos y docs (.json, .jsonl, .txt, .md) no cuentan como código',
 });
 
 test('glob: «/**» final cube cualquier profundidad', () => {
-  const re = globToRegex('**/fixtures/**');
-  assert.ok(re.test('apps/hub/src/testing/fixtures/system/a.txt'));
-  assert.ok(re.test('fixtures/a.json'));
-  assert.ok(!re.test('src/fixtures.ts'));
+  const matches = (path) => matchesGlob('**/fixtures/**', path);
+  assert.ok(matches('apps/hub/src/testing/fixtures/system/a.txt'));
+  assert.ok(matches('fixtures/a.json'));
+  assert.ok(!matches('src/fixtures.ts'));
+});
+
+test('glob: un asterisco no cruza carpetas, «?» y los símbolos son literales, y uno preparado no cuelga', () => {
+  const cases = [['src/*.ts', 'src/a.ts', true], ['src/*.ts', 'src/x/a.ts', false], ['**/a.ts', 'a.ts', true], ['**/a.ts', 'x/y/a.ts', true], ['**/a.ts', 'xa.ts', false], ['src/**', 'src/', true], ['?', '?', true], ['?', 'a', false], ['a.(b)', 'a.(b)', true], ['a.b', 'axb', false]];
+  for (const [glob, path, expected] of cases) assert.equal(matchesGlob(glob, path), expected, `${glob} · ${path}`);
+  const start = Date.now();
+  assert.equal(matchesGlob(`${'**a'.repeat(60)}X`, 'a'.repeat(2000)), false);
+  assert.ok(Date.now() - start < 3000);
 });
 
 test('size: numstat de git, binarios a 0 y tests/lockfiles fuera', () => {

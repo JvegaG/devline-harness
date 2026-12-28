@@ -8,7 +8,9 @@ function isPattern(value) {
   try { return typeof value === 'string' && value !== '' && Boolean(new RegExp(value)); } catch { return false; }
 }
 
-const TEXT = { ok: (value) => typeof value === 'string' && value.trim() !== '', is: 'un texto' };
+const isText = (value) => typeof value === 'string' && value.trim() !== '';
+const TEXT = { ok: isText, is: 'un texto' };
+const GLOB = { ok: (value) => isText(value) && value.length <= 200, is: 'una ruta de 200 caracteres como mucho' };
 const FLAG = { ok: (value) => typeof value === 'boolean', is: 'true o false' };
 const PATTERN = { ok: isPattern, is: 'una expresión regular válida' };
 
@@ -16,7 +18,7 @@ const PATTERN = { ok: isPattern, is: 'una expresión regular válida' };
 const SHAPE = {
   testPatterns: [PATTERN],
   alwaysHumanRepo: FLAG,
-  alwaysHuman: [TEXT],
+  alwaysHuman: [GLOB],
   ticket: { inProgressCmd: TEXT, branchFrom: TEXT },
   acceptance: { baseUrl: TEXT, startCmd: TEXT, notes: TEXT },
   docs: { dir: TEXT, kb: TEXT },
