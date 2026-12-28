@@ -30,8 +30,7 @@ function readPolicy() {
   const own = parse(path);
   const problems = problemsOf(base, own);
   if (problems.length) throw new Error(`política rota: ${path} (${problems.join('; ')})`);
-  // `HARNESS_POLICY` sustituye claves enteras, para poder quitar elementos de una lista; el archivo del usuario suma.
-  return process.env.HARNESS_POLICY ? { ...base, ...own } : deepMerge(base, own);
+  return deepMerge(base, own);
 }
 
 /** Con la política rota no se mide ni se decide nada: se dice cuál es y se para, venga de la herramienta que venga. */
