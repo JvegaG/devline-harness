@@ -15,7 +15,7 @@
 
 ## Tus ajustes
 
-`~/.local/share/devline-harness/policy.json` guarda solo lo que cambias. Lo demás sale de [`harness/policy.json`](../../harness/policy.json), que trae una nota en inglés por cada grupo.
+`~/.local/share/devline-harness/policy.json` guarda solo lo que cambias. Lo demás sale de [`harness/policy.json`](../../harness/policy.json), que trae notas en inglés en la mayoría de los grupos.
 
 ```json
 {

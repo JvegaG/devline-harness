@@ -15,7 +15,7 @@
 
 ## Your settings
 
-`~/.local/share/devline-harness/policy.json` holds only what you change. The rest comes from [`harness/policy.json`](../../harness/policy.json), which has a note on each group.
+`~/.local/share/devline-harness/policy.json` holds only what you change. The rest comes from [`harness/policy.json`](../../harness/policy.json), which has notes on most groups.
 
 ```json
 {

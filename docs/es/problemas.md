@@ -24,7 +24,7 @@ node ~/.claude/harness/bin/trust.mjs quota
 
 | Dice | Por qué |
 |---|---|
-| «is not installed on this machine» | El programa no está en el `PATH`. En GPT, falta el plugin de Codex para Claude Code, aunque `codex` funcione: ejecuta `/plugin install codex@openai-codex` en `claude` |
+| «is not installed on this machine» | El programa no está en el `PATH`. En GPT, falta el plugin de Codex para Claude Code, aunque `codex` funcione: en `claude`, ejecuta `/plugin marketplace add openai/codex-plugin-cc` y después `/plugin install codex@openai-codex` |
 | «out of quota until …» | Se volverá a usar a esa hora. `trust.mjs quota --clear` para probar ya |
 | «experimental, off» | Añádelo a `providers.order` |
 | No aparece | Está en `providers.exclude` |

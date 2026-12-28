@@ -76,8 +76,11 @@ test('no internal link is broken', () => {
   assert.deepEqual(broken, []);
 });
 
-test('each guide links only to guides in its own language, except the link at the top', () => {
-  const strayed = Object.entries(GUIDES).flatMap(([en, es]) => [[`docs/en/${en}.md`, 'es/'], [`docs/es/${es}.md`, 'en/']])
-    .flatMap(([file, other]) => links(read(file)).slice(1).filter((target) => target.startsWith(`../${other}`)).map((target) => `${file} → ${target}`));
+test('each page links only to pages in its own language, except the link at the top', () => {
+  const strayed = [[englishOf, 0], [spanishOf, 1]].flatMap(([otherLanguage, own]) =>
+    PAIRS.map((pair) => pair[own]).flatMap((file) =>
+      links(read(file)).slice(1)
+        .filter((target) => Object.hasOwn(otherLanguage, join(dirname(file), target.replace(/#.*$/, ''))))
+        .map((target) => `${file} → ${target}`)));
   assert.deepEqual(strayed, []);
 });
