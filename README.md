@@ -8,7 +8,7 @@ A light software factory for [Claude Code](https://code.claude.com/docs). You as
 
 A coding agent works fast, but it also says "done" when it is not, marks its own work kindly and spends tokens reviewing every step. This harness puts four limits around it:
 
-- **Nothing runs before you approve the plan.** The plan lists numbered acceptance criteria, and they are the contract until the end.
+- **No code is written before you approve the plan.** The plan lists numbered acceptance criteria, and they are the contract until the end.
 - **"Done" has to be proven.** The checks pass, every criterion has evidence, and lines are broken on purpose to see whether the tests notice.
 - **Whoever writes does not review.** The reviewer comes from another model family when you have one, and from a Claude with a clean context when you do not.
 - **It never approves or merges.** It gives you findings with evidence and a verdict. It also measures how often each reviewer is right.

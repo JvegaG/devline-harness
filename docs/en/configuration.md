@@ -11,11 +11,11 @@
 | `~/.cache/devline-harness/` | Logs, orders, working folders | Yes, with nothing running |
 | `<repo>/.harness-out/` | State and reports of each piece of work | When the work is finished |
 
-`HARNESS_DATA_DIR` changes the second one. The harness never sends any of this anywhere.
+`HARNESS_DATA_DIR` changes the second one. The harness sends no telemetry. But the agents do read some of this: the lessons of a repository and the orders go to the provider that does the work. Do not write secrets in them.
 
 ## Your settings
 
-`~/.local/share/devline-harness/policy.json` holds only what you change. The rest comes from [`harness/policy.json`](../../harness/policy.json), which explains each value.
+`~/.local/share/devline-harness/policy.json` holds only what you change. The rest comes from [`harness/policy.json`](../../harness/policy.json), which has a note on each group.
 
 ```json
 {
@@ -37,7 +37,7 @@ A misspelled name stops the command instead of being ignored.
 
 ## One repository
 
-The harness detects the language, the commands and the kind of project. For what cannot be detected, create a profile in `~/.local/share/devline-harness/profiles/github.com/<owner>/<repo>.json`:
+The harness detects the language, the commands and the kind of project. For what cannot be detected, create a profile in `~/.local/share/devline-harness/profiles/github.com/<owner>/<repo>.json`. Write the owner and the repository **in lowercase**, even if GitHub shows capitals; otherwise the profile is not found:
 
 ```json
 {

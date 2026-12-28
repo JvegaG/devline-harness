@@ -46,7 +46,7 @@ If you try one, tell us how it went with the "Provider report" issue template.
 
 ## Reviewing without write access
 
-Codex guarantees that it only reads. For the others, the harness makes a disposable copy of the repository, removes any agent configuration the code brings with it, and checks afterwards that nothing changed. It is a check, not a cage: the program runs with your permissions.
+Codex guarantees that it only reads. For the others, the harness makes a disposable copy of the repository, removes the configuration folders of the agents it knows (`.claude`, `.codex`, `.cursor`, `.gemini`, `.grok`, `.agents`, `.mcp.json`) and the real `.env` files, and checks afterwards that nothing changed. It is a check, not a cage: the program runs with your permissions, and it still reads `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` from the code. Do not use it to review code from someone you do not trust.
 
 ## Add your own
 

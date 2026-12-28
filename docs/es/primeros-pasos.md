@@ -33,7 +33,7 @@ node ~/.claude/harness/bin/trust.mjs quota
 Dice quién puede trabajar. En una máquina solo con Claude:
 
 ```text
-gpt: Codex is not installed on this machine
+gpt: Codex is not installed on this machine. To add it: /plugin install codex@openai-codex
 Only Claude: Claude writes and reviews
 ```
 

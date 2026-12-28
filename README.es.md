@@ -8,7 +8,7 @@ Una software factory ligera para [Claude Code](https://code.claude.com/docs). Pi
 
 Un agente de código trabaja rápido, pero también dice «terminado» cuando no lo está, se pone buena nota a sí mismo y gasta tokens revisando cada paso. Este harness le pone cuatro límites:
 
-- **Nada se ejecuta antes de que apruebes el plan.** El plan trae criterios de aceptación numerados, y son el contrato hasta el final.
+- **No se escribe código antes de que apruebes el plan.** El plan trae criterios de aceptación numerados, y son el contrato hasta el final.
 - **«Terminado» hay que demostrarlo.** Las comprobaciones pasan, cada criterio tiene su evidencia y se rompen líneas a propósito para ver si las pruebas lo notan.
 - **Quien escribe no revisa.** El revisor es de otra familia de modelos si la tienes, y un Claude con el contexto limpio si no.
 - **Nunca aprueba ni mergea.** Te da hallazgos con evidencia y un veredicto. También mide cuántas veces acierta cada revisor.

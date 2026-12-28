@@ -68,9 +68,9 @@ A **witness** is a test that fails because of the bug. It is the difference betw
 | What you see | What it means | What to do |
 |---|---|---|
 | "NOT eligible" with no findings | The reviewers have no measured level yet | Normal today: read it and decide |
-| "the code and its review are from the same family" | There was no other provider | Repeat it later with `--reviewer <provider>` |
+| The code and its review are from the same family | There was no other provider | Repeat it later with `--reviewer <provider>` |
 | "incomplete report, nothing is recorded" | The reviewer skipped something | It asks for it again |
-| "commits not reviewed" | Something changed after the review | Run `/land` again |
+| There are commits without a review | Something changed after the review | Run `/land` again |
 
 ## How to resume it
 

@@ -27,7 +27,7 @@ const PAIRS = [
 const read = (file) => readFileSync(join(ROOT, file), 'utf8');
 const withoutCode = (text) => text.replace(/^```[\s\S]*?^```/gm, '');
 const headings = (text) => [...withoutCode(text).matchAll(/^(#+) (.+)$/gm)].map(([, level, title]) => ({ level: level.length, title }));
-const links = (text) => [...withoutCode(text).matchAll(/\]\(([^)\s]+)\)/g)].map(([, target]) => target);
+const links = (text) => [...withoutCode(text).matchAll(/\]\(([^)\s]+)[^)]*\)/g)].map(([, target]) => target);
 const anchor = (title) => title.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
 
 /** What has to match between two languages: the order of titles, code, table rows and list items, and the pages linked. */
@@ -74,4 +74,10 @@ test('no internal link is broken', () => {
       .map((target) => `${file} → ${target}`),
   );
   assert.deepEqual(broken, []);
+});
+
+test('each guide links only to guides in its own language, except the link at the top', () => {
+  const strayed = Object.entries(GUIDES).flatMap(([en, es]) => [[`docs/en/${en}.md`, 'es/'], [`docs/es/${es}.md`, 'en/']])
+    .flatMap(([file, other]) => links(read(file)).slice(1).filter((target) => target.startsWith(`../${other}`)).map((target) => `${file} → ${target}`));
+  assert.deepEqual(strayed, []);
 });

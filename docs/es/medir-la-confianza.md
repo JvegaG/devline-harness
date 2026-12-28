@@ -41,7 +41,7 @@ xychart-beta
   line [85, 85, 85, 85, 85, 85, 85]
 ```
 
-La línea plana es el mínimo para N1. Encontrar todos los fallos no basta hasta que hay unos 12.
+La línea plana es el mínimo para N1. Encontrarlos todos lo pasa a partir de 10 fallos puestos. El harness pide 12, para dejar algo de margen.
 
 ## Qué se mide
 

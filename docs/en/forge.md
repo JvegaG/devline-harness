@@ -58,7 +58,7 @@ Do you approve this plan, or would you change anything?
 
 ## What it will ask you
 
-- To approve the plan. Nothing runs before that.
+- To approve the plan. Nothing is written or run before that. With a ticket, its card can move to "In progress" first.
 - To accept the rules the repository brings, if there are any.
 - Permission to install dependencies or start services.
 - A decision, if the 4 rounds run out or two rules contradict each other.
@@ -69,9 +69,9 @@ It does not ask for a ticket. If your repository requires one, the plan says so 
 
 | What you see | What it means | What to do |
 |---|---|---|
-| "It has used its 4 of 4 check rounds" | It is stuck. It says which criterion fails, why, and what it proposes | Approve the proposal or change the criterion |
+| It says it has used its 4 of 4 rounds | It is stuck. It says which criterion fails, why, and what it proposes | Approve the proposal or change the criterion |
 | "OUT OF QUOTA" | A provider ran out | Nothing: another one continues |
-| "over the ceiling (800/30)" | More than 800 real lines or 30 files | Accept splitting it into several pull requests |
+| "Over the ceiling (800/30)" | More than 800 real lines or 30 files | Accept splitting it into several pull requests |
 | A break nobody notices | The tests do not check that line | It adds a test or explains why it does not matter |
 
 This is a real stop at the limit:

@@ -24,7 +24,7 @@ node ~/.claude/harness/bin/trust.mjs quota
 
 | It says | Why |
 |---|---|
-| "is not installed on this machine" | The program is not on the `PATH` |
+| "is not installed on this machine" | The program is not on the `PATH`. For GPT, the Codex plugin for Claude Code is missing, even if `codex` works: run `/plugin install codex@openai-codex` in `claude` |
 | "out of quota until …" | It will be used again then. `trust.mjs quota --clear` to try now |
 | "experimental, off" | Add it to `providers.order` |
 | It does not appear | It is in `providers.exclude` |

@@ -11,11 +11,11 @@
 | `~/.cache/devline-harness/` | Registros, encargos, carpetas de trabajo | Sí, sin nada en marcha |
 | `<repo>/.harness-out/` | Estado e informes de cada trabajo | Cuando el trabajo termine |
 
-`HARNESS_DATA_DIR` cambia la segunda. El harness no envía nada de esto a ningún sitio.
+`HARNESS_DATA_DIR` cambia la segunda. El harness no tiene telemetría. Pero los agentes sí leen una parte: las lecciones de un repositorio y los encargos llegan al proveedor que hace el trabajo. No escribas secretos en ellos.
 
 ## Tus ajustes
 
-`~/.local/share/devline-harness/policy.json` guarda solo lo que cambias. Lo demás sale de [`harness/policy.json`](../../harness/policy.json), que explica cada valor en inglés.
+`~/.local/share/devline-harness/policy.json` guarda solo lo que cambias. Lo demás sale de [`harness/policy.json`](../../harness/policy.json), que trae una nota en inglés por cada grupo.
 
 ```json
 {
@@ -37,7 +37,7 @@ Un nombre mal escrito para el comando en vez de ignorarse.
 
 ## Un repositorio
 
-El harness detecta el lenguaje, los comandos y el tipo de proyecto. Para lo que no se puede detectar, crea un perfil en `~/.local/share/devline-harness/profiles/github.com/<owner>/<repo>.json`:
+El harness detecta el lenguaje, los comandos y el tipo de proyecto. Para lo que no se puede detectar, crea un perfil en `~/.local/share/devline-harness/profiles/github.com/<owner>/<repo>.json`. Escribe el dueño y el repositorio **en minúsculas**, aunque GitHub muestre mayúsculas; si no, el perfil no se encuentra:
 
 ```json
 {

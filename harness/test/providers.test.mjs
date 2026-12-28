@@ -201,7 +201,7 @@ test('quota: says who is missing its program and that only Claude is left', () =
   cli.env.HARNESS_CODEX_DIR = join(cli.home, 'no-existe');
   const { status, stdout } = cli.trust('quota');
   assert.equal(status, 4);
-  assert.match(stdout, /^gpt: Codex is not installed on this machine\nOnly Claude/);
+  assert.match(stdout, /^gpt: Codex is not installed on this machine\. To add it: \/plugin install codex@openai-codex\nOnly Claude/);
 });
 
 test('a new provider writes, reviews and is measured like the rest', () => {

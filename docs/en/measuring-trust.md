@@ -41,7 +41,7 @@ xychart-beta
   line [85, 85, 85, 85, 85, 85, 85]
 ```
 
-The flat line is the minimum for N1. Finding every bug is not enough until there are about 12.
+The flat line is the minimum for N1. Finding every bug passes it from 10 planted bugs on. The harness asks for 12, to leave some margin.
 
 ## What is measured
 

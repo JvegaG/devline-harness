@@ -46,7 +46,7 @@ Si pruebas uno, cuéntanos cómo fue con la plantilla de issue «Provider report
 
 ## Revisar sin poder escribir
 
-Codex garantiza que solo lee. Para los demás, el harness hace una copia desechable del repositorio, le quita la configuración de agentes que traiga el código y comprueba después que no cambió nada. Es una comprobación, no una jaula: el programa corre con tus permisos.
+Codex garantiza que solo lee. Para los demás, el harness hace una copia desechable del repositorio, le quita las carpetas de configuración de los agentes que conoce (`.claude`, `.codex`, `.cursor`, `.gemini`, `.grok`, `.agents`, `.mcp.json`) y los `.env` reales, y comprueba después que no cambió nada. Es una comprobación, no una jaula: el programa corre con tus permisos y sigue leyendo el `AGENTS.md`, el `CLAUDE.md` o el `GEMINI.md` del código. No lo uses para revisar código de alguien en quien no confías.
 
 ## Añadir el tuyo
 

@@ -58,7 +58,7 @@ Trabajo
 
 ## Qué te pedirá
 
-- Aprobar el plan. Antes no se ejecuta nada.
+- Aprobar el plan. Antes no se escribe ni se ejecuta nada. Con un ticket, su tarjeta puede pasar antes a «In progress».
 - Aceptar las reglas que traiga el repositorio, si las hay.
 - Permiso para instalar dependencias o levantar servicios.
 - Una decisión, si se acaban las 4 vueltas o dos reglas se contradicen.
@@ -71,7 +71,7 @@ No pide un ticket. Si tu repositorio lo exige, el plan lo dice y se ofrece a cre
 |---|---|---|
 | Dice que ha usado sus 4 vueltas de 4 | Está atascado. Dice qué criterio falla, por qué y qué propone | Aprobar la propuesta o cambiar el criterio |
 | «OUT OF QUOTA» | Un proveedor se quedó sin cuota | Nada: sigue otro |
-| «over the ceiling (800/30)» | Más de 800 líneas reales o 30 archivos | Aceptar que se divida en varios pull requests |
+| «Over the ceiling (800/30)» | Más de 800 líneas reales o 30 archivos | Aceptar que se divida en varios pull requests |
 | Una rotura que nadie nota | Las pruebas no comprueban esa línea | Añade una prueba o explica por qué no importa |
 
 Esta es una parada real al llegar al tope, traducida:
