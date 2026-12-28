@@ -8,9 +8,10 @@ import { runCommand } from '../lib/exec.mjs';
 import { gitleaksFindings } from '../lib/gitleaks.mjs';
 import { loadForgeState, resumePlan } from '../lib/forge-state.mjs';
 import { measureSize, parseNumstat } from '../lib/gate.mjs';
-import { currentDelivery, deliveryText } from '../lib/gpt-delivery.mjs';
+import { currentDelivery, deliveryText } from '../lib/delivery.mjs';
 import { POLICY, append, readEvents } from '../lib/ledger.mjs';
-import { gptStatus, quotaClear } from '../lib/quota.mjs';
+import { providerOf } from '../lib/providers.mjs';
+import { externalProviders, providerStatus, quotaClear } from '../lib/quota.mjs';
 import { findReuse } from '../lib/reuse.mjs';
 import { budgetText, iterationBudget } from '../lib/runs.mjs';
 import { findSecrets, safePath } from '../lib/secrets.mjs';
@@ -111,19 +112,27 @@ export const forgeCommands = {
     for (const e of rows) console.log(`| ${e.round} | ${e.agent} | ${e.task ?? '-'} | ${e.cause} | ${e.reason} | ${e.fix ?? '-'} |`);
   },
 
+  /** A quién se le puede encargar trabajo ahora, en orden. Sale con 4 si solo queda Claude. */
   quota({ flags }) {
-    if (flags.clear) { quotaClear(); return console.log('cuota de GPT: estado borrado'); }
-    const status = gptStatus();
-    console.log(status.available ? 'GPT disponible' : status.reason ? `GPT no disponible: ${status.reason}` : `GPT sin cuota hasta ${status.until}`);
-    if (!status.available) process.exitCode = 4;
+    const external = externalProviders();
+    if (flags.clear) {
+      const chosen = flags.clear === true ? external : [providerOf(flags.clear) ?? fail(`no hay ningún proveedor «${flags.clear}»`)];
+      chosen.forEach(quotaClear);
+      return console.log(`cuota: estado borrado (${chosen.map(({ name }) => name).join(', ')})`);
+    }
+    const rows = external.map((provider) => ({ provider, status: providerStatus(provider) }));
+    for (const { provider, status } of rows) console.log(`${provider.id}: ${status.reason ?? 'disponible'}${provider.experimental ? ' (experimental)' : ''}`);
+    const ready = rows.filter(({ status }) => status.available).map(({ provider }) => provider.id);
+    console.log(ready.length ? `Escribe primero: ${ready[0]}. Después: ${[...ready.slice(1), 'claude'].join(', ')}` : 'Solo Claude: escribe y revisa Claude');
+    if (!ready.length) process.exitCode = 4;
   },
 
-  /** ¿Terminó GPT este bloque? Sale con 0 solo si GPT lo confirmó. */
+  /** ¿Terminó su autor este bloque? Sale con 0 solo si lo confirmó. */
   delivery({ flags }) {
     requiredText(flags, 'dir', 'label');
     const delivery = currentDelivery(flags.dir, flags.label);
-    if (!delivery) fail(`no hay ninguna llamada a GPT con la etiqueta ${flags.label} en ${flags.dir}`);
-    console.log(delivery.state === 'running' ? 'running: GPT sigue trabajando' : `${delivery.state}: ${deliveryText(delivery)}`);
+    if (!delivery) fail(`no hay ningún encargo con la etiqueta ${flags.label} en ${flags.dir}`);
+    console.log(delivery.state === 'running' ? `running: ${delivery.name} sigue trabajando` : `${delivery.state}: ${deliveryText(delivery)}`);
     if (delivery.state !== 'done') process.exitCode = 6;
   },
 
@@ -136,8 +145,8 @@ export const forgeCommands = {
     console.log([
       `Run ${flags.run} · fase ${plan.phase} · vuelta ${plan.round} de ${plan.maxIterations ?? '?'} · último verde ${plan.greenSha ?? '—'}`,
       `Hechos: ${list(plan.done)}`,
-      `GPT confirma que los terminó (a la verificación final): ${list(plan.deliveredByGpt)}`,
-      `GPT sigue con ellos (no relanzar): ${list(plan.stillRunning)}`,
+      `Entregados y confirmados (a la verificación final): ${list(plan.delivered)}`,
+      `Su autor sigue con ellos (no relanzar): ${list(plan.stillRunning)}`,
       `A medias, los termina Claude sobre lo que haya: ${plan.toFinish.length ? '' : '—'}`,
       ...plan.toFinish.map(({ id, delivery }) => `  - ${id}: ${deliveryText(delivery)}`),
       `A relanzar: ${list(plan.toRelaunch)}`,

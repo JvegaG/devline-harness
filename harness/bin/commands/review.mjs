@@ -5,7 +5,8 @@ import { authorLinesByFamily, evaluateGate, hasStaleAuthors, independenceReason,
 import { runCommand } from '../lib/exec.mjs';
 import { POLICY, append, readEvents } from '../lib/ledger.mjs';
 import { countPushes, isCommitHash, pendingPush, pushBudget, pushHistory, readPullRequest, reviewGap } from '../lib/pull-request.mjs';
-import { gptStatus } from '../lib/quota.mjs';
+import { providerOf } from '../lib/providers.mjs';
+import { providerStatus } from '../lib/quota.mjs';
 import { latestQuality } from '../lib/runs.mjs';
 import { computeStats } from '../lib/stats.mjs';
 import { FAMILIES, modelOf, reviewerOf } from '../lib/vocabulary.mjs';
@@ -56,7 +57,7 @@ function gateInput(flags) {
 
 function gptMissingText({ plan, gpt }) {
   const same = plan.sameFamily ? ' Revisará Claude lo que escribió Claude: Opus con contexto limpio, y record --same-family. El veredicto lo dirá.' : '';
-  return `${gpt.reason ?? `GPT sin cuota hasta ${gpt.until}`}: sin reviewer-gpt.${same}`;
+  return `${gpt.reason}: sin reviewer-gpt.${same}`;
 }
 
 export const reviewCommands = {
@@ -70,7 +71,7 @@ export const reviewCommands = {
 
   reviewers({ flags }) {
     const { profile, events, size, authorLines, files } = changeContext(flags);
-    const gpt = gptStatus();
+    const gpt = providerStatus(providerOf('gpt'));
     const plan = reviewerPlan({ profile, files, authorLines, gptAvailable: gpt.available });
     const why = plan.reasons.length ? `segundo revisor por: ${plan.reasons.join(', ')}` : 'un revisor basta (sin rutas sensibles ni autores mezclados)';
     console.log([

@@ -49,13 +49,14 @@ if (key === undefined) { console.error('gh: sin respuesta para ' + call); proces
 process.stdout.write(typeof answers[key] === 'string' ? answers[key] : JSON.stringify(answers[key]));
 `);
   chmodSync(join(bin, 'gh'), 0o755);
-  const env = { ...process.env, HOME: home, NVM_DIR: join(home, 'sin-nvm'), PATH: `${bin}:${process.env.PATH}`, HARNESS_LEDGER: ledger, HARNESS_CODEX_DIR: join(home, 'codex'), HARNESS_QUOTA_FILE: join(home, 'quota.json') };
+  const env = { ...process.env, HOME: home, NVM_DIR: join(home, 'sin-nvm'), PATH: `${bin}:${process.env.PATH}`, HARNESS_LEDGER: ledger, HARNESS_CODEX_DIR: join(home, 'codex') };
   delete env.HARNESS_DATA_DIR;
   const call = (cmd, args, options) => spawnSync(cmd, args, { env, encoding: 'utf8', ...options });
   return {
     home, env,
     trust: (...args) => call(process.execPath, [join(BIN, 'trust.mjs'), ...args]),
     run: (script, ...args) => call(script.endsWith('.sh') ? 'bash' : process.execPath, [join(BIN, script), ...args]),
+    quota: (id, until) => { const dir = join(home, '.cache', 'devline-harness'); mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, `quota-${id}.json`), JSON.stringify({ until })); },
     codex: (source) => writeFileSync(join(scripts, 'codex-companion.mjs'), source),
     events: () => (existsSync(ledger) ? readFileSync(ledger, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line)) : []),
     ghCalls: () => (existsSync(join(home, 'gh.log')) ? readFileSync(join(home, 'gh.log'), 'utf8').trim().split('\n') : []),

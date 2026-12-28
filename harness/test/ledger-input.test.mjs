@@ -88,7 +88,7 @@ test('códigos de salida: tope de vueltas y GPT sin cuota', () => {
   assert.equal(iter('1').status, 0);
   assert.equal(iter('4').status, 3);
   assert.equal(cli.trust('quota').status, 0);
-  cli.file('quota.json', { until: '2999-01-01T00:00:00Z' });
+  cli.quota('gpt', '2999-01-01T00:00:00Z');
   assert.equal(cli.trust('quota').status, 4);
 });
 

@@ -36,6 +36,6 @@ test('evals: el fixture no toca un HOME que ya tiene el harness', () => {
 
 test('evals: al reanudar, lo que GPT entregó no se relanza', () => {
   const { stdout } = mount('forge-resume')('resume', '--run', 'forge-tienda-7', '--dir', '.');
-  assert.match(stdout, /GPT confirma que los terminó[^\n]*: cart-tests/);
+  assert.match(stdout, /Entregados y confirmados[^\n]*: cart-tests/);
   assert.match(stdout, /A relanzar: docs-cupon\n/);
 });
