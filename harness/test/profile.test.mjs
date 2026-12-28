@@ -290,6 +290,17 @@ test('show: desde la carpeta de otro repo pide la buena en vez de enseñar otro 
   assert.match(trustCli(repo.dir, 'show', namesake).stderr, /no tiene el commit revisado/);
 });
 
+test('show: un hallazgo guarda de qué repo es, y otro que se llama igual no puede enseñarlo', () => {
+  useRemote('https://github.com/ana/demo.git');
+  const args = ['finding', '--agent', 'reviewer-gpt', '--repo', 'demo', '--lang', 'ts', '--pr', '1', '--model', 'gpt-6.2-astra', '--severity', 'low', '--title', 't'];
+  assert.equal(trustCli(repo.dir, ...args).status, 0);
+  assert.equal(trustCli(newDir(), ...args, '--dir', repo.dir).status, 0);
+  assert.equal(trustCli(newDir(), ...args).status, 0);
+  assert.deepEqual(cli.events().map(({ address }) => address), ['github.com/ana/demo', 'github.com/ana/demo', null]);
+  useRemote('https://github.com/luis/demo.git');
+  assert.match(trustCli(repo.dir, 'show', cli.events()[0].id).stderr, /es de github\.com\/ana\/demo y esta carpeta es de otro repo/);
+});
+
 test('show: enseña el commit que leyó el revisor aunque ya hubiera otro posterior', () => {
   const commit = (letter) => ({ oid: letter.repeat(40), committedDate: '2026-12-01T00:00:00Z', messageHeadline: `commit ${letter}` });
   const finding = { id: 'x', severity: 'low', agent: 'reviewer-gpt', repo: 'demo', pr: '1', sha: 'a'.repeat(40), ts: '2026-12-02T00:00:00Z', file: 'a.ts', line: 1, title: 't' };
