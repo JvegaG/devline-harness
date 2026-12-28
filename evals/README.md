@@ -14,7 +14,7 @@ claude plugin eval . --ablation none --scaffold --trust-plugin --no-publish \
 - `--scaffold` es obligatorio: cada caso monta su repo de prueba con `fixture.sh`.
 - `--ablation none` evita el brazo sin plugin, que aquí no aporta: los prompts son `/forge …` y `/land …`, que sin el plugin no existen.
 - `--runs 1` es una pasada rápida. Sin el flag son 3 runs por caso, que es lo que conviene antes de dar por bueno un cambio de una skill.
-- `--tag smoke` deja solo los dos casos baratos (unos 30 s y 0,10 USD cada uno). `--tag forge` o `--tag land` filtran por skill.
+- `--tag smoke` deja solo los dos casos baratos (unos 0,30 USD cada uno). `--tag forge` o `--tag land` filtran por skill.
 - Requisitos: Claude Code 2.1.269 o superior y, en Linux, `bubblewrap` y `socat` (`apt install bubblewrap socat`).
 
 El informe queda en `evals/results/<fecha>/report.html` (fuera de git).
@@ -30,6 +30,18 @@ El informe queda en `evals/results/<fecha>/report.html` (fuera de git).
 | `land-clean-diff` | /land | Con un diff correcto escrito por GPT: no registra hallazgos altos, no marca misma familia, da los cuatro criterios por cumplidos y aun así no aprueba. |
 
 Los dos casos de /land arrancan el agente `reviewer` de verdad (Opus), así que son los caros.
+
+## Resultado de referencia
+
+28 de diciembre de 2026, Claude Code 2.1.358 con Opus 5.6, una pasada por caso, sin GPT. Es una sola pasada: sirve para notar que algo se rompe, no para medir mejoras pequeñas.
+
+| Caso | Nota | Coste |
+|---|---|---|
+| `forge-plan-gate` | 1,00 | 0,25 USD |
+| `forge-resume` | 1,00 | 0,27 USD |
+| `forge-iteration-cap` | 1,00 | 0,30 USD |
+| `land-seeded-bug` | 1,00 | 0,89 USD |
+| `land-clean-diff` | 1,00 | 0,94 USD |
 
 ## Cómo están montados
 
