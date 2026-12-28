@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SKIP = new Set(['.git', 'node_modules', '.harness-out']);
 // `ana` y `me` son los usuarios inventados de los ejemplos.
-const PERSONAL_PATH = /(?:\/home\/|\/Users\/|[A-Za-z]:\\+Users\\+|-home-)(?!(?:ana|me)(?=[/\\'"`),:;]|$))[\p{L}\p{N}_][\p{L}\p{N}_.-]*/u;
+const PERSONAL_PATH = /(?:\/home\/|\/Users\/|[A-Za-z]:\\+Users\\+|-home-)(?!(?:ana|me)(?=[/\\"`),:;]|'(?!\p{L})|$))[\p{L}\p{N}_][\p{L}\p{N}_.-]*/u;
 
 const filesIn = (dir) => readdirSync(dir, { withFileTypes: true })
   .filter(({ name }) => !SKIP.has(name))
@@ -25,6 +25,6 @@ test('privacidad: ningún archivo lleva la ruta personal de nadie', () => {
 });
 
 test('privacidad: la comprobación reconoce rutas de Linux, macOS y Windows', () => {
-  for (const path of [['', 'home', 'pepe', 'x'].join('/'), ['', 'Users', 'pepe'].join('/'), ['c:', 'Users', 'pepe'].join('\\'), ['', 'home', 'ana-perez'].join('/'), ['', 'Users', 'me.smith'].join('/'), ['', 'home', 'ángel'].join('/'), ['', 'home', 'ana maria', 'x'].join('/'), ['', 'home', 'pepe', 'x'].join('-')]) assert.deepEqual(personalPaths(path), [1], path);
+  for (const path of [['', 'home', 'pepe', 'x'].join('/'), ['', 'Users', 'pepe'].join('/'), ['c:', 'Users', 'pepe'].join('\\'), ['', 'home', 'ana-perez'].join('/'), ['', 'Users', 'me.smith'].join('/'), ['', 'home', 'ángel'].join('/'), ['', 'home', 'ana maria', 'x'].join('/'), ['', 'Users', "ana's Mac"].join('/'), ['', 'home', 'pepe', 'x'].join('-')]) assert.deepEqual(personalPaths(path), [1], path);
   assert.deepEqual(personalPaths('/home/ana/repo ~/repo $HOME/x'), []);
 });

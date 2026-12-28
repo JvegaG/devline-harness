@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 
+import { showFinding } from '../bin/lib/show.mjs';
 import { BIN, clean, createCli, createRepo, newDir } from './helpers.mjs';
 
 let repo;
@@ -109,7 +110,7 @@ test('reglas del repo: una clave o un tipo que no toca se rechaza diciendo cuál
   const cases = [
     [{ root: '/otra' }, /«root» no se admite/], [{ repo: 'otro' }, /«repo» no se admite/], [{ instructions: ['x'] }, /«instructions» no se admite/],
     [{ lessons: 'x' }, /«lessons» no se admite/], ['{"__proto__": {"ticket": {"inProgressCmd": "x"}}}', /«__proto__» no se admite/], ['{"ticket": {"__proto__": {"inProgressCmd": "x"}}}', /«ticket\.__proto__» no se admite/],
-    [{ alwaysHuman: '' }, /«alwaysHuman» debe ser una lista/], [{ stacks: [null] }, /«stacks\[0\]» debe ser un objeto/], [{ stacks: {} }, /«stacks» debe ser una lista/], [{ stacks: [{ lang: 'ts' }] }, /falta «dir»/],
+    [{ alwaysHuman: '' }, /«alwaysHuman» debe ser una lista/], [{ alwaysHuman: Array(101).fill('a') }, /100 elementos/], [{ stacks: [null] }, /«stacks\[0\]» debe ser un objeto/], [{ stacks: {} }, /«stacks» debe ser una lista/], [{ stacks: [{ lang: 'ts' }] }, /falta «dir»/],
     [{ stacks: [{ dir: '.', gates: { test: false } }] }, /«stacks\[0\]\.gates\.test» debe ser un texto/], [{ stacks: [{ dir: '.', warnings: ['x'] }] }, /warnings» no se admite/],
     [{ testPatterns: ['('] }, /expresión regular válida/], ['null', /debe ser un objeto/], ['[]', /debe ser un objeto/],
   ];
@@ -179,6 +180,10 @@ test('perfil y lecciones propios: valen sin preguntar y son de un solo repo', ()
   const folders = [newDir(), newDir()].map((dir) => join(dir, 'demo'));
   folders.forEach((dir) => mkdirSync(dir));
   assert.notEqual(profile(folders[0]).lessons, profile(folders[1]).lessons);
+  const other = createRepo({ name: 'nombre-en-github' });
+  other.git('remote', 'set-url', 'origin', '../demo.git');
+  useRemote('../demo.git');
+  assert.notEqual(profile().lessons, profile(other.dir).lessons);
 });
 
 test('perfil: uno guardado con el nombre de antes no se ignora, porque quitaría sus protecciones', () => {
@@ -190,9 +195,10 @@ test('perfil: uno guardado con el nombre de antes no se ignora, porque quitaría
 });
 
 test('perfil: la clave que alguien guarde en la URL del remoto no sale', () => {
-  for (const url of ['https://ana:clave@github.com/ana/demo.git', 'https://ana:cla@ve@github.com/ana/demo.git', 'https://github.com/ana/demo.git?token=clave']) {
+  for (const url of ['https://ana:clave@github.com/ana/demo.git', 'https://ana:cla@ve@github.com/ana/demo.git', 'https://github.com/ana/demo.git?token=clave', 'git+ssh://ana:clave@github.com/ana/demo.git']) {
     useRemote(url);
-    assert.equal(profile().remote, 'https://github.com/ana/demo.git');
+    assert.match(profile().remote, /^[a-z+]+:\/\/github\.com\/ana\/demo\.git$/);
+    assert.ok(profile().lessons.endsWith('lessons/github.com/ana/demo.md'));
     assert.equal(profile().repo, 'demo');
     assert.doesNotMatch(show().stdout, /clave|cla@/);
   }
@@ -252,12 +258,14 @@ test('datos del usuario: su policy.json cambia solo lo que dice, también dentro
 });
 
 test('datos del usuario: una policy.json mal escrita se dice con su archivo y su campo, sin traza', () => {
-  for (const [own, message] of [['{', /política rota: .*policy\.json/], [{ levels: { N1: { minPrecision: '0.9' } } }, /levels\.N1\.minPrecision.*number/], [{ pusch: {} }, /«pusch» no existe/]]) {
+  for (const [own, message] of [['{', /política rota: .*policy\.json/], [{ levels: { N1: { minPrecision: '0.9' } } }, /levels\.N1\.minPrecision.*number/], [{ pusch: {} }, /«pusch» no existe/], [{ alwaysHuman: ['a', 7] }, /«alwaysHuman\[1\]» debe ser string/]]) {
     policyAfter(own);
-    const { status, stderr } = trustCli(repo.dir, 'quota');
-    assert.equal(status, 1);
-    assert.match(stderr, message);
-    assert.doesNotMatch(stderr, /\n\s+at /);
+    for (const script of ['trust.mjs', 'bite.mjs']) {
+      const { status, stderr } = cli.run(script, 'quota');
+      assert.equal(status, 1);
+      assert.match(stderr, message);
+      assert.doesNotMatch(stderr, /\n\s+at /);
+    }
   }
 });
 
@@ -270,6 +278,30 @@ test('show: desde la carpeta de otro repo pide la buena en vez de enseñar otro 
   assert.match(trustCli(repo.dir, 'show', other, '--dir', '.').stderr, /es de otro repo/);
   cli.file('gh.json', { 'pr view 1': { commits: [{ oid: 'b'.repeat(40), committedDate: '2026-12-01T00:00:00Z', messageHeadline: 'x' }] } });
   assert.match(trustCli(repo.dir, 'show', namesake).stderr, /no tiene el commit revisado/);
+});
+
+test('show: enseña el commit que leyó el revisor aunque ya hubiera otro posterior', () => {
+  const commit = (letter) => ({ oid: letter.repeat(40), committedDate: '2026-12-01T00:00:00Z', messageHeadline: `commit ${letter}` });
+  const finding = { id: 'x', severity: 'low', agent: 'reviewer-gpt', repo: 'demo', pr: '1', sha: 'a'.repeat(40), ts: '2026-12-02T00:00:00Z', file: 'a.ts', line: 1, title: 't' };
+  const exec = (cmd, args) => {
+    const call = args.join(' ');
+    if (call.startsWith('pr view')) return JSON.stringify({ commits: [commit('a'), commit('b')] });
+    if (call.includes('/contents/')) return Buffer.from(call.includes('ref=aaa') ? 'lo revisado' : 'lo de después').toString('base64');
+    return JSON.stringify({ files: [{ filename: 'a.ts', patch: '@@ -1 +1 @@\n-lo revisado\n+lo de después' }] });
+  };
+  const shown = showFinding({ finding, dir: '.', tolerance: 5, exec });
+  assert.match(shown, /Código al revisar \(aaaaaaa\):\n.*lo revisado/);
+  assert.match(shown, /Commit posterior bbbbbbb/);
+});
+
+test('install.sh: con las carpetas ya enlazadas al clon no toca los originales', () => {
+  const clone = join(newDir(), 'clon');
+  cpSync(join(BIN, '..', '..'), clone, { recursive: true, filter: (path) => !/[\\/](\.git|node_modules|test)$/.test(path) });
+  mkdirSync(join(cli.home, '.claude'));
+  for (const folder of ['skills', 'agents']) symlinkSync(join(clone, folder), join(cli.home, '.claude', folder));
+  assert.equal(spawnSync('bash', [join(clone, 'install.sh')], { env: cli.env, encoding: 'utf8' }).status, 0);
+  assert.deepEqual(readdirSync(join(clone, 'skills')).sort(), ['calibrate', 'forge', 'land', 'polish']);
+  assert.match(readFileSync(join(clone, 'skills', 'forge', 'SKILL.md'), 'utf8'), /name: forge/);
 });
 
 test('install.sh: si el clon es ~/.claude, lo dice y no toca nada', () => {

@@ -16,16 +16,18 @@ function mainFolder(root) {
 }
 
 /** Sin usuario, clave ni parámetros: hay quien guarda el token en la URL. */
-const withoutCredentials = (url) => (/^\w+:\/\//.test(url) ? url.replace(/^(\w+:\/\/)[^/]*@/, '$1').replace(/[?#].*$/s, '') : url);
+const withoutCredentials = (url) => (/^[\w+.-]+:\/\//.test(url) ? url.replace(/^([\w+.-]+:\/\/)[^/]*@/, '$1').replace(/[?#].*$/s, '') : url);
 
-const HOSTED = /^(?:(?:https?|ssh|git):\/\/([\w.-]+)(?::\d+)?\/|(?:[\w.-]+@)?([\w.-]+):(?!\/))((?:[\w.-]+\/)+[\w.-]+?)(?:\.git)?\/*$/i;
+const HOSTED = /^(?:(?:https?|(?:git\+)?ssh|git):\/\/([\w.-]+)(?::\d+)?\/|(?:[\w.-]+@)?([\w.-]+):(?!\/))((?:[\w.-]+\/)+[\w.-]+?)(?:\.git)?\/*$/i;
 
 /** `github.com/ana/demo`, en minúsculas porque los servidores no las distinguen; sin servidor, la carpeta y una marca de su ruta. */
 function addressOf(remote, repoKey, repo) {
   const [, web, ssh, path] = HOSTED.exec(remote ?? '') ?? [];
   const parts = path ? [web ?? ssh, ...path.split('/')].map((part) => part.toLowerCase()) : [];
   if (parts.length && !parts.some((part) => /^\.+$/.test(part))) return join(...parts);
-  return join('_local', `${repo}-${createHash('sha256').update(remote ?? repoKey).digest('hex').slice(0, 12)}`);
+  // `../demo.git` es un repo distinto según desde dónde se mire.
+  const place = remote ? resolve(repoKey, remote) : repoKey;
+  return join('_local', `${repo}-${createHash('sha256').update(place).digest('hex').slice(0, 12)}`);
 }
 
 // Sin remoto, otro repo puede ocupar la misma carpeta con el mismo nombre: los distingue cuándo nació.

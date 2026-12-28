@@ -9,6 +9,8 @@ const kindOf = (value) => (Array.isArray(value) ? 'lista' : value === null ? 'nu
 /** Lo que el usuario cambia tiene que existir en la política y ser del mismo tipo: un umbral mal escrito dejaría de exigirse. */
 function problemsOf(base, own, path = '') {
   if (kindOf(base) !== kindOf(own)) return [`«${path || 'policy.json'}» debe ser ${kindOf(base)}`];
+  // Las listas de la política son de textos: un elemento de otro tipo se dice con su posición.
+  if (kindOf(base) === 'lista') return own.flatMap((item, index) => problemsOf('', item, `${path}[${index}]`));
   if (kindOf(base) !== 'object') return [];
   return Object.keys(own).flatMap((key) => {
     const at = path ? `${path}.${key}` : key;
@@ -21,7 +23,7 @@ function parse(path) {
 }
 
 /** El `policy.json` del usuario solo lleva lo que cambia; el resto sigue viniendo del harness. */
-export function loadPolicy() {
+function readPolicy() {
   if (process.env.HARNESS_POLICY) return parse(process.env.HARNESS_POLICY);
   const base = parse(join(HARNESS_DIR, 'policy.json'));
   const path = join(DATA_DIR, 'policy.json');
@@ -30,4 +32,14 @@ export function loadPolicy() {
   const problems = problemsOf(base, own);
   if (problems.length) throw new Error(`política rota: ${path} (${problems.join('; ')})`);
   return deepMerge(base, own);
+}
+
+/** Con la política rota no se mide ni se decide nada: se dice cuál es y se para, venga de la herramienta que venga. */
+export function loadPolicy() {
+  try {
+    return readPolicy();
+  } catch (error) {
+    console.error(error.message);
+    return process.exit(1);
+  }
 }

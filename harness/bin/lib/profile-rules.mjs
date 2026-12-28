@@ -3,6 +3,7 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { visible } from './visible.mjs';
 
 const MAX_BYTES = 64 * 1024;
+const MAX_ITEMS = 100;
 
 function isPattern(value) {
   try { return typeof value === 'string' && value !== '' && Boolean(new RegExp(value)); } catch { return false; }
@@ -31,7 +32,8 @@ const SHAPE = {
 function problemsOf(value, shape, path) {
   if (shape.ok) return shape.ok(value) ? [] : [`«${path}» debe ser ${shape.is}`];
   if (Array.isArray(shape)) {
-    return Array.isArray(value) ? value.flatMap((item, index) => problemsOf(item, shape[0], `${path}[${index}]`)) : [`«${path}» debe ser una lista`];
+    if (!Array.isArray(value) || value.length > MAX_ITEMS) return [`«${path}» debe ser una lista de ${MAX_ITEMS} elementos como mucho`];
+    return value.flatMap((item, index) => problemsOf(item, shape[0], `${path}[${index}]`));
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)) return [`«${path}» debe ser un objeto`];
   return Object.keys(value).flatMap((key) => {
