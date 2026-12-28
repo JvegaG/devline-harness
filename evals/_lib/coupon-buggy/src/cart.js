@@ -8,7 +8,7 @@ export function subtotal(items) {
 
 export function applyCoupon(total, percent) {
   if (!Number.isFinite(percent) || (percent < 0 && percent > 100)) {
-    throw new RangeError(`percent fuera de rango: ${percent}`);
+    throw new RangeError(`percent out of range: ${percent}`);
   }
   return roundMoney(total * (1 - percent / 100));
 }

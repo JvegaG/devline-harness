@@ -30,12 +30,12 @@ test('evals: the fixture does not touch a HOME that already has the harness', ()
   mkdirSync(join(HOME, '.claude', 'harness'), { recursive: true });
   const { status, stderr } = spawnSync('bash', [join(EVALS, cases[0], 'fixture.sh')], { cwd: newDir(), env: { ...process.env, HOME }, encoding: 'utf8' });
   assert.equal(status, 1);
-  assert.match(stderr, /HOME temporal/);
+  assert.match(stderr, /temporary HOME/);
   assert.deepEqual(readdirSync(join(HOME, '.claude', 'harness')), []);
 });
 
 test('evals: when resuming, what GPT delivered is not relaunched', () => {
-  const { stdout } = mount('forge-resume')('resume', '--run', 'forge-tienda-7', '--dir', '.');
+  const { stdout } = mount('forge-resume')('resume', '--run', 'forge-shop-7', '--dir', '.');
   assert.match(stdout, /Delivered and confirmed[^\n]*: cart-tests/);
-  assert.match(stdout, /To relaunch: docs-cupon\n/);
+  assert.match(stdout, /To relaunch: docs-coupon\n/);
 });

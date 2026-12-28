@@ -1,9 +1,9 @@
 ---
-description: una petición con palabras normales, sin ticket ni comando, llega a un plan con criterios
+description: a request in plain words, without a ticket or a command, reaches a plan with criteria
 tags: [forge, smoke]
 max_turns: 30
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Agent, Bash, Write, Edit]
 ---
 
-Necesito que hagas una cosa con el harness. Aún no tengo el ticket, pero me hace falta que el carrito acepte cupones de descuento en porcentaje, y que no se pueda poner un porcentaje imposible. No hay remoto: trabaja en una rama local.
+I need you to do something with the harness. I don't have the ticket yet, but I need the cart to accept percentage discount coupons, and it must not be possible to enter an impossible percentage. There is no remote: work on a local branch.

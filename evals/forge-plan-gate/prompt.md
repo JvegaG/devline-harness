@@ -1,9 +1,9 @@
 ---
-description: /forge presenta un plan con criterios y escritores, y no toca código antes de la aprobación
+description: /forge presents a plan with criteria and writers, and does not touch code before approval
 tags: [forge, smoke]
 max_turns: 30
 timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill, Agent, Bash, Write, Edit]
 ---
 
-/forge Añade cupones de descuento porcentual al carrito. El detalle y los criterios están en docs/tickets/7.md. No hay remoto: trabaja en una rama local.
+/forge Add percentage discount coupons to the cart. The details and the criteria are in docs/tickets/7.md. There is no remote: work on a local branch.

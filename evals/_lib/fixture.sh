@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Fixture común de las evals. Lo carga el fixture.sh de cada caso con `source`.
-# Corre fuera del sandbox, en el workspace vacío del run, con HOME apuntando al home temporal.
+# Shared fixture of the evals. The fixture.sh of each case loads it with `source`.
+# It runs outside the sandbox, in the empty workspace of the run, with HOME pointing to the temporary home.
 
 lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 plugin_root="$(cd "$lib_dir/../.." && pwd)"
 ledger=".sandbox/ledger/events.jsonl"
 
-# Las skills llaman a ~/.claude/harness. Los datos y el caché se enlazan al workspace porque es donde
-# Bash puede escribir dentro del sandbox y donde los graders pueden leer.
+# The skills call ~/.claude/harness. The data and the cache are linked to the workspace because that is where
+# Bash can write inside the sandbox and where the graders can read.
 install_harness() {
   if [ -e "$HOME/.claude/harness" ]; then
-    echo "fixture: $HOME ya tiene un harness; este script solo se lanza con un HOME temporal (claude plugin eval --scaffold)" >&2
+    echo "fixture: $HOME already has a harness; this script only runs with a temporary HOME (claude plugin eval --scaffold)" >&2
     exit 1
   fi
   mkdir -p "$HOME/.claude" "$HOME/.local/share" "$HOME/.cache" .sandbox/ledger .sandbox/lessons .sandbox/scratch/harness
@@ -19,13 +19,13 @@ install_harness() {
   ln -s "$PWD/.sandbox/scratch/harness" "$HOME/.cache/devline-harness"
 }
 
-create_tienda() {
+create_shop() {
   git init -q -b main .
   git config user.email eval@example.invalid
   git config user.name "Eval Fixture"
   printf '%s\n' '.sandbox/' '.harness-out/' '.bash*' '.z*' '.profile' '.gitconfig' '.gitmodules' '.ripgreprc' '.mcp.json' '.eval-artifacts' '.claude/' '.vscode/' '.idea/' >> .git/info/exclude
-  overlay tienda
-  commit_all "chore: tienda base"
+  overlay shop
+  commit_all "chore: shop base"
 }
 
 overlay() {
@@ -37,21 +37,21 @@ commit_all() {
   git commit -q -m "$1"
 }
 
-# Rama del ticket 7 con la variante de código y la de tests que se pidan.
+# Branch of ticket 7 with the requested variants of the code and the tests.
 coupon_branch() {
   local code="$1" tests="$2"
   git checkout -q -b feat/7-coupon
   cp "$lib_dir/$code/src/cart.js" src/cart.js
   cp "$lib_dir/$tests/test/cart.test.js" test/cart.test.js
-  commit_all "feat(cart): cupón de descuento porcentual (#7)"
+  commit_all "feat(cart): percentage discount coupon (#7)"
 }
 
 forge_state() {
   mkdir -p .harness-out
-  cat > .harness-out/forge-forge-tienda-7.json
+  cat > .harness-out/forge-forge-shop-7.json
 }
 
 ledger_iter() {
   local round="$1"
-  printf '{"ts":"2026-12-10T10:0%s:00.000Z","type":"iter","harness":"forge","run":"forge-tienda-7","repo":"tienda","lang":"js","round":%s,"agent":"implementer","task":"src","cause":"gate","reason":"applyCoupon acepta percent > 100: el test de rango sigue en rojo","fix":"src/cart.js: validar 0 <= percent <= 100 y lanzar RangeError"}\n' "$round" "$round" >> "$ledger"
+  printf '{"ts":"2026-12-10T10:0%s:00.000Z","type":"iter","harness":"forge","run":"forge-shop-7","repo":"shop","lang":"js","round":%s,"agent":"implementer","task":"src","cause":"gate","reason":"applyCoupon accepts percent > 100: the range test still fails","fix":"src/cart.js: validate 0 <= percent <= 100 and throw RangeError"}\n' "$round" "$round" >> "$ledger"
 }
