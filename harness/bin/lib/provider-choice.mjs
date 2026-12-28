@@ -3,13 +3,13 @@ import { POLICY } from './ledger.mjs';
 import { PROVIDERS } from './providers.mjs';
 import { providerStatus } from './quota.mjs';
 
-/** Un nombre mal escrito en `exclude` dejaría trabajar a quien el usuario no quiere. */
+/** A misspelled name in `exclude` would let someone the user does not want do the work. */
 function requireKnown(field, ids) {
   const unknown = ids.filter((id) => !PROVIDERS.some((provider) => provider.id === id));
-  if (unknown.length) fail(`policy.json → providers.${field}: no hay ningún proveedor «${unknown.join('», «')}» (hay ${PROVIDERS.map(({ id }) => id).join(', ')})`);
+  if (unknown.length) fail(`policy.json → providers.${field}: there is no provider "${unknown.join('", "')}" (there are ${PROVIDERS.map(({ id }) => id).join(', ')})`);
 }
 
-/** Quien puede trabajar además de Claude, en el orden del usuario y después en el del harness. */
+/** Who can work besides Claude, in the user's order first and then in the harness's. */
 export function externalProviders({ order, exclude } = POLICY.providers) {
   requireKnown('order', order);
   requireKnown('exclude', exclude);

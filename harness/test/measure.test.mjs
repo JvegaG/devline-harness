@@ -27,41 +27,41 @@ function swept(n, { result = 'addressed', label = 'valid', judged = n, model = '
 const seed = (model = 'gpt-1') => ({ ts, type: 'seed', agent: 'reviewer-gpt', model, repo: 'r1', lang: 'ts', seeded: 12, found: 12, seededHigh: 12, foundHigh: 12 });
 const row = (events, repo = '*') => computeStats(events, NOW).stats.find((s) => s.repo === repo && s.current);
 
-test('precisión: atendido no significa acertado; sin lo que juzgó el dueño no hay cifra', () => {
+test("precision: addressed does not mean right; without the owner's judgements there is no figure", () => {
   const s = row(swept(60, { judged: 0 }));
   assert.equal(s.precision, null);
   assert.equal(s.addressedShare, 1);
-  assert.match(s.missing.join(), /20 juzgados por usted más.*precisión sin medir \(5 por juzgar\)/);
+  assert.match(s.missing.join(), /20 more judged by you.*precision not measured \(5 to judge\)/);
 });
 
-test('precisión: los no atendidos sin juzgar impiden dar la cifra en vez de desaparecer', () => {
+test('precision: unaddressed findings not judged prevent the figure instead of disappearing', () => {
   const s = row([...swept(40), ...swept(20, { result: 'unaddressed', judged: 2 })]);
   assert.equal(s.precision, null);
   assert.equal(s.unjudged, 18);
 });
 
-test('precisión: cada grupo pesa por su tamaño, no por cuánto se juzgó de él', () => {
+test('precision: each group weighs by its size, not by how much of it was judged', () => {
   const groups = { addressed: { findings: 90, judged: 10, valid: 10 }, unaddressed: { findings: 10, judged: 10, valid: 0 }, unswept: { findings: 7, judged: 0, valid: 0 } };
   assert.deepEqual(precisionOf(groups), { precision: 0.9, missing: 0 });
 });
 
-test('precisión: lo que el dueño eligió juzgar antes del sweep no da una cifra', () => {
+test('precision: what the owner chose to judge before the sweep gives no figure', () => {
   const groups = { addressed: { findings: 0, judged: 0, valid: 0 }, unaddressed: { findings: 0, judged: 0, valid: 0 }, unswept: { findings: 1000, judged: 1, valid: 1 } };
   assert.equal(precisionOf(groups).precision, null);
 });
 
-test('una revisión limpia con otro modelo ya es el modelo actual', () => {
+test('a clean review with another model already makes it the current model', () => {
   const clean = { ts, type: 'reviewed', repo: 'r1', pr: '2', agents: ['reviewer-gpt'], model: 'gpt-2', lang: 'ts', sha: 'x', security: true };
   const { stats } = computeStats([...swept(3), clean], NOW);
   assert.deepEqual(stats.filter((s) => s.repo === '*').map((s) => [s.model, s.current]), [['gpt-1', false], ['gpt-2', true]]);
 });
 
-test('nivel: hace falta un mínimo juzgado por el dueño', () => {
+test('level: a minimum judged by the owner is needed', () => {
   assert.equal(row([...swept(50, { judged: 19 }), seed()]).level, 'N0');
   assert.equal(row([...swept(50, { judged: 20 }), seed()]).level, 'N1');
 });
 
-test('cada modelo tiene su fila: cambiar de modelo no borra lo medido del anterior', () => {
+test('each model has its row: changing models does not erase what was measured for the previous one', () => {
   const events = [...swept(50, { model: 'gpt-1' }), seed('gpt-1'), ...swept(3, { model: 'gpt-2' })];
   const { stats } = computeStats(events, NOW);
   assert.equal(levelOf(stats, 'reviewer-gpt', 'r1', 'ts'), 0);
@@ -69,18 +69,18 @@ test('cada modelo tiene su fila: cambiar de modelo no borra lo medido del anteri
   assert.deepEqual(stats.filter((s) => s.repo === '*').map((s) => [s.model, s.findings, s.current]), [['gpt-1', 50, false], ['gpt-2', 3, true]]);
 });
 
-test('un escape cuenta contra todos los modelos de ese agente', () => {
+test('an escape counts against all the models of that agent', () => {
   const escape = { ts, type: 'escape', agent: 'reviewer-gpt', repo: 'r1', lang: 'ts', severity: 'medium' };
   const { stats } = computeStats([...swept(50), seed(), ...swept(1, { model: 'gpt-2' }), escape], NOW);
   assert.equal(levelOf(stats, 'reviewer-gpt', 'r1', 'ts', 'gpt-1'), 0);
 });
 
-test('los hallazgos de la misma familia se cuentan aparte', () => {
+test('same-family findings are counted separately', () => {
   const events = swept(5).map((e) => (e.type === 'finding' && e.id.endsWith('-0') ? { ...e, sameFamily: true } : e));
   assert.equal(row(events).sameFamilyFindings, 1);
 });
 
-test('jueces: un voto por candidato aunque se compare en los dos órdenes', () => {
+test('judges: one vote per candidate even if it is compared in both orders', () => {
   const vote = (rater, i, choice) => ({ ts, type: 'pref', repo: 'r1', lang: 'ts', item: `p-${i}`, rater, choice });
   const judge = (n, agrees) => computeStats(range(n).flatMap((i) => [vote('human', i, 'cand'), vote('judge-opus', i, 'base'), vote('judge-opus', i, agrees(i) ? 'cand' : 'base')]), NOW).stats.find((s) => s.repo === '*');
   assert.deepEqual([judge(10, () => true).judgePairs.length, judge(10, () => true).level], [10, 'N0']);
@@ -88,7 +88,7 @@ test('jueces: un voto por candidato aunque se compare en los dos órdenes', () =
   assert.equal(judge(20, (i) => i > 5).level, 'N0');
 });
 
-test('/polish: solo entra por nota; pulirlo lo saca', () => {
+test('/polish: it only gets in by score; polishing takes it out', () => {
   const quality = (score) => ({ ts, type: 'quality', repo: 'r1', module: 'src', score });
   const iters = range(3).map((round) => ({ ts, type: 'iter', harness: 'forge', repo: 'r1', task: 'src', cause: 'gate', round }));
   assert.equal(polishCandidates([...iters, quality(6)], 'r1').length, 1);
@@ -96,7 +96,7 @@ test('/polish: solo entra por nota; pulirlo lo saca', () => {
   assert.equal(polishCandidates(iters, 'r1').length, 0);
 });
 
-test('/polish: a igual nota va antes el módulo que más se corrige, sin contar los cortes de cuota ni otros harness', () => {
+test('/polish: with the same score, the module that needs more fixes goes first, without counting quota cuts or other harnesses', () => {
   const quality = (module) => ({ ts, type: 'quality', repo: 'r1', module, score: 5 });
   const iter = (task, extra) => ({ ts, type: 'iter', harness: 'forge', repo: 'r1', task, cause: 'gate', ...extra });
   const low = { ts, type: 'finding', id: 'x', repo: 'r1', severity: 'low', file: 'src/c/a.ts' };
@@ -104,7 +104,7 @@ test('/polish: a igual nota va antes el módulo que más se corrige, sin contar 
   assert.deepEqual(polishCandidates(events, 'r1').map((c) => [c.module, c.iterations]), [['src/b', 2], ['src/c', 0], ['src/a', 0]]);
 });
 
-test('la ventana de datos incluye su primer instante y nada anterior', () => {
+test('the data window includes its first instant and nothing earlier', () => {
   const at = (time) => computeStats([{ ...swept(1)[0], ts: new Date(time).toISOString() }], NOW).stats.length;
   const start = NOW - POLICY.dataWindowDays * 86_400_000;
   assert.ok(at(start));
@@ -122,7 +122,7 @@ function run(events, { exec, ...options } = {}) {
   return { rows, written };
 }
 
-test('sweep: marca atendidos y no atendidos, propone escapes y respeta dry-run', () => {
+test('sweep: marks addressed and unaddressed, proposes escapes and respects dry-run', () => {
   const options = { exec: { log: FIX, commits: COMMITS } };
   const { rows: [first], written } = run([found('f1', 12), found('f2', 90)], options);
   assert.deepEqual([first.addressed, first.unaddressed, first.escapes.length], [['f1'], ['f2'], 1]);
@@ -130,48 +130,48 @@ test('sweep: marca atendidos y no atendidos, propone escapes y respeta dry-run',
   assert.deepEqual(run([found('f1', 12)], { ...options, dryRun: true }).written, []);
 });
 
-test('sweep: un arreglo anterior al hallazgo no lo atiende', () => {
+test('sweep: a fix older than the finding does not address it', () => {
   const { rows: [first] } = run([found('f1', 12), found('f2', 12, '2026-12-01T11:00:00Z')], { exec: { commits: COMMITS } });
   assert.deepEqual([first.addressed, first.unaddressed], [['f1'], ['f2']]);
 });
 
-test('sweep: lo que el revisor confirmó arreglado cuenta como atendido aunque cambiara otra línea', () => {
+test('sweep: what the reviewer confirmed as fixed counts as addressed even if another line changed', () => {
   const { rows: [first] } = run([found('f1', 90), { type: 'resolve', id: 'f1', by: 'r1#7' }], { exec: { commits: COMMITS } });
   assert.deepEqual(first.addressed, ['f1']);
 });
 
-test('sweep: sin nada por etiquetar no pide los commits a GitHub', () => {
+test('sweep: with nothing to label it does not ask GitHub for the commits', () => {
   const calls = [];
   run([found('f1', 12), { type: 'autolabel', id: 'f1', result: 'addressed' }], { exec: { commits: COMMITS, calls } });
   assert.deepEqual(calls.filter((c) => /^gh (pr view|api .*commits)/.test(c)), []);
 });
 
-test('sweep: un PR ya cerrado no se vuelve a mirar, y uno todavía en su semana sí', () => {
+test('sweep: a closed PR is not looked at again, and one still in its week is', () => {
   const sweptAt = (ts) => run([reviewedPr('8'), { ts, type: 'sweep', repo: 'r1', pr: '8', mergedAt: '2026-12-02T00:00:00Z' }]).rows.length;
   assert.equal(sweptAt('2026-12-20T00:00:00Z'), 0);
   assert.equal(sweptAt('2026-12-03T00:00:00Z'), 1);
 });
 
-test('sweep: solo es escape si corrige líneas de ese PR y no son tests', () => {
+test('sweep: it is an escape only if it corrects lines of that PR and they are not tests', () => {
   const escapes = (exec, options) => run([reviewedPr('8')], { exec: { log: FIX, ...exec }, ...options }).rows[0].escapes;
   assert.deepEqual(escapes({}).map((e) => e.reviewers), [['reviewer-claude']]);
-  assert.equal(escapes({ author: 'otro' }).length, 0);
+  assert.equal(escapes({ author: 'other' }).length, 0);
   assert.equal(escapes({}, { testPatterns: ['^a\\.ts$'] }).length, 0);
 });
 
-test('sweep: con un merge sin squash, las líneas son de los commits de la rama', () => {
+test('sweep: with a merge without squash, the lines belong to the commits of the branch', () => {
   const escapes = (parents) => run([reviewedPr('8')], { exec: { log: FIX, author: 'rama2', parents } }).rows[0].escapes.length;
   assert.equal(escapes('p1 p2'), 1);
   assert.equal(escapes('p1'), 0);
 });
 
-test('sweep: entrega cada PR al terminarlo y un error en uno no para los demás', () => {
+test('sweep: yields each PR as it finishes, and an error in one does not stop the rest', () => {
   const exec = sweepExec({ log: FIX });
   let fails = true;
-  const flaky = (cmd, args) => { if (args[0] === 'diff' && fails) { fails = false; throw new Error('se cayó'); } return exec(cmd, args); };
+  const flaky = (cmd, args) => { if (args[0] === 'diff' && fails) { fails = false; throw new Error('it crashed'); } return exec(cmd, args); };
   const written = [];
   const rows = sweep({ dir: '.', repo: 'r1', exec: flaky, events: [reviewedPr('7'), reviewedPr('8')], write: (...e) => written.push(...e) });
-  assert.match(rows.next().value.status, /^error \(se cayó/);
+  assert.match(rows.next().value.status, /^error \(it crashed/);
   assert.deepEqual(written, []);
   assert.equal(rows.next().value.status, 'merged');
   assert.ok(written.length);
@@ -179,7 +179,7 @@ test('sweep: entrega cada PR al terminarlo y un error en uno no para los demás'
 
 const candidate = (pr, extra) => ({ type: 'escape-candidate', repo: 'r1', pr, sha: 'abc1234def', subject: 'fix: x', lines: 5, reviewers: ['reviewer-gpt'], ...extra });
 
-test('escapes: siguen pendientes hasta que el dueño dice sí o no a ese PR', () => {
+test('escapes: they stay pending until the owner says yes or no to that PR', () => {
   const pending = (...events) => unansweredEscapes([candidate('7'), candidate('8'), candidate('9', { lines: undefined }), ...events], 'r1').map((e) => e.pr);
   assert.deepEqual(pending(), ['7', '8']);
   assert.deepEqual(pending({ type: 'escape', agent: 'reviewer-gpt', repo: 'r1', pr: '7', sha: 'abc1234' }), ['8']);
@@ -187,78 +187,78 @@ test('escapes: siguen pendientes hasta que el dueño dice sí o no a ese PR', ()
   assert.deepEqual(pending({ type: 'escape-rejected', repo: 'r1', pr: '8', sha: 'abc1234def' }), ['7']);
 });
 
-test('escapes: dos arreglos con el mismo principio de hash son dos preguntas, y contestar por uno no cierra el otro', () => {
+test('escapes: two fixes whose hashes start the same are two questions, and answering one does not close the other', () => {
   const [one, other] = ['1234567aaa', '1234567bbb'].map((sha) => candidate('7', { sha, repo: 'demo' }));
   assert.deepEqual(unansweredEscapes([one, other, { ...one, type: 'escape-rejected' }], 'demo').map((e) => e.sha), ['1234567bbb']);
   const cli = createCli({ events: [one, other] });
   const reject = (sha) => cli.trust('escape', '--reject', sha, '--repo', 'demo', '--pr', '7');
-  assert.match(reject('1234567').stderr, /vale para 2 commits/);
+  assert.match(reject('1234567').stderr, /matches 2 commits/);
   assert.equal(reject('1234567a').status, 0);
   assert.equal(cli.events().at(-1).sha, '1234567aaa');
 });
 
-test('sweep: un candidato antiguo sin medir se vuelve a medir con --rescan', () => {
+test('sweep: an old candidate that was not measured is measured again with --rescan', () => {
   const old = candidate('8', { lines: undefined });
   const { rows } = run([reviewedPr('8'), old], { exec: { log: FIX }, rescan: true });
   assert.equal(rows[0].escapes.length, 1);
 });
 
-test('sweep: que traer main tocara la línea no dice que este PR la arreglara', () => {
+test('sweep: bringing main touching the line does not mean this PR fixed it', () => {
   const addressed = (commitParents) => run([reviewedPr('8'), { ...found('f1', 10), pr: '8' }], { exec: { commits: COMMITS, commitParents } }).rows.find((r) => r.pr === '8').addressed;
   assert.deepEqual([addressed(1), addressed(2)], [['f1'], []]);
 });
 
-test('sweep: hace falta corregir escapeMinLines líneas del PR para preguntar', () => {
-  // Cuentan las líneas quitadas y la vecina de lo añadido: dos quitadas son tres.
+test('sweep: it takes correcting escapeMinLines lines of the PR to ask', () => {
+  // Removed lines count, and so does the one next to what was added: two removed make three.
   const asked = (corrected) => run([reviewedPr('8')], { exec: { log: FIX, corrected } }).rows[0].escapes.map((e) => e.lines);
   assert.deepEqual(asked(2), [POLICY.escapeMinLines]);
   assert.deepEqual(asked(1), []);
 });
 
-test('sweep: un PR que ya no cabe en la lista se pregunta aparte', () => {
+test('sweep: a PR that no longer fits in the list is asked for separately', () => {
   const prs = range(1000).map((i) => String(i + 100));
   const prInfo = { number: 8, state: 'MERGED', mergedAt: '2026-12-02T00:00:00Z', mergeCommit: { oid: 'own' } };
   assert.equal(run([reviewedPr('8')], { exec: { log: FIX, prs, prInfo } }).rows[0].status, 'merged');
 });
 
-test('sweep: sin lo último publicado no cierra nada', () => {
+test('sweep: without the latest published commit it closes nothing', () => {
   const exec = sweepExec({ log: FIX });
-  const stale = (cmd, args) => { if (args[0] === 'cat-file') throw new Error('no está'); return exec(cmd, args); };
-  assert.throws(() => [...sweep({ dir: '.', repo: 'r1', exec: stale, events: [reviewedPr('8')], write: () => assert.fail('no debe escribir') })], /git fetch origin main/);
+  const stale = (cmd, args) => { if (args[0] === 'cat-file') throw new Error('missing'); return exec(cmd, args); };
+  assert.throws(() => [...sweep({ dir: '.', repo: 'r1', exec: stale, events: [reviewedPr('8')], write: () => assert.fail('must not write') })], /git fetch origin main/);
 });
 
-test('sweep: en un merge normal cada línea se cuenta una vez', () => {
+test('sweep: in a normal merge each line is counted once', () => {
   const lines = run([reviewedPr('8')], { exec: { log: FIX, parents: 'p1 p2' } }).rows[0].escapes.map((e) => e.lines);
   assert.deepEqual(lines, run([reviewedPr('8')], { exec: { log: FIX } }).rows[0].escapes.map((e) => e.lines));
 });
 
-test('sweep en la terminal: repite los escapes sin respuesta y los aplazados abiertos', () => {
-  const events = [candidate('7', { repo: 'demo' }), candidate('8', { repo: 'demo' }), { ...found('f1', 1), repo: 'demo', title: 'pierde el aviso' }, { type: 'defer', id: 'f1', to: '9' }];
+test('sweep in the terminal: repeats unanswered escapes and open deferrals', () => {
+  const events = [candidate('7', { repo: 'demo' }), candidate('8', { repo: 'demo' }), { ...found('f1', 1), repo: 'demo', title: 'loses the warning' }, { type: 'defer', id: 'f1', to: '9' }];
   const repo = createRepo();
   const gh = { 'repo view': 'main', 'git/ref/heads/main': repo.sha(), 'pr list': [], 'issues/9': 'closed' };
   const cli = createCli({ events, gh });
   const { dir } = repo;
   const { stdout, stderr } = cli.trust('sweep', '--dir', dir);
-  assert.match(stdout, /1 arreglo\(s\) por confirmar[\s\S]*abc1234d «fix: x» corrige líneas de #7 \(5; reviewer-gpt\), #8 \(5/, stderr);
-  assert.match(stdout, /#9 ya está cerrado y nadie confirmó que arregle f1/);
-  assert.equal(cli.trust('escape', '--reject', 'abc1234def', '--repo', 'demo', '--pr', '7,8', '--reason', 'ya se sabía').status, 0);
-  assert.doesNotMatch(cli.trust('sweep', '--dir', dir).stdout, /por confirmar/);
+  assert.match(stdout, /1 fix\(es\) to confirm[\s\S]*abc1234d "fix: x" corrects lines from #7 \(5; reviewer-gpt\), #8 \(5/, stderr);
+  assert.match(stdout, /#9 is already closed and nobody confirmed that it fixes f1/);
+  assert.equal(cli.trust('escape', '--reject', 'abc1234def', '--repo', 'demo', '--pr', '7,8', '--reason', 'already known').status, 0);
+  assert.doesNotMatch(cli.trust('sweep', '--dir', dir).stdout, /to confirm/);
 });
 
-test('sweep en la terminal: un PR que falla se dice y se reintenta', () => {
+test('sweep in the terminal: a PR that fails is reported and tried again', () => {
   const repo = createRepo();
   const cli = createCli({ events: [{ ...reviewedPr('7'), repo: 'demo' }], gh: { 'repo view': 'main', 'git/ref/heads/main': repo.sha(), 'pr list': [] } });
-  assert.match(cli.trust('sweep', '--dir', repo.dir).stdout, /#7: error \(GitHub no lo conoce\); no se escribió nada/);
+  assert.match(cli.trust('sweep', '--dir', repo.dir).stdout, /#7: error \(GitHub does not know it\); nothing was written/);
   assert.deepEqual(cli.events().map((e) => e.type), ['reviewed']);
 });
 
-test('report: dice «sin medir» y separa atendidos de juzgados', () => {
+test('report: says "not measured" and separates addressed from judged', () => {
   const recent = new Date().toISOString();
   const cli = createCli({ events: swept(6, { judged: 1 }).map((e) => ({ ...e, ts: recent })) });
-  assert.match(cli.trust('report').stdout, /\| reviewer-gpt \| gpt-1 ◂ \| \* \| ts \| 6 \| 100% \| 0 \| 1 válidos de 1 \| sin medir \|/);
+  assert.match(cli.trust('report').stdout, /\| reviewer-gpt \| gpt-1 ◂ \| \* \| ts \| 6 \| 100% \| 0 \| 1 valid of 1 \| not measured \|/);
 });
 
-test('report: el coste de /polish no se mezcla con el de otros harness', () => {
+test('report: the cost of /polish is not mixed with that of other harnesses', () => {
   const cost = (harness, claudeTokens, calls) => ({ ts: new Date().toISOString(), type: 'cost', harness, outcome: 'winner', claudeTokens, ...calls });
-  assert.match(createCli({ events: [...swept(1).map((e) => ({ ...e, ts: new Date().toISOString() })), cost('polish', 100, { gptCalls: 2 }), cost('polish', 100, { externalCalls: 4 }), cost('forge', 900, { externalCalls: 90 })] }).trust('report').stdout, /\/polish: 2 run\(s\).*media 100 tokens Claude y 3 llamadas/);
+  assert.match(createCli({ events: [...swept(1).map((e) => ({ ...e, ts: new Date().toISOString() })), cost('polish', 100, { gptCalls: 2 }), cost('polish', 100, { externalCalls: 4 }), cost('forge', 900, { externalCalls: 90 })] }).trust('report').stdout, /\/polish: 2 run\(s\).*on average 100 Claude tokens and 3 calls/);
 });

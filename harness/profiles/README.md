@@ -1,19 +1,21 @@
-# Perfiles por repo (opcionales)
+# Per-repo profiles (optional)
 
-`bin/profile.mjs` detecta solo el stack, las puertas y el tipo de proyecto de cualquier repo. Tus perfiles se guardan en `~/.local/share/devline-harness/profiles/<servidor>/<dueño>/<repo>.json` en minúsculas, como `profiles/github.com/ana/tienda.json`, fuera de este repo. Sin remoto en un servidor van en `profiles/_local/`; la ruta exacta es la de «Lecciones» que muestra `profile.mjs`, con `profiles` y `.json`. Van así para que un repo ajeno que se llame igual no use el tuyo. Un perfil solo hace falta para lo que **no se puede detectar**. Un `.harness.json` en la raíz del repo hace lo mismo y gana sobre este, pero viene con el repo y lo pudo escribir cualquiera: no se usa nada de él hasta que lo ves entero y lo aceptas con `profile.mjs <repo> --trust <huella>`. Solo vale desde el principio lo que añade revisión humana, y nunca puede quitar la que pides tú.
+`bin/profile.mjs` detects the stack, the gates and the kind of project of any repo by itself. Your profiles are kept in `~/.local/share/devline-harness/profiles/<server>/<owner>/<repo>.json`, in lower case, such as `profiles/github.com/ana/shop.json`, outside this repo. Without a remote on a server they go in `profiles/_local/`; the exact path is the "Lessons" one that `profile.mjs` shows, with `profiles` and `.json`. They are kept like this so that someone else's repo with the same name does not use yours.
 
-Claves admitidas (todas opcionales; los arrays se suman, los objetos se mezclan). Cualquier otra clave o tipo es un error:
+You only need a profile for what **cannot be detected**. A `.harness.json` in the root of the repo does the same and wins over yours, but it comes with the repo and anyone could have written it: nothing in it is used until you see all of it and accept it with `profile.mjs <repo> --trust <fingerprint>`. Only what adds human review applies from the start, and it can never remove what you ask for.
+
+Accepted keys (all optional; arrays are added up, objects are merged). Any other key or type is an error:
 
 ```json
 {
   "alwaysHumanRepo": false,
   "alwaysHuman": ["src/app/router/**"],
-  "testPatterns": ["(^|/)pruebas/"],
-  "ticket": { "inProgressCmd": "comando que mueve el ticket N a In Progress (usa {N})", "branchFrom": "main" },
-  "acceptance": { "baseUrl": "http://localhost:3000", "startCmd": "pnpm dev", "notes": "qué hay que tener levantado" },
-  "docs": { "dir": "docs/", "kb": "mapa de la base de conocimiento: lleva a un módulo con las reglas vigentes" },
+  "testPatterns": ["(^|/)checks/"],
+  "ticket": { "inProgressCmd": "command that moves ticket N to In Progress (use {N})", "branchFrom": "main" },
+  "acceptance": { "baseUrl": "http://localhost:3000", "startCmd": "pnpm dev", "notes": "what has to be running" },
+  "docs": { "dir": "docs/", "kb": "map of the knowledge base: it leads to a module with the rules in force" },
   "stacks": []
 }
 ```
 
-Para fijar o corregir puertas de un stack, añade un objeto a `stacks` con el mismo `dir` y las `gates` a sobrescribir. Un perfil mal escrito para el comando, porque ignorarlo quitaría sus reglas sin avisar.
+To set or correct the gates of a stack, add an object to `stacks` with the same `dir` and the `gates` to override. A malformed profile stops the command, because ignoring it would remove its rules without a warning.

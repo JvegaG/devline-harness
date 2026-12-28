@@ -7,15 +7,15 @@ import { changedFingerprint, fingerprint } from './fingerprint.mjs';
 import { changedSince, snapshot } from './snapshot.mjs';
 
 /**
- * Copia para quien revisa sin garantizar que solo lee, con lo mismo que hay en `dir` aunque no esté en un commit.
- * Tiene su propio `.git`: un worktree comparte ramas, configuración y hooks, y desde él se podrían cambiar los del original.
+ * A copy for a reviewer that cannot guarantee it only reads, with the same content as `dir` even if it is not in a commit.
+ * It has its own `.git`: a worktree shares branches, configuration and hooks, so the original's could be changed from it.
  */
 export function createDisposableCopy(dir, scratch) {
-  const tree = snapshot(dir) ?? fail(`git no puede leer ${dir}: quien no garantiza solo lectura no puede revisar ahí`);
+  const tree = snapshot(dir) ?? fail(`git cannot read ${dir}: a provider without guaranteed read-only access cannot review there`);
   const git = (...args) => runCommand('git', args, dir).trim();
   const root = git('rev-parse', '--show-toplevel');
   const author = ['-c', 'user.name=harness', '-c', 'user.email=harness@example.invalid', '-c', 'commit.gpgsign=false'];
-  const commit = git(...author, 'commit-tree', tree, ...headOf(git), '-m', 'copia para revisar');
+  const commit = git(...author, 'commit-tree', tree, ...headOf(git), '-m', 'copy to review');
 
   const copy = createIsolatedRepo({ dir, root, scratch, git });
   runCommand('git', ['checkout', '-q', '--detach', commit], copy);
@@ -23,20 +23,20 @@ export function createDisposableCopy(dir, scratch) {
   const before = fingerprint(root);
   return {
     dir: join(copy, git('rev-parse', '--show-prefix')),
-    changes: () => [...new Set([...(changedSince(copy, tree) ?? ['(git ya no puede leer la copia)']), ...changedFingerprint(before, fingerprint(root))])],
+    changes: () => [...new Set([...(changedSince(copy, tree) ?? ['(git can no longer read the copy)']), ...changedFingerprint(before, fingerprint(root))])],
   };
 }
 
 function createIsolatedRepo({ dir, root, scratch, git }) {
-  const copy = join(scratch, 'copia');
+  const copy = join(scratch, 'copy');
   mkdirSync(copy);
   const inCopy = (...args) => runCommand('git', args, copy);
   const ofOriginal = (path) => resolve(dir, git('rev-parse', '--git-path', path));
-  inCopy('init', '-q', '--template=', '-b', 'copia-para-revisar', `--object-format=${git('rev-parse', '--show-object-format')}`);
-  // Los objetos se leen del original sin copiarlos; lo nuevo se escribe solo en la copia.
+  inCopy('init', '-q', '--template=', '-b', 'copy-to-review', `--object-format=${git('rev-parse', '--show-object-format')}`);
+  // Objects are read from the original without copying them; new ones are written only in the copy.
   for (const folder of ['objects/info', 'info']) mkdirSync(join(copy, '.git', folder), { recursive: true });
   writeFileSync(join(copy, '.git', 'objects', 'info', 'alternates'), `${ofOriginal('objects')}\n`);
-  // Sin `shallow`, un clon superficial no puede comparar con la base; sin `info/exclude`, lo ignorado ahí contaría como cambio.
+  // Without `shallow`, a shallow clone cannot compare with the base; without `info/exclude`, what is ignored there would count as a change.
   for (const path of ['shallow', 'info/exclude']) if (existsSync(ofOriginal(path))) copyFileSync(ofOriginal(path), join(copy, '.git', path));
   inCopy('fetch', '-q', root, '+refs/*:refs/*');
   appendFileSync(join(copy, '.git', 'info', 'exclude'), '\n.harness-out/\n');

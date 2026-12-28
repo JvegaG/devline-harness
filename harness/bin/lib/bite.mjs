@@ -7,10 +7,10 @@ import { MAX_OUTPUT } from './exec.mjs';
 const CODE = /\.([cm]?[jt]sx?|py|rs|go|java|kt|cs|rb|php)$/;
 const NOT_LOGIC = /^\s*(?:\/\/|\/?\*|#|import\b|from\b|export\s+(?:\*|\{)|use\b|package\b|(?:export\s+)?(?:type|interface)\b|@)/;
 
-// Los paréntesis de un texto no cuentan: se tapan sin mover las posiciones.
+// Parentheses inside a text do not count: they are masked without moving positions.
 const withoutStrings = (text) => text.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, (literal) => '_'.repeat(literal.length));
 
-/** Niega la condición entera de un `if (…)`, contando paréntesis: cortar por el último rompería también lo que sigue. */
+/** Negates the whole condition of an `if (…)`, counting parentheses: cutting at the last one would also break what follows. */
 function invertCondition(text, file) {
   const start = /\bif \((?!!)/.exec(text);
   if (!start) return text;
@@ -23,19 +23,19 @@ function invertCondition(text, file) {
   return depth ? text : `${text.slice(0, from)}${not}(${text.slice(from, to - 1)})${text.slice(to - 1)}`;
 }
 
-// De la que más daño hace a la que menos: se rompe la primera que encaje en cada línea.
+// From the most to the least harmful: the first one that fits each line is used.
 const BREAKS = [
-  ['código de salida', /(?<=\bexitCode = |\bexit\()\d+/, (code) => (code === '0' ? '1' : '0')],
-  ['condición invertida', invertCondition],
+  ['exit code', /(?<=\bexitCode = |\bexit\()\d+/, (code) => (code === '0' ? '1' : '0')],
+  ['inverted condition', invertCondition],
   ['igualdad invertida', /===|!==/, (op) => (op === '===' ? '!==' : '===')],
   ['igualdad invertida', /(?<![=!<>])(?:==|!=)(?!=)/, (op) => (op === '==' ? '!=' : '==')],
-  ['y por o', /&&|\|\|/, (op) => (op === '&&' ? '||' : '&&')],
-  ['límite corrido', /(?<=[\w)\]] )(?:<=|>=|<|>)(?= [\w(])/, (op) => ({ '<=': '<', '>=': '>', '<': '<=', '>': '>=' })[op]],
-  ['valor contrario', /\b(?:true|false)\b/, (value) => (value === 'true' ? 'false' : 'true')],
-  ['sin efecto', /^(\s*)(?:await\s+)?[\w.]+\([^{]*\);\s*$/, (_, indent) => `${indent};`],
+  ['and for or', /&&|\|\|/, (op) => (op === '&&' ? '||' : '&&')],
+  ['shifted limit', /(?<=[\w)\]] )(?:<=|>=|<|>)(?= [\w(])/, (op) => ({ '<=': '<', '>=': '>', '<': '<=', '>': '>=' })[op]],
+  ['opposite value', /\b(?:true|false)\b/, (value) => (value === 'true' ? 'false' : 'true')],
+  ['no effect', /^(\s*)(?:await\s+)?[\w.]+\([^{]*\);\s*$/, (_, indent) => `${indent};`],
 ];
 
-/** Una rotura por línea nueva de producción. */
+/** One break per new line of production code. */
 export function breakLine(text, file) {
   if (NOT_LOGIC.test(text)) return null;
   for (const [kind, pattern, replace] of BREAKS) {
@@ -45,7 +45,7 @@ export function breakLine(text, file) {
   return null;
 }
 
-/** Reparte el tope entre los archivos para no gastarlo todo en el primero. */
+/** Shares the limit among the files, so the first one does not use it all. */
 export function pickBreaks(added, { isTest, max }) {
   const byFile = new Map();
   for (const row of added.filter(({ file }) => file && CODE.test(file) && !isTest(file))) {
@@ -60,17 +60,17 @@ export function pickBreaks(added, { isTest, max }) {
   return picked;
 }
 
-// Primera, última, mitad…: las líneas seguidas suelen probar lo mismo.
+// First, last, middle…: neighbouring lines usually test the same thing.
 function spread(rows) {
   if (rows.length < 3) return rows;
   const middle = rows.length >> 1;
   return [rows[middle], ...spread(rows.slice(0, middle)), ...spread(rows.slice(middle + 1))];
 }
 
-// No llegar a ejecutarse no es que una prueba lo note: ts-jest, cargo o javac fallan antes por los tipos.
+// Not getting to run is not a test noticing: ts-jest, cargo or javac fail earlier because of types.
 const NOT_COMPILED = /\bTS\d{4,5}:|\berror\[E\d{4}\]|could not compile|\[build failed\]|cannot find symbol|COMPILATION ERROR|\berror CS\d{4}|SyntaxError: \S+\.[cm]?[jt]sx?:|TransformError|PHP Parse error/;
 
-/** `inconclusive`: se agotó el tiempo o no arrancó. No dice que una prueba fallara. */
+/** `inconclusive`: it ran out of time or did not start. It does not say that a test failed. */
 export function runTests({ dir, command, timeoutSeconds }) {
   const { status, stdout, stderr } = spawnSync('bash', ['-c', command], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: MAX_OUTPUT, timeout: timeoutSeconds * 1000 });
   if (status === null) return 'inconclusive';
@@ -86,15 +86,15 @@ const PARSERS = [
   [/\.py$/, 'python3', ['-I', '-c', "import ast, sys; ast.parse(open(sys.argv[1], encoding='utf8').read())"]],
 ];
 
-/** ¿Se puede leer? `null` si no hay con qué comprobarlo: los demás lenguajes se fían de que la rotura conserva la forma. */
+/** Can it be parsed? `null` if there is nothing to check it with: other languages rely on the break keeping the shape. */
 function parses(path) {
   const [, command, args] = PARSERS.find(([files]) => files.test(path)) ?? [];
   return command ? spawnSync(command, [...args, path], { stdio: 'ignore' }).status === 0 : null;
 }
 
 /**
- * Si una ejecución anterior se cortó con un archivo roto, lo devuelve a como estaba. Va antes de mirar si hay cambios.
- * Si alguien lo editó después y la rotura sigue dentro, no lo toca y conserva la copia: hay que quitarla a mano.
+ * If an earlier run was cut with a broken file, puts it back as it was. It goes before checking for changes.
+ * If someone edited it afterwards and the break is still inside, it leaves the file alone and keeps the copy: remove it by hand.
  */
 export function recover(backup) {
   if (!existsSync(backup)) return null;
@@ -107,24 +107,24 @@ export function recover(backup) {
   return { path, restored, stillBroken, mutant };
 }
 
-/** Rompe, prueba y deja el archivo como estaba. `result`: noticed, missed, inconclusive o invalid (ni siquiera compila). */
+/** Breaks, tests and leaves the file as it was. `result`: noticed, missed, inconclusive or invalid (it does not even compile). */
 export function bite({ dir, change, run, backup }) {
   const path = join(dir, change.file);
   const original = readFileSync(path, 'utf8');
   const lines = original.split('\n');
-  if (lines[change.line - 1] !== change.text) throw new Error(`${change.file}:${change.line} no es lo que hay en el commit`);
+  if (lines[change.line - 1] !== change.text) throw new Error(`${change.file}:${change.line} is not what the commit has`);
   lines[change.line - 1] = change.broken;
   const broken = lines.join('\n');
   writeFileSync(backup, JSON.stringify({ path, original, broken, mutant: change.broken }));
   const readable = parses(path);
   try {
     writeFileSync(path, broken);
-    // Si el original tampoco se puede leer (JSX en un .js), la comprobación no dice nada.
+    // If the original cannot be parsed either (JSX in a .js), the check says nothing.
     if (readable && !parses(path)) return 'invalid';
     return { pass: 'missed', fail: 'noticed', inconclusive: 'inconclusive', uncompiled: 'invalid' }[run()];
   } finally {
     const { restored } = recover(backup);
-    // Alguien guardó en ese archivo mientras corrían las pruebas: pisarlo perdería su trabajo.
-    if (!restored) throw new Error(`${change.file} cambió mientras se probaba y se ha dejado como está. Revisa la línea ${change.line}: puede seguir rota («${change.broken.trim().slice(0, 80)}»)`);
+    // Someone saved that file while the tests were running: overwriting it would lose their work.
+    if (!restored) throw new Error(`${change.file} changed while it was being tested and was left as it is. Check line ${change.line}: it may still be broken ("${change.broken.trim().slice(0, 80)}")`);
   }
 }

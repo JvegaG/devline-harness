@@ -11,7 +11,7 @@ export const POLICY = loadPolicy();
 
 const LOCK = `${LEDGER}.lock`;
 const LOCK_WAIT = 10_000;
-// Nadie retiene el candado más de un instante: si sigue ahí, el proceso que lo tenía murió.
+// Nobody holds the lock for more than an instant: if it is still there, the process that had it died.
 const LOCK_EXPIRES = 30_000;
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 let locked = false;
@@ -22,12 +22,12 @@ function takeLock() {
     try { return closeSync(openSync(LOCK, 'wx')); } catch (error) { if (error.code !== 'EEXIST') throw error; }
     const age = Date.now() - (statSync(LOCK, { throwIfNoEntry: false })?.mtimeMs ?? Date.now());
     if (age > LOCK_EXPIRES) rmSync(LOCK, { force: true });
-    else if (Date.now() > deadline) throw new Error(`otro proceso está escribiendo en el ledger: ${LOCK}`);
+    else if (Date.now() > deadline) throw new Error(`another process is writing to the ledger: ${LOCK}`);
     else pause(20);
   }
 }
 
-/** Leer, decidir y escribir sin que otro proceso se cuele en medio. */
+/** Read, decide and write without another process getting in between. */
 export function withLedger(work) {
   if (locked) return work();
   mkdirSync(dirname(LEDGER), { recursive: true });
@@ -42,7 +42,7 @@ function isJson(line) {
   try { JSON.parse(line); return true; } catch { return false; }
 }
 
-/** El ledger sin el final que dejaría una escritura cortada: una última línea sin salto y que no se puede leer. */
+/** The ledger without the tail an interrupted write would leave: a last line with no line break that cannot be read. */
 function readLedger() {
   if (!existsSync(LEDGER)) return '';
   const text = readFileSync(LEDGER, 'utf8');
@@ -50,7 +50,7 @@ function readLedger() {
   return !tail || isJson(tail) ? text : completeLines(text);
 }
 
-/** Varios eventos de una misma acción se escriben de una vez; si el disco falla a medias, se deja como estaba. */
+/** Several events of one action are written at once; if the disk fails halfway, everything stays as it was. */
 export function append(...events) {
   if (!events.length) return;
   const ts = new Date().toISOString();
@@ -73,14 +73,21 @@ export function append(...events) {
 }
 
 function parseLine(line, index) {
-  try { return JSON.parse(line); } catch { throw new Error(`el ledger tiene rota la línea ${index + 1}: ${LEDGER}`); }
+  try { return JSON.parse(line); } catch { throw new Error(`line ${index + 1} of the ledger is broken: ${LEDGER}`); }
 }
+
+/** Names the security areas had before the harness was in English. */
+const FORMER_AREAS = {
+  entradas: 'inputs', permisos: 'permissions', inyeccion: 'injection', secretos: 'secrets', 'datos-privados': 'private-data',
+  red: 'network', archivos: 'files', abuso: 'abuse', dependencias: 'dependencies', modelos: 'models',
+};
 
 export function readEvents() {
   return readLedger().split('\n')
     .map((line, index) => (line ? parseLine(line, index) : null))
     .filter(Boolean)
-    .map((event) => (event.model ? { ...event, model: canonicalModel(event.model) } : event));
+    .map((event) => (event.model ? { ...event, model: canonicalModel(event.model) } : event))
+    .map((event) => (Object.hasOwn(FORMER_AREAS, event.area ?? '') ? { ...event, area: FORMER_AREAS[event.area] } : event));
 }
 
 export const samePr = (event, repo, pr) => event.repo === repo && String(event.pr) === String(pr);

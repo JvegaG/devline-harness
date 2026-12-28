@@ -12,7 +12,7 @@ import { BIN, clean, createCli, createRepo, openPr, reviewReport } from './helpe
 const now = new Date().toISOString();
 const MODEL = 'claude-opus-5-6';
 const reviewed = (extra) => ({ ts: now, type: 'reviewed', repo: 'demo', pr: '7', agents: ['reviewer-gpt'], model: 'gpt-6.2-astra', security: true, sameFamily: false, ...extra });
-const finding = (id, extra) => ({ ts: now, type: 'finding', id, agent: 'reviewer-gpt', repo: 'demo', lang: 'ts', pr: '7', severity: 'high', file: 'a.ts', line: 1, title: `borra datos ${id}`, ...extra });
+const finding = (id, extra) => ({ ts: now, type: 'finding', id, agent: 'reviewer-gpt', repo: 'demo', lang: 'ts', pr: '7', severity: 'high', file: 'a.ts', line: 1, title: `deletes data ${id}`, ...extra });
 const authors = (lines) => ({ ts: now, type: 'authors', repo: 'demo', pr: '7', lines });
 
 let repo;
@@ -20,7 +20,7 @@ let head;
 beforeEach(() => {
   repo = createRepo();
   repo.git('checkout', '-qb', 'feat/a');
-  head = repo.commit('README.md', 'texto\n');
+  head = repo.commit('README.md', 'text\n');
 });
 afterEach(clean);
 
@@ -28,136 +28,136 @@ const cliWith = (...events) => createCli({ events: [authors({ claude: 5 }), ...e
 const verdict = (cli, ...extra) => cli.trust('verdict', '--pr', '7', '--dir', repo.dir, '--lang', 'ts', '--kind', 'docs', ...extra);
 const reasons = (cli) => JSON.parse(verdict(cli, '--json').stdout).reasons.join('\n');
 
-test('verdict: un grave sin arreglar ni aplazar se dice y quita la elegibilidad', () => {
+test('verdict: a serious finding neither fixed nor deferred is reported and makes the PR not eligible', () => {
   const { stdout } = verdict(cliWith(reviewed({ sha: head }), finding('f1'), finding('f2', { severity: 'low' }), finding('f3', { severity: 'medium' })));
-  assert.match(stdout, /NO elegible/);
-  assert.match(stdout, /2 hallazgo\(s\) graves o medios sin arreglar[\s\S]*f1 high a\.ts:1 borra datos f1[\s\S]*f3 medium/);
+  assert.match(stdout, /NOT eligible/);
+  assert.match(stdout, /2 high or medium finding\(s\) neither fixed nor deferred[\s\S]*f1 high a\.ts:1 deletes data f1[\s\S]*f3 medium/);
   assert.doesNotMatch(stdout, /f2 low/);
 });
 
-test('verdict: deja de decirlo si se arregla aquí, se aplaza, se descarta o es estilo; reabrirlo lo devuelve', () => {
+test('verdict: stops reporting it if it is fixed here, deferred, dismissed or style; reopening it brings it back', () => {
   const closings = [{ type: 'resolve', id: 'f1', by: '7' }, { type: 'dismiss', id: 'f1' }, { type: 'label', by: 'human', id: 'f1', label: 'style' }, { type: 'defer', id: 'f1', to: '8' }];
-  for (const closing of closings) assert.doesNotMatch(reasons(cliWith(reviewed({ sha: head }), finding('f1'), closing)), /sin arreglar ni aplazar/, closing.type);
-  assert.match(reasons(cliWith(reviewed({ sha: head }), finding('f1'), closings[0], { type: 'reopen', id: 'f1' })), /sin arreglar ni aplazar/);
-  assert.match(reasons(cliWith(reviewed({ sha: head }), finding('f1'), { type: 'resolve', id: 'f1', by: '99' })), /sin arreglar ni aplazar/);
+  for (const closing of closings) assert.doesNotMatch(reasons(cliWith(reviewed({ sha: head }), finding('f1'), closing)), /neither fixed nor deferred/, closing.type);
+  assert.match(reasons(cliWith(reviewed({ sha: head }), finding('f1'), closings[0], { type: 'reopen', id: 'f1' })), /neither fixed nor deferred/);
+  assert.match(reasons(cliWith(reviewed({ sha: head }), finding('f1'), { type: 'resolve', id: 'f1', by: '99' })), /neither fixed nor deferred/);
 });
 
-test('verdict y reviewers dicen los fallos aplazados y los heredados', () => {
+test('verdict and reviewers report deferred and inherited failures', () => {
   const own = cliWith(reviewed({ sha: head }), finding('f1'), { type: 'defer', id: 'f1', to: '8' });
-  assert.match(verdict(own).stdout, /^PR 7 NO elegible[\s\S]*\n⚠ Si se mergea, quedan 1 fallo\(s\) conocido\(s\):\n.*lo arregla #8/);
+  assert.match(verdict(own).stdout, /^PR 7 NOT eligible[\s\S]*\n⚠ If merged, 1 known failure\(s\) remain:\n.*fixed by #8/);
   const inherited = cliWith(finding('f1', { pr: '3' }), { type: 'defer', id: 'f1', to: '7' });
-  assert.match(cli(inherited).stdout, /Este PR debe arreglar 1 fallo/);
-  assert.match(verdict(inherited).stdout, /Este PR debe arreglar 1 fallo/);
+  assert.match(cli(inherited).stdout, /This PR must fix 1 deferred failure/);
+  assert.match(verdict(inherited).stdout, /This PR must fix 1 deferred failure/);
   function cli(c) { return c.trust('reviewers', '--dir', repo.dir, '--pr', '7'); }
 });
 
-test('verdict: dice cuando Claude revisó a Claude, y con qué modelo', () => {
-  assert.match(reasons(cliWith(reviewed({ sha: head, agents: ['reviewer-claude'], model: MODEL }))), /misma familia.*claude-opus-5-6/);
-  assert.doesNotMatch(reasons(cliWith(reviewed({ sha: head }))), /misma familia/);
+test('verdict: says when Claude reviewed Claude, and with which model', () => {
+  assert.match(reasons(cliWith(reviewed({ sha: head, agents: ['reviewer-claude'], model: MODEL }))), /same-family.*claude-opus-5-6/);
+  assert.doesNotMatch(reasons(cliWith(reviewed({ sha: head }))), /same-family/);
 });
 
-test('verdict: dice cuando solo las correcciones las releyó la misma familia', () => {
+test('verdict: says when only the fixes were read by the same family', () => {
   const events = [reviewed({ sha: 'a' }), reviewed({ sha: 'b', agents: ['reviewer-claude'], model: MODEL })];
-  assert.match(independenceReason(reviewPasses(events, 'demo', '7'), { claude: 5 }), /la primera revisión fue independiente/);
+  assert.match(independenceReason(reviewPasses(events, 'demo', '7'), { claude: 5 }), /the first review was independent/);
   assert.equal(independenceReason(reviewPasses(events, 'demo', '7'), { gpt: 5 }), null);
 });
 
-test('dos revisores sobre el mismo commit son una pasada y basta con que uno sea de fuera', () => {
+test('two reviewers on the same commit are one pass, and one from outside is enough', () => {
   const passes = reviewPasses([reviewed({ sha: 'a' }), reviewed({ sha: 'a', agents: ['reviewer-claude'], model: MODEL, sameFamily: true })], 'demo', '7');
   assert.equal(passes.length, 1);
   assert.equal(independenceReason(passes, { claude: 5 }), null);
 });
 
-test('verdict: los revisores salen del ledger; pedirlos por flag no los inventa', () => {
-  assert.match(verdict(cliWith(), '--reviewers', 'reviewer-gpt').stdout, /sin revisión registrada/);
+test('verdict: reviewers come from the ledger; asking for them with a flag does not make them up', () => {
+  assert.match(verdict(cliWith(), '--reviewers', 'reviewer-gpt').stdout, /no recorded review/);
 });
 
-test('verdict: una revisión sin apartado de seguridad no basta', () => {
-  assert.match(reasons(cliWith(reviewed({ sha: head, security: false }))), /áreas de seguridad/);
-  assert.doesNotMatch(reasons(cliWith(reviewed({ sha: head }))), /áreas de seguridad/);
+test('verdict: a review without the security part is not enough', () => {
+  assert.match(reasons(cliWith(reviewed({ sha: head, security: false }))), /security areas/);
+  assert.doesNotMatch(reasons(cliWith(reviewed({ sha: head }))), /security areas/);
 });
 
-test('autoría: un PR de solo docs tiene autor, y una familia mal escrita se rechaza', () => {
+test('authorship: a docs-only PR has an author, and a misspelled family is rejected', () => {
   const docs = [{ path: 'README.md', additions: 40, deletions: 2 }];
   assert.deepEqual(authorLinesByFamily({ claude: docs }), { claude: 42 });
   assert.deepEqual(reviewerPlan({ profile: { repo: 'r' }, files: ['README.md'], authorLines: { claude: 42 } }).reviewers, ['reviewer-gpt']);
   const typo = createCli().trust('authors', '--repo', 'r', '--pr', '1', '--lines', 'sonnet=50');
   assert.equal(typo.status, 1);
-  assert.match(typo.stderr, /familia «sonnet» desconocida/);
+  assert.match(typo.stderr, /unknown family "sonnet"/);
 });
 
-test('autoría desconocida: no se da por independiente', () => {
+test('unknown authorship: not taken as independent', () => {
   const result = evaluateGate({ profile: { repo: 'r' }, lang: 'ts', kind: 'docs', files: ['a.md'], lines: 1, reviewers: ['reviewer-claude'], authorLines: null, stats: [] });
-  assert.match(result.reasons.join(), /autoría desconocida/);
+  assert.match(result.reasons.join(), /unknown authorship/);
 });
 
-const record = (cli, report, ...extra) => cli.trust('record', '--report', cli.file('informe.json', report), '--agent', 'reviewer-gpt', '--repo', 'demo', '--pr', '7', '--lang', 'ts', '--model', 'gpt-6.2-astra', '--sha', head, ...extra);
-const bug = { severity: 'high', file: 'a.ts', line: 3, title: 'cualquiera lee lo de otro', evidence: 'GET /a/2 con sesión de 1', category: 'security' };
+const record = (cli, report, ...extra) => cli.trust('record', '--report', cli.file('report.json', report), '--agent', 'reviewer-gpt', '--repo', 'demo', '--pr', '7', '--lang', 'ts', '--model', 'gpt-6.2-astra', '--sha', head, ...extra);
+const bug = { severity: 'high', file: 'a.ts', line: 3, title: "anyone reads someone else's data", evidence: 'GET /a/2 with the session of 1', category: 'security' };
 
-test('record: guarda hallazgos, notas y seguridad de una vez, y el veredicto los ve', () => {
+test('record: saves findings, scores and security in one go, and the verdict sees them', () => {
   const cli = cliWith();
   const result = record(cli, reviewReport({ findings: [bug], quality: [{ module: 'src/a', final: 6.1 }] }));
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /\[seguridad\] a\.ts:3.*escribe el testigo/);
-  assert.match(result.stdout, /\/polish para src\/a \(6\.1\)/);
+  assert.match(result.stdout, /\[security\] a\.ts:3.*write its witness/);
+  assert.match(result.stdout, /\/polish for src\/a \(6\.1\)/);
   assert.deepEqual(cli.events().map((e) => e.type), ['authors', 'finding', 'quality', 'reviewed']);
-  assert.match(reasons(cli), /cualquiera lee lo de otro/);
+  assert.match(reasons(cli), /anyone reads someone else's data/);
 });
 
-test('record: un informe incompleto no deja nada a medias', () => {
+test('record: an incomplete report leaves nothing half done', () => {
   const cli = cliWith();
   const withoutArea = reviewReport({ findings: [bug] });
-  withoutArea.security = withoutArea.security.filter(({ area }) => area !== 'permisos');
+  withoutArea.security = withoutArea.security.filter(({ area }) => area !== 'permissions');
   const result = record(cli, withoutArea);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /falta el área «permisos»/);
+  assert.match(result.stderr, /the area "permissions" is missing/);
   assert.deepEqual(cli.events().map((e) => e.type), ['authors']);
 });
 
-test('record: la segunda pasada cierra lo arreglado y reabre lo que no', () => {
+test('record: the second pass closes what was fixed and reopens what was not', () => {
   const cli = cliWith(finding('f1'), finding('f2'), finding('f3', { pr: '3' }), { type: 'defer', id: 'f3', to: '7' });
-  record(cli, reviewReport({ previous: [{ id: 'f1', fixed: true, evidence: 'a.ts:1 valida' }, { id: 'f2', fixed: false, evidence: 'sigue' }, { id: 'f3', fixed: true, evidence: 'hecho' }] }));
+  record(cli, reviewReport({ previous: [{ id: 'f1', fixed: true, evidence: 'a.ts:1 validates' }, { id: 'f2', fixed: false, evidence: 'still there' }, { id: 'f3', fixed: true, evidence: 'done' }] }));
   const { stdout } = verdict(cli);
-  assert.match(stdout, /1 hallazgo\(s\) graves[\s\S]*f2 high/);
-  assert.doesNotMatch(stdout, /f1 high|debe arreglar/);
+  assert.match(stdout, /1 high or medium finding\(s\)[\s\S]*f2 high/);
+  assert.doesNotMatch(stdout, /f1 high|must fix/);
   const other = record(cliWith(finding('f9', { pr: '4' })), reviewReport({ previous: [{ id: 'f9', fixed: true, evidence: 'x' }] }));
-  assert.match(other.stderr, /no son de este PR/);
+  assert.match(other.stderr, /neither from this PR/);
 });
 
-test('record: la misma revisión no se anota dos veces', () => {
+test('record: the same review is not recorded twice', () => {
   const cli = cliWith();
   assert.equal(record(cli, reviewReport()).status, 0);
-  assert.match(record(cli, reviewReport()).stderr, /ya tiene registrada/);
+  assert.match(record(cli, reviewReport()).stderr, /already has a recorded review/);
 });
 
-test('informe: un área de seguridad mal sin hallazgo que la recoja no pasa', () => {
+test('report: a security area marked as wrong without a finding does not pass', () => {
   const report = reviewReport();
-  report.security[0] = { area: 'entradas', applies: true, ok: false, evidence: 'sin límite' };
-  assert.match(reportProblems(report).join(), /ningún hallazgo lo recoge/);
+  report.security[0] = { area: 'inputs', applies: true, ok: false, evidence: 'no limit' };
+  assert.match(reportProblems(report).join(), /no finding covers it/);
   const ofArea = (area) => ({ ...bug, category: 'security', area });
-  assert.deepEqual(reportProblems({ ...report, findings: [ofArea('entradas')] }), []);
-  assert.match(reportProblems({ ...report, findings: [ofArea('red')] }).join(), /ningún hallazgo lo recoge/);
-  assert.match(reportProblems({ ...report, previous: [{ id: 'x', fixed: false, evidence: 'e' }] }).join(), /ningún hallazgo lo recoge/);
+  assert.deepEqual(reportProblems({ ...report, findings: [ofArea('inputs')] }), []);
+  assert.match(reportProblems({ ...report, findings: [ofArea('network')] }).join(), /no finding covers it/);
+  assert.match(reportProblems({ ...report, previous: [{ id: 'x', fixed: false, evidence: 'e' }] }).join(), /no finding covers it/);
   report.security[0].previous = 'x';
   assert.deepEqual(reportProblems({ ...report, previous: [{ id: 'x', fixed: false, evidence: 'e' }] }), []);
-  report.security[0] = { area: 'entradas', applies: true, ok: true, evidence: ' ' };
-  assert.match(reportProblems(report).join(), /no dice qué se miró/);
+  report.security[0] = { area: 'inputs', applies: true, ok: true, evidence: ' ' };
+  assert.match(reportProblems(report).join(), /does not say what was checked/);
 });
 
-test('las áreas de security.md son las que exige la política', () => {
+test('the areas in security.md are the ones the policy requires', () => {
   const table = [...readFileSync(join(BIN, '..', 'security.md'), 'utf8').matchAll(/^\| `([a-z-]+)`/gm)].map(([, area]) => area);
   assert.deepEqual(table.sort(), [...POLICY.land.securityAreas].sort());
 });
 
-test('verdict: con --files no se da por comprobado qué commit se revisó', () => {
-  assert.match(verdict(cliWith(reviewed({ sha: head })), '--files', 'a.ts', '--lines', '1').stdout, /con --files no se comprueba/);
+test('verdict: with --files the reviewed commit is not taken as checked', () => {
+  assert.match(verdict(cliWith(reviewed({ sha: head })), '--files', 'a.ts', '--lines', '1').stdout, /with --files there is no check/);
 });
 
 const activity = (...rows) => ({ '/activity?': rows.map((row) => row.join(' ')).join('\n') });
 
-test('pushes: traer main tras un merge no cuenta; con algo propio, sí', () => {
+test('pushes: bringing main after a merge does not count; with something of its own, it does', () => {
   repo.git('checkout', '-q', 'main');
-  repo.commit('de-otro-pr.ts');
+  repo.commit('from-another-pr.ts');
   repo.git('push', '-q', 'origin', 'main');
   repo.git('checkout', '-q', 'feat/a');
   const fix = repo.commit('fix.ts');
@@ -167,50 +167,50 @@ test('pushes: traer main tras un merge no cuenta; con algo propio, sí', () => {
 
   const pending = pushes({ ...openPr(repo, { head: 'feat/a', headOid: fix }), ...activity(['push', '2026-12-21T10:00:00Z', head, fix]) });
   assert.equal(pending.status, 0, pending.stderr);
-  assert.match(pending.stdout, /push 2 de 2 · 2 commit\(s\) locales sin subir que solo traen main\. No gasta push/);
+  assert.match(pending.stdout, /push 2 of 2 · 2 local commit\(s\) not pushed that only bring main\. It does not use up a push/);
 
   const uploaded = pushes({ ...openPr(repo, { head: 'feat/a' }), ...activity(['push', '2026-12-21T10:00:00Z', fix, withBase]) });
-  assert.match(uploaded.stdout, /push 1 de 2 \(y 1 que solo trajeron la base/);
+  assert.match(uploaded.stdout, /push 1 of 2 \(and 1 that only brought the base/);
 
   const mixed = pushes({ ...openPr(repo, { head: 'feat/a' }), ...activity(['push', '2026-12-21T10:00:00Z', head, withBase]) });
   assert.equal(mixed.status, 3);
-  assert.match(mixed.stdout, /push 2 de 2 ·.*Tope alcanzado/);
+  assert.match(mixed.stdout, /push 2 of 2 ·.*Limit reached/);
 });
 
-test('un hallazgo sin archivo o sin línea no se puede seguir después', () => {
+test('a finding without a file or a line cannot be followed later', () => {
   const problems = (where) => reportProblems(reviewReport({ findings: [{ severity: 'low', title: 't', evidence: 'e', ...where }] })).join();
-  assert.match(problems({ file: 'a.ts' }), /sin archivo y línea/);
-  assert.match(problems({ line: 3 }), /sin archivo y línea/);
+  assert.match(problems({ file: 'a.ts' }), /no file and line/);
+  assert.match(problems({ line: 3 }), /no file and line/);
   assert.equal(problems({ file: 'a.ts', line: 3 }), '');
 });
 
-test('una familia cuenta como autora justo en el umbral', () => {
+test('a family counts as an author right at the threshold', () => {
   const share = POLICY.mixedAuthorShare * 100;
   assert.deepEqual(writingFamilies({ gpt: 100 - share, claude: share }), ['gpt', 'claude']);
   assert.deepEqual(writingFamilies({ gpt: 101 - share, claude: share - 1 }), ['gpt']);
 });
 
-test('verdict: un grave heredado sin confirmar quita la elegibilidad, y sale también en --json', () => {
+test('verdict: an inherited serious finding not confirmed makes the PR not eligible, and it is in --json too', () => {
   const cli = cliWith(reviewed({ sha: head }), finding('f1', { pr: '3' }), { type: 'defer', id: 'f1', to: '7' });
-  assert.match(reasons(cli), /sin arreglar ni aplazar[\s\S]*f1 high.*demo#3/);
-  assert.match(JSON.parse(verdict(cli, '--json').stdout).knownFailures.join(), /debe arreglar 1 fallo/);
-  assert.match(verdict(cli).stdout, /^PR \S+ NO elegible[\s\S]*debe arreglar 1 fallo/);
+  assert.match(reasons(cli), /neither fixed nor deferred[\s\S]*f1 high.*demo#3/);
+  assert.match(JSON.parse(verdict(cli, '--json').stdout).knownFailures.join(), /must fix 1 deferred failure/);
+  assert.match(verdict(cli).stdout, /^PR \S+ NOT eligible[\s\S]*must fix 1 deferred failure/);
 });
 
-test('record: un heredado que se arregló y vuelve a fallar se reabre', () => {
+test('record: an inherited one that was fixed and fails again is reopened', () => {
   const cli = cliWith(finding('f1', { pr: '3' }), { type: 'defer', id: 'f1', to: '7' }, { type: 'resolve', id: 'f1', by: 'demo#7' });
   assert.equal(record(cli, reviewReport({ previous: [{ id: 'f1', fixed: false, evidence: 'ha vuelto' }] })).status, 0);
   assert.match(reasons(cli), /f1 high/);
 });
 
-test('un hallazgo propio solo lo cierra quien relee el arreglo, y en otro commit', () => {
+test("a PR's own finding is closed only by whoever reads the fix, and on another commit", () => {
   const cli = cliWith(finding('f1', { sha: head }));
-  assert.match(cli.trust('resolve', 'f1', '--pr', '7').stderr, /lo cierra quien relee/);
-  assert.match(record(cli, reviewReport({ previous: [{ id: 'f1', fixed: true, evidence: 'x' }] })).stderr, /en este mismo commit/);
+  assert.match(cli.trust('resolve', 'f1', '--pr', '7').stderr, /whoever reads the fix closes it/);
+  assert.match(record(cli, reviewReport({ previous: [{ id: 'f1', fixed: true, evidence: 'x' }] })).stderr, /in this same commit/);
   assert.match(reasons(cli), /f1 high/);
 });
 
-test('record: una fila que no es un objeto no deja nada a medias', () => {
+test('record: a row that is not an object leaves nothing half done', () => {
   for (const extra of [{ failurePaths: [null] }, { tests: [null] }, { tests: [{ criterion: 'x' }] }, { findings: ['x'] }]) {
     const cli = cliWith();
     assert.equal(record(cli, reviewReport(extra)).status, 1, JSON.stringify(extra));
@@ -218,85 +218,85 @@ test('record: una fila que no es un objeto no deja nada a medias', () => {
   }
 });
 
-test('independencia: una corrección de pocas líneas también tiene autor', () => {
+test('independence: a fix of a few lines has an author too', () => {
   const events = [reviewed({ sha: 'a', agents: ['reviewer-claude'], model: MODEL }), reviewed({ sha: 'b', agents: ['reviewer-claude'], model: MODEL })];
-  assert.match(independenceReason(reviewPasses(events, 'demo', '7'), { gpt: 100, claude: 1 }), /también escribió en el PR/);
+  assert.match(independenceReason(reviewPasses(events, 'demo', '7'), { gpt: 100, claude: 1 }), /also wrote in the PR/);
   assert.equal(independenceReason(reviewPasses(events, 'demo', '7'), { gpt: 100 }), null);
 });
 
-test('quien no entregó informe no aporta independencia a quien sí', () => {
+test('whoever delivered no report adds no independence to whoever did', () => {
   const passes = reviewPasses([reviewed({ sha: 'a', agents: ['reviewer-claude'], model: MODEL }), reviewed({ sha: 'a', security: false })], 'demo', '7');
   assert.deepEqual(passes[0].agents, ['reviewer-claude']);
-  assert.match(independenceReason(passes, { claude: 5 }), /misma familia/);
+  assert.match(independenceReason(passes, { claude: 5 }), /same-family/);
 });
 
-test('el modelo de cada revisor es el que revisó este PR, no el de otro con el mismo commit', () => {
+test("each reviewer's model is the one that reviewed this PR, not another one with the same commit", () => {
   const [pass] = reviewPasses([reviewed({ sha: 'a' }), { ...reviewed({ sha: 'a', model: 'gpt-9' }), pr: '8' }], 'demo', '7');
   assert.equal(pass.modelOf.get('reviewer-gpt'), reviewed({}).model);
 });
 
-test('defer: aplazar un hallazgo a su propio PR no lo quita de los abiertos', () => {
+test('defer: deferring a finding to its own PR does not remove it from the open ones', () => {
   const cli = cliWith(reviewed({ sha: head }), finding('f1'));
-  for (const to of ['7', 'demo#7']) assert.match(cli.trust('defer', 'f1', '--to', to, '--reason', 'x').stderr, /es de ese mismo PR/);
+  for (const to of ['7', 'demo#7']) assert.match(cli.trust('defer', 'f1', '--to', to, '--reason', 'x').stderr, /is from that same PR/);
   assert.equal(cli.trust('defer', 'f1', '--to', '8', '--reason', 'x').status, 0);
 });
 
-test('verdict: lo descartado sin juzgar se dice, venga de quien venga', () => {
+test('verdict: what was dismissed without judging is reported, whoever did it', () => {
   const dismissed = (...more) => verdict(cliWith(reviewed({ sha: head }), finding('f1'), { type: 'dismiss', id: 'f1' }, ...more)).stdout;
-  assert.match(dismissed(), /1 hallazgo\(s\) graves o medios descartados sin arreglar[\s\S]*f1 high/);
+  assert.match(dismissed(), /1 high or medium finding\(s\) dismissed without a fix[\s\S]*f1 high/);
   assert.doesNotMatch(dismissed({ type: 'label', by: 'human', id: 'f1', label: 'false' }), /descartados/);
 });
 
-test('verdict: un criterio del ticket sin cumplir quita la elegibilidad', () => {
+test('verdict: an unmet criterion makes the PR not eligible', () => {
   const cli = cliWith();
-  assert.equal(record(cli, reviewReport({ ticketCoverage: [{ criterion: 'C1 rearma', met: false, evidence: 'no' }, { criterion: 'C2', met: true, evidence: 'sí' }] })).status, 0);
-  assert.match(reasons(cli), /sin cumplir.*: C1 rearma$/m);
+  assert.equal(record(cli, reviewReport({ ticketCoverage: [{ criterion: 'C1 rearms', met: false, evidence: 'no' }, { criterion: 'C2', met: true, evidence: 'yes' }] })).status, 0);
+  assert.match(reasons(cli), /unmet acceptance criteria.*: C1 rearms$/m);
 });
 
-test('verdict: con correcciones y la autoría de antes, dice que no se sabe quién las escribió', () => {
+test('verdict: with fixes and the earlier authorship, it says there is no telling who wrote them', () => {
   const passes = [reviewed({ sha: 'a'.repeat(40) }), reviewed({ sha: head })];
-  assert.match(reasons(cliWith(...passes)), /la autoría es anterior/);
-  assert.doesNotMatch(reasons(cliWith(passes[0], authors({ gpt: 5, claude: 1 }), passes[1])), /la autoría es anterior/);
-  assert.doesNotMatch(reasons(cliWith(passes[1])), /la autoría es anterior/);
+  assert.match(reasons(cliWith(...passes)), /the authorship is older/);
+  assert.doesNotMatch(reasons(cliWith(passes[0], authors({ gpt: 5, claude: 1 }), passes[1])), /the authorship is older/);
+  assert.doesNotMatch(reasons(cliWith(passes[1])), /the authorship is older/);
 });
 
-test('verdict: una rama local sin revisión registrada tampoco es elegible', () => {
+test('verdict: a local branch without a recorded review is not eligible either', () => {
   const local = createCli().trust('verdict', '--dir', repo.dir, '--lang', 'ts', '--kind', 'docs', '--files', 'README.md', '--lines', '1', '--reviewers', 'reviewer-gpt', '--author-lines', 'claude=1');
-  assert.match(local.stdout, /sin revisión registrada/);
+  assert.match(local.stdout, /no recorded review/);
 });
 
-test('verdict: el criterio sin cumplir sigue ahí hasta que otra pasada diga que se cumple', () => {
+test('verdict: an unmet criterion stays until another pass says it is met', () => {
   const cli = cliWith(authors({ claude: 5 }));
   const cover = (met, criterion = 'C1') => ({ ticketCoverage: [{ criterion, met, evidence: 'x' }] });
   const at = (sha, report) => cli.trust('record', '--report', cli.file('i.json', reviewReport(report)), '--agent', 'reviewer-gpt', '--repo', 'demo', '--pr', '7', '--lang', 'ts', '--model', 'gpt-6.2-astra', '--sha', sha);
   at('a'.repeat(40), cover(false)); at('b'.repeat(40), {});
-  assert.match(reasons(cli), /sin cumplir/);
+  assert.match(reasons(cli), /unmet acceptance/);
   at('d'.repeat(40), cover(true, 'C2'));
-  assert.match(reasons(cli), /sin cumplir[^\n]*C1/);
-  at('c'.repeat(40), cover(true, 'c1 · guarda el dato'));
-  assert.doesNotMatch(reasons(cli), /sin cumplir/);
+  assert.match(reasons(cli), /unmet acceptance[^\n]*C1/);
+  at('c'.repeat(40), cover(true, 'c1 · saves the data'));
+  assert.doesNotMatch(reasons(cli), /unmet acceptance/);
 });
 
-test('verdict: también se dice lo descartado que otro PR le dejó o que el dueño dio por válido, no lo arreglado', () => {
+test('verdict: also reports what was dismissed that another PR left to it or the owner called valid, not what was fixed', () => {
   const out = (...events) => verdict(cliWith(reviewed({ sha: head }), ...events, { type: 'dismiss', id: 'f1' })).stdout;
-  assert.match(out(finding('f1', { pr: '3' }), { type: 'defer', id: 'f1', to: '7' }), /descartados[\s\S]*f1 high/);
-  assert.match(out(finding('f1'), { type: 'label', by: 'human', id: 'f1', label: 'valid' }), /descartados[\s\S]*f1 high/);
+  assert.match(out(finding('f1', { pr: '3' }), { type: 'defer', id: 'f1', to: '7' }), /dismissed[\s\S]*f1 high/);
+  assert.match(out(finding('f1'), { type: 'label', by: 'human', id: 'f1', label: 'valid' }), /dismissed[\s\S]*f1 high/);
   assert.doesNotMatch(out(finding('f1'), { type: 'resolve', id: 'f1', by: 'demo#7' }), /descartados/);
 });
 
-test('verdict: la autoría tiene que ser posterior a la penúltima revisión, no solo a la primera', () => {
+test('verdict: the authorship must be later than the last review but one, not only than the first', () => {
   const [a, b] = ['a', 'b'].map((c) => reviewed({ sha: c.repeat(40) }));
-  assert.match(reasons(cliWith(a, authors({ gpt: 5, claude: 1 }), b, reviewed({ sha: head }))), /la autoría es anterior/);
+  assert.match(reasons(cliWith(a, authors({ gpt: 5, claude: 1 }), b, reviewed({ sha: head }))), /the authorship is older/);
   const elsewhere = { ...authors({ gpt: 1 }), pr: '8' };
-  assert.match(reasons(cliWith(a, authors({ gpt: 5 }), b, elsewhere, reviewed({ sha: head }))), /la autoría es anterior/);
-  assert.doesNotMatch(reasons(cliWith(a, b, authors({ gpt: 5, claude: 1 }), reviewed({ sha: head }))), /la autoría es anterior/);
+  assert.match(reasons(cliWith(a, authors({ gpt: 5 }), b, elsewhere, reviewed({ sha: head }))), /the authorship is older/);
+  assert.doesNotMatch(reasons(cliWith(a, b, authors({ gpt: 5, claude: 1 }), reviewed({ sha: head }))), /the authorship is older/);
 });
 
-test('record: el informe tiene que decir qué criterios comprobó, y avisa si no comprobó ninguno', () => {
+test('record: the report must say which criteria it checked, and it warns if it checked none', () => {
   const cli = cliWith();
   const { ticketCoverage, ...without } = reviewReport();
   assert.deepEqual(ticketCoverage, []);
-  assert.match(record(cli, without).stderr, /falta «ticketCoverage»/);
-  assert.match(record(cli, reviewReport()).stdout, /no comprueba ningún criterio/);
-  assert.doesNotMatch(record(cli, reviewReport({ ticketCoverage: [{ criterion: 'C1', met: true, evidence: 'a.ts:1' }] })).stdout, /ningún criterio/);
+  assert.match(record(cli, without).stderr, /"ticketCoverage" is missing/);
+  assert.match(record(cli, reviewReport()).stdout, /does not check any acceptance criterion/);
+  assert.doesNotMatch(record(cli, reviewReport({ ticketCoverage: [{ criterion: 'C1', met: true, evidence: 'a.ts:1' }] })).stdout, /any acceptance criterion/);
 });

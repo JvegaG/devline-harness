@@ -13,7 +13,7 @@ export const quotaErrorLine = (provider, output) => provider.quotaError.exec(out
 export function resetFromLog(text, now = Date.now()) {
   const relative = /try again in\s+(\d+)\s*(minute|min|hour|h)/i.exec(text);
   if (relative) return now + Number(relative[1]) * (/^h/i.test(relative[2]) ? 60 : 1) * MINUTE;
-  // Con el límite semanal, Codex da también el día: «try again at Dec 26th, 2026 5:03 PM».
+  // For the weekly limit, Codex gives the day too: "try again at Dec 26th, 2026 5:03 PM".
   const dated = /try again at\s+([a-z]{3,9} \d{1,2})(?:st|nd|rd|th)?,? (\d{4}),? (\d{1,2}:\d{2}(?: ?[ap]m)?)/i.exec(text);
   const day = dated ? Date.parse(`${dated[1]}, ${dated[2]} ${dated[3].replace(/ ?([ap]m)$/i, ' $1')}`) : NaN;
   if (day > now) return day;
@@ -37,10 +37,10 @@ export function quotaHit(provider, line, now = Date.now()) {
 
 export const quotaClear = (provider) => rmSync(quotaFile(provider.id), { force: true });
 
-/** ¿Se le puede encargar algo ahora? Si no, `reason` dice por qué. */
+/** Can it take work now? If not, `reason` says why. */
 export function providerStatus(provider, now = Date.now()) {
-  if (!provider.installed()) return { available: false, until: null, reason: `${provider.tool} no está instalado en esta máquina` };
+  if (!provider.installed()) return { available: false, until: null, reason: `${provider.tool} is not installed on this machine` };
   if (!existsSync(quotaFile(provider.id))) return { available: true, until: null, reason: null };
   const { until } = JSON.parse(readFileSync(quotaFile(provider.id), 'utf8'));
-  return Date.parse(until) <= now ? { available: true, until: null, reason: null } : { available: false, until, reason: `sin cuota hasta ${until}` };
+  return Date.parse(until) <= now ? { available: true, until: null, reason: null } : { available: false, until, reason: `out of quota until ${until}` };
 }

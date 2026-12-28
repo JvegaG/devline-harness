@@ -7,7 +7,7 @@ const DECLARATIONS = [
 ];
 const CONSTANT_VALUE = /\b([A-Z][A-Z0-9_]{2,})\b(?:\s*:\s*[^=]+)?\s*=\s*(['"`][^'"`]{4,}['"`]|\d[\d_.]{2,})\s*;?\s*$/;
 
-// Lo que ya está en tantos archivos (`useStyles`, `Props`), o un valor como `1000`, es la costumbre del repo, no una copia.
+// Something already in many files (`useStyles`, `Props`), or a value like `1000`, is the repo's habit, not a copy.
 const CONVENTION_FILES = 3;
 const areConvention = (places) => new Set(places.map(({ file }) => file)).size > CONVENTION_FILES;
 
@@ -17,7 +17,7 @@ const declaredName = ({ file, text }) => {
 };
 
 function search({ exec, dir, pattern, fixed = false }) {
-  // Siempre hay algo que encontrar: lo que se busca acaba de añadirse en HEAD.
+  // There is always something to find: what we search for was just added in HEAD.
   return exec('git', ['-c', 'core.quotePath=false', 'grep', '--full-name', '-nI', fixed ? '-F' : '-E', '-e', pattern, 'HEAD', '--', ':/'], dir).split('\n')
     .map((row) => /^HEAD:(.+?):(\d+):(.*)$/s.exec(row)).filter(Boolean)
     .map(([, file, line, text]) => ({ file, line: Number(line), text }));
@@ -25,7 +25,7 @@ function search({ exec, dir, pattern, fixed = false }) {
 
 const isElsewhere = (own) => (other) => !(other.file === own.file && other.line === own.line);
 
-// Dos declaraciones nuevas que se repiten entre sí saldrían dos veces, una por cada lado.
+// Two new declarations that repeat each other would appear twice, once from each side.
 function withoutMirrors(pairs) {
   const seen = new Set();
   return pairs.filter(({ own, other }) => {
@@ -34,7 +34,7 @@ function withoutMirrors(pairs) {
   });
 }
 
-/** Cada declaración quitada explica una sola añadida, antes la de su mismo archivo: la otra ya es una copia. */
+/** Each removed declaration explains a single added one, first the one in its own file: the other is already a copy. */
 function withoutMoved(declared, removed) {
   const gone = removed.map((row) => ({ file: row.file, name: declaredName(row) })).filter(({ name }) => name);
   const take = (matches) => { const index = gone.findIndex(matches); return index >= 0 && gone.splice(index, 1); };
@@ -43,8 +43,8 @@ function withoutMoved(declared, removed) {
 }
 
 /**
- * Lo nuevo de nivel superior que declara el cambio y, de eso, lo que ya existe con el mismo nombre o el mismo valor en
- * otro sitio. Encuentra copias evidentes; dos funciones que hacen lo mismo con otro nombre las busca el revisor.
+ * The new top-level declarations of the change and, among them, those that already exist with the same name or value
+ * elsewhere. It finds obvious copies; the reviewer looks for two functions that do the same under different names.
  */
 export function findReuse({ added, removed, exec, dir, isTest }) {
   const declared = added.filter(({ file }) => file && !isTest(file))
@@ -62,7 +62,7 @@ export function findReuse({ added, removed, exec, dir, isTest }) {
     const value = CONSTANT_VALUE.exec(own.text)?.[2];
     const sameValue = value ? search({ exec, dir, pattern: value, fixed: true }).filter((other) => !isTest(other.file) && isElsewhere(own)(other) && CONSTANT_VALUE.exec(other.text)?.[2] === value) : [];
     const byValue = areConvention(sameValue) ? [] : sameValue.filter((v) => !sameName.some((n) => !isElsewhere(n)(v)));
-    return [...sameName.map((other) => ({ own, other, why: 'mismo nombre' })), ...byValue.map((other) => ({ own, other, why: 'mismo valor' }))];
+    return [...sameName.map((other) => ({ own, other, why: 'same name' })), ...byValue.map((other) => ({ own, other, why: 'same value' }))];
   });
   return { created, repeated: withoutMirrors(repeated) };
 }

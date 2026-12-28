@@ -8,7 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import { BIN, clean, createCli, createRepo, reviewReport } from './helpers.mjs';
 
-const DONE = { status: 'done', files: ['nuevo.ts'], done: ['a'], pending: [], tests: { command: 'node --test', result: '3 en verde' } };
+const DONE = { status: 'done', files: ['new.ts'], done: ['a'], pending: [], tests: { command: 'node --test', result: '3 green' } };
 const answer = (value) => `echo '${JSON.stringify(value)}'`;
 
 let repo;
@@ -18,319 +18,319 @@ afterEach(clean);
 
 const providersDir = () => join(cli.home, '.local', 'share', 'devline-harness', 'providers');
 
-/** Un proveedor del usuario cuyo programa es un script de shell. */
+/** A user's provider whose program is a shell script. */
 function addProvider(id, script, { file = id, ...extra } = {}) {
   const dir = providersDir();
   mkdirSync(dir, { recursive: true });
   const fields = { rank: 5, readOnly: false, installed: true, ...extra };
   writeFileSync(join(dir, `${file}.sh`), script);
   writeFileSync(join(dir, `${file}.mjs`), `export default {
-    id: ${JSON.stringify(id)}, name: 'Falso ${id}', tool: '${id}-cli', install: 'nada', rank: ${fields.rank}, readOnly: ${fields.readOnly},
+    id: ${JSON.stringify(id)}, name: 'Fake ${id}', tool: '${id}-cli', install: 'nothing', rank: ${fields.rank}, readOnly: ${fields.readOnly},
     modelPattern: /^${id}-\\d/, models: { write: '${id}-1', review: '${id}-2', read: '${id}-2' },
     installed: () => ${fields.installed},
     command: ({ mode, model, effort, requestFile, dir }) => ({ cmd: 'bash', args: [${JSON.stringify(join(dir, `${file}.sh`))}, mode, model, effort, dir], stdin: requestFile }),
-    quotaError: /^LIMITE.*$/m,
+    quotaError: /^LIMIT.*$/m,
   };`);
 }
 
-const agent = (id, { mode = 'write', label = 'b1' } = {}) => cli.run('agent.sh', id, label, repo.dir, mode, 'low', cli.file('encargo.md', 'haz el bloque'));
+const agent = (id, { mode = 'write', label = 'b1' } = {}) => cli.run('agent.sh', id, label, repo.dir, mode, 'low', cli.file('order.md', 'build the block'));
 const reportOf = (label = 'b1') => join(repo.dir, '.harness-out', `${label}.json`);
 
-test('un proveedor del usuario escribe con el mismo contrato que los del harness', () => {
-  addProvider('falso', `cat > recibido.txt; echo "$1 $2 $3" >> recibido.txt; ${answer({ ...DONE, files: ['recibido.txt'] })}`);
-  const result = agent('falso');
+test("a user's provider writes with the same contract as the harness's own", () => {
+  addProvider('fake', `cat > received.txt; echo "$1 $2 $3" >> received.txt; ${answer({ ...DONE, files: ['received.txt'] })}`);
+  const result = agent('fake');
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /done: Falso falso confirma que terminó/);
-  assert.match(repo.read('recibido.txt'), /haz el bloque[\s\S]*Reutiliza antes de crear[\s\S]*Cómo entregas[\s\S]*write falso-1 low/);
+  assert.match(result.stdout, /done: Fake fake confirms it finished/);
+  assert.match(repo.read('received.txt'), /build the block[\s\S]*Reuse before creating[\s\S]*How you deliver[\s\S]*write fake-1 low/);
 });
 
-test('a medias o sin confirmar tampoco vale para otros proveedores', () => {
-  addProvider('falso', `echo x > nuevo.ts; ${answer({ status: 'incomplete', pending: ['falta el reintento'], reason: 'sin red' })}`);
-  const partial = agent('falso');
+test('half done or not confirmed is not valid for other providers either', () => {
+  addProvider('fake', `echo x > new.ts; ${answer({ status: 'incomplete', pending: ['the retry is missing'], reason: 'no network' })}`);
+  const partial = agent('fake');
   assert.equal(partial.status, 6);
-  assert.match(partial.stdout, /sin red.*nuevo\.ts.*falta el reintento/);
-  addProvider('falso', 'echo x > nuevo2.ts; echo listo');
-  assert.equal(agent('falso').status, 5);
+  assert.match(partial.stdout, /no network.*new\.ts.*the retry is missing/);
+  addProvider('fake', 'echo x > new2.ts; echo ready');
+  assert.equal(agent('fake').status, 5);
 });
 
-test('sin cuota pasa al siguiente disponible y, si no queda ninguno, a Claude', () => {
-  addProvider('uno', 'echo "LIMITE: try again in 2 hours"; exit 1', { rank: 2 });
-  addProvider('dos', answer(DONE), { rank: 3 });
-  assert.match(cli.trust('quota').stdout, /^Escribe primero: gpt\. Después: uno, dos, claude$/m);
-  const first = agent('uno');
+test('out of quota it moves to the next available one and, if none is left, to Claude', () => {
+  addProvider('one', 'echo "LIMIT: try again in 2 hours"; exit 1', { rank: 2 });
+  addProvider('two', answer(DONE), { rank: 3 });
+  assert.match(cli.trust('quota').stdout, /^Writes first: gpt\. Then: one, two, claude$/m);
+  const first = agent('one');
   assert.equal(first.status, 4);
-  assert.match(first.stdout, /^SIN CUOTA\nSiguiente: gpt$/m);
+  assert.match(first.stdout, /^OUT OF QUOTA\nNext: gpt$/m);
   cli.quota('gpt', '2999-01-01T00:00:00Z');
-  assert.match(agent('uno').stdout, /^Siguiente: dos$/m);
-  cli.quota('dos', '2999-01-01T00:00:00Z');
-  assert.match(agent('uno').stdout, /^Siguiente: claude/m);
+  assert.match(agent('one').stdout, /^Next: two$/m);
+  cli.quota('two', '2999-01-01T00:00:00Z');
+  assert.match(agent('one').stdout, /^Next: claude/m);
   const quota = cli.trust('quota');
   assert.equal(quota.status, 4);
-  assert.match(quota.stdout, /^Solo Claude/m);
-  assert.equal(cli.trust('quota', '--clear', 'dos').status, 0);
-  assert.match(cli.trust('quota').stdout, /^Escribe primero: dos\. Después: claude$/m);
+  assert.match(quota.stdout, /^Only Claude/m);
+  assert.equal(cli.trust('quota', '--clear', 'two').status, 0);
+  assert.match(cli.trust('quota').stdout, /^Writes first: two\. Then: claude$/m);
 });
 
-test('el usuario fija el orden y a quién no usar', () => {
-  addProvider('uno', answer(DONE), { rank: 2 });
-  addProvider('dos', answer(DONE), { rank: 3 });
-  writeFileSync(join(providersDir(), '..', 'policy.json'), JSON.stringify({ providers: { order: ['dos'], exclude: ['gpt', 'gemini', 'grok'] } }));
+test('the user sets the order and who not to use', () => {
+  addProvider('one', answer(DONE), { rank: 2 });
+  addProvider('two', answer(DONE), { rank: 3 });
+  writeFileSync(join(providersDir(), '..', 'policy.json'), JSON.stringify({ providers: { order: ['two'], exclude: ['gpt', 'gemini', 'grok'] } }));
   const { stdout } = cli.trust('quota');
-  assert.match(stdout, /^Escribe primero: dos\. Después: uno, claude$/m);
+  assert.match(stdout, /^Writes first: two\. Then: one, claude$/m);
   assert.doesNotMatch(stdout, /gpt/);
   const excluded = agent('gpt');
   assert.equal(excluded.status, 4);
-  assert.match(excluded.stdout, /excluido en su configuración/);
+  assert.match(excluded.stdout, /excluded in your configuration/);
 });
 
-test('sin garantía de solo lectura revisa en una copia con lo que aún no está en un commit', () => {
-  repo.write('sin-commit.ts', 'pendiente\n');
-  addProvider('falso', `cat > /dev/null; echo "{\\"dir\\":\\"$PWD\\",\\"visto\\":\\"$(cat sin-commit.ts)\\"}"`);
-  const result = agent('falso', { mode: 'read' });
+test('without guaranteed read-only access it reviews in a copy with what is not in a commit yet', () => {
+  repo.write('uncommitted.ts', 'not yet\n');
+  addProvider('fake', `cat > /dev/null; echo "{\\"dir\\":\\"$PWD\\",\\"seen\\":\\"$(cat uncommitted.ts)\\"}"`);
+  const result = agent('fake', { mode: 'read' });
   assert.equal(result.status, 0, result.stdout + result.stderr);
   const report = JSON.parse(readFileSync(reportOf(), 'utf8'));
   assert.notEqual(report.dir, repo.dir);
-  assert.equal(report.visto, 'pendiente');
+  assert.equal(report.seen, 'not yet');
   assert.equal(existsSync(report.dir), false);
-  assert.match(repo.git('status', '--porcelain'), /^\?\? sin-commit\.ts$/);
+  assert.match(repo.git('status', '--porcelain'), /^\?\? uncommitted\.ts$/);
 });
 
-test('si quien solo tenía que leer cambia algo, aquí o en la copia, su informe no vale y no se deja', () => {
+test('if someone who only had to read changes anything, here or in the copy, its report is not valid and is not left', () => {
   repo.commit('.gitignore', '.env\n');
   repo.write('.env', 'A=1\n');
   const changes = {
-    'base.ts': 'echo roto > base.ts',
-    'base\\.ts': `echo roto > ${repo.dir}/base.ts`,
+    'base.ts': 'echo broken > base.ts',
+    'base\\.ts': `echo broken > ${repo.dir}/base.ts`,
     '\\.env': `echo A=22 > ${repo.dir}/.env`,
-    'configuración de git': `git -C ${repo.dir} config core.pager malo`,
+    'git configuration': `git -C ${repo.dir} config core.pager bad`,
     'hook\\) pre-commit': `echo x > ${repo.dir}/.git/hooks/pre-commit`,
-    'HEAD de git': `git -C ${repo.dir} checkout -q --detach`,
+    'git HEAD': `git -C ${repo.dir} checkout -q --detach`,
   };
   for (const [name, change] of Object.entries(changes)) {
-    addProvider('falso', `cat > /dev/null; ${change}; ${answer({ findings: [] })}`);
-    const result = agent('falso', { mode: 'review' });
+    addProvider('fake', `cat > /dev/null; ${change}; ${answer({ findings: [] })}`);
+    const result = agent('fake', { mode: 'review' });
     assert.equal(result.status, 5, `${name}: ${result.stdout}`);
-    assert.match(result.stdout, new RegExp(`solo tenía que leer y cambió .*${name}`));
+    assert.match(result.stdout, new RegExp(`only had to read and changed .*${name}`));
     assert.equal(existsSync(reportOf()), false);
   }
 });
 
-test('un repo anidado que git no puede leer no esconde un cambio en el original', () => {
-  addProvider('falso', `cat > /dev/null; echo roto > ${repo.dir}/base.ts; git init -q ${repo.dir}/z; ${answer({ findings: [] })}`);
-  assert.equal(agent('falso', { mode: 'review' }).status, 5);
-  // Y con él dentro ya no se puede copiar: lo entregado antes con esa etiqueta deja de valer.
-  assert.equal(agent('falso', { mode: 'review' }).status, 1);
+test('a nested repo git cannot read does not hide a change in the original', () => {
+  addProvider('fake', `cat > /dev/null; echo broken > ${repo.dir}/base.ts; git init -q ${repo.dir}/z; ${answer({ findings: [] })}`);
+  assert.equal(agent('fake', { mode: 'review' }).status, 5);
+  // And with it inside it can no longer be copied: what was delivered before with that label no longer counts.
+  assert.equal(agent('fake', { mode: 'review' }).status, 1);
   assert.notEqual(cli.trust('delivery', '--dir', repo.dir, '--label', 'b1').status, 0);
 });
 
-test('la copia no comparte ramas ni configuración con el original, y puede comparar con la base', () => {
+test('the copy shares neither branches nor configuration with the original, and can compare with the base', () => {
   const base = repo.sha();
   repo.git('checkout', '-qb', 'feat/a');
   repo.commit('b.ts');
-  addProvider('falso', `cat > /dev/null; test "$(git diff --name-only main...HEAD)" = b.ts || exit 9; git config core.hooksPath /malo; git update-ref -d refs/heads/feat/a; ${answer({ findings: [] })}`);
-  assert.equal(agent('falso', { mode: 'review' }).status, 0);
+  addProvider('fake', `cat > /dev/null; test "$(git diff --name-only main...HEAD)" = b.ts || exit 9; git config core.hooksPath /bad; git update-ref -d refs/heads/feat/a; ${answer({ findings: [] })}`);
+  assert.equal(agent('fake', { mode: 'review' }).status, 0);
   assert.equal(repo.sha('main'), base);
   assert.equal(repo.git('branch', '--show-current'), 'feat/a');
   assert.equal(repo.git('config', 'core.hooksPath'), '/dev/null');
 });
 
-test('revisa desde la misma subcarpeta, sin commits todavía, y limpia aunque dejen carpetas sin permiso', () => {
+test('it reviews from the same subfolder, without commits yet, and cleans up even if folders are left without permission', () => {
   repo.git('update-ref', '-d', 'HEAD');
   repo.write('sub/a.ts', 'a');
   repo.write('.gitignore', 'cache/\n');
-  addProvider('falso', 'cat > /dev/null; mkdir -p cache/x; chmod 555 cache; echo "{\\"dir\\":\\"$PWD\\",\\"visto\\":\\"$(ls)\\"}" | tr "\\n" " "');
-  const result = cli.run('agent.sh', 'falso', 'b1', join(repo.dir, 'sub'), 'read', 'low', cli.file('encargo.md', 'x'));
+  addProvider('fake', 'cat > /dev/null; mkdir -p cache/x; chmod 555 cache; echo "{\\"dir\\":\\"$PWD\\",\\"seen\\":\\"$(ls)\\"}" | tr "\\n" " "');
+  const result = cli.run('agent.sh', 'fake', 'b1', join(repo.dir, 'sub'), 'read', 'low', cli.file('order.md', 'x'));
   assert.equal(result.status, 0, result.stdout + result.stderr);
   const report = JSON.parse(readFileSync(join(repo.dir, 'sub', '.harness-out', 'b1.json'), 'utf8'));
-  assert.match(report.visto, /a\.ts/);
-  assert.match(report.dir, /\/copia\/sub\/?$/);
+  assert.match(report.seen, /a\.ts/);
+  assert.match(report.dir, /\/copy\/sub\/?$/);
   assert.equal(existsSync(report.dir), false);
 });
 
-test('una señal corta también lo que lanzó el proveedor, y sale con su código', async () => {
-  addProvider('falso', 'cat > /dev/null; touch empezado; (sleep 2; touch tarde) & wait');
-  const child = spawn('bash', [join(BIN, 'agent.sh'), 'falso', 'b1', repo.dir, 'write', 'low', cli.file('encargo.md', 'x')], { env: cli.env, stdio: 'ignore' });
+test('a signal also stops what the provider launched, and it exits with its code', async () => {
+  addProvider('fake', 'cat > /dev/null; touch started; (sleep 2; touch late) & wait');
+  const child = spawn('bash', [join(BIN, 'agent.sh'), 'fake', 'b1', repo.dir, 'write', 'low', cli.file('order.md', 'x')], { env: cli.env, stdio: 'ignore' });
   const ended = new Promise((done) => child.on('close', done));
-  while (!existsSync(join(repo.dir, 'empezado'))) await sleep(50);
+  while (!existsSync(join(repo.dir, 'started'))) await sleep(50);
   child.kill('SIGTERM');
   assert.equal(await ended, 143);
   await sleep(2200);
-  assert.equal(existsSync(join(repo.dir, 'tarde')), false);
+  assert.equal(existsSync(join(repo.dir, 'late')), false);
   assert.match(cli.trust('delivery', '--dir', repo.dir, '--label', 'b1').stdout, /failed/);
 });
 
-test('un nombre mal escrito en la configuración de proveedores se dice', () => {
-  writeFileSync(join(cli.home, 'politica.json'), JSON.stringify({ providers: { exclude: ['gtp'] } }));
-  cli.env.HARNESS_POLICY = join(cli.home, 'politica.json');
-  assert.match(cli.trust('quota').stderr, /providers\.exclude: no hay ningún proveedor «gtp» \(hay claude, gpt, gemini, grok\)/);
+test('a misspelled name in the provider configuration is reported', () => {
+  writeFileSync(join(cli.home, 'policy-own.json'), JSON.stringify({ providers: { exclude: ['gtp'] } }));
+  cli.env.HARNESS_POLICY = join(cli.home, 'policy-own.json');
+  assert.match(cli.trust('quota').stderr, /providers\.exclude: there is no provider "gtp" \(there are claude, gpt, gemini, grok\)/);
   assert.equal(agent('gpt').status, 1);
 });
 
-test('quien garantiza solo lectura revisa en la carpeta, sin copia', () => {
-  addProvider('falso', 'cat > /dev/null; echo "{\\"dir\\":\\"$PWD\\"}"', { readOnly: true });
-  assert.equal(agent('falso', { mode: 'read' }).status, 0);
+test('with guaranteed read-only access it reviews in the folder, without a copy', () => {
+  addProvider('fake', 'cat > /dev/null; echo "{\\"dir\\":\\"$PWD\\"}"', { readOnly: true });
+  assert.equal(agent('fake', { mode: 'read' }).status, 0);
   assert.equal(JSON.parse(readFileSync(reportOf(), 'utf8')).dir, repo.dir);
 });
 
-test('un proveedor roto o que suplanta a otro para el harness y dice cuál es', () => {
+test("a broken provider, or one that takes another one's place, stops the harness and says which one it is", () => {
   addProvider('gpt', '', { file: 'impostor' });
-  assert.match(cli.trust('quota').stderr, /proveedor repetido: .*impostor\.mjs usa el id «gpt»/);
+  assert.match(cli.trust('quota').stderr, /duplicate provider: .*impostor\.mjs uses the id "gpt"/);
   assert.equal(cli.trust('quota').status, 1);
-  writeFileSync(join(providersDir(), 'impostor.mjs'), "export default { id: 'nuevo', name: 'Nuevo' };");
-  assert.match(cli.trust('quota').stderr, /proveedor roto: .*impostor\.mjs \(falta o no vale: .*command/);
+  writeFileSync(join(providersDir(), 'impostor.mjs'), "export default { id: 'new', name: 'New' };");
+  assert.match(cli.trust('quota').stderr, /broken provider: .*impostor\.mjs \(missing or invalid: .*command/);
 });
 
-test('un proveedor que no existe, o Claude, se rechaza sin lanzar nada', () => {
-  assert.match(agent('nadie').stderr, /no hay ningún proveedor «nadie»: claude, gpt, gemini, grok/);
-  assert.match(agent('claude').stderr, /sus propios agentes/);
+test('a provider that does not exist, or Claude, is rejected without launching anything', () => {
+  assert.match(agent('nobody').stderr, /there is no provider "nobody": claude, gpt, gemini, grok/);
+  assert.match(agent('claude').stderr, /its own agents/);
   assert.equal(agent('claude').status, 1);
 });
 
-test('un programa que no arranca es un fallo, no una entrega', () => {
-  addProvider('falso', '');
-  const file = join(providersDir(), 'falso.mjs');
-  writeFileSync(file, readFileSync(file, 'utf8').replace("cmd: 'bash'", "cmd: 'no-existe-este-programa'"));
-  const result = agent('falso');
+test('a program that does not start is a failure, not a delivery', () => {
+  addProvider('fake', '');
+  const file = join(providersDir(), 'fake.mjs');
+  writeFileSync(file, readFileSync(file, 'utf8').replace("cmd: 'bash'", "cmd: 'this-program-does-not-exist'"));
+  const result = agent('fake');
   assert.equal(result.status, 7);
-  assert.match(result.stdout, /falso-cli falló \(código 127\)/);
+  assert.match(result.stdout, /fake-cli failed \(code 127\)/);
 });
 
-test('quota: dice a quién le falta el programa y que solo queda Claude', () => {
+test('quota: says who is missing its program and that only Claude is left', () => {
   cli.env.HARNESS_CODEX_DIR = join(cli.home, 'no-existe');
   const { status, stdout } = cli.trust('quota');
   assert.equal(status, 4);
-  assert.match(stdout, /^gpt: Codex no está instalado en esta máquina\nSolo Claude/);
+  assert.match(stdout, /^gpt: Codex is not installed on this machine\nOnly Claude/);
 });
 
-test('un proveedor nuevo escribe, revisa y se mide como los demás', () => {
-  addProvider('falso', '', { rank: 2 });
+test('a new provider writes, reviews and is measured like the rest', () => {
+  addProvider('fake', '', { rank: 2 });
   const sha = repo.sha();
   const reviewers = (...extra) => cli.trust('reviewers', '--dir', repo.dir, '--files', 'src/auth/x.ts', ...extra).stdout;
-  assert.match(reviewers('--author-lines', 'claude=9'), /^reviewer-gpt,reviewer-falso\n/);
-  assert.match(reviewers('--author-lines', 'falso=9'), /^reviewer-claude,reviewer-gpt\n/);
-  assert.equal(cli.trust('authors', '--repo', 'demo', '--pr', '7', '--lines', 'falso=9').status, 0);
-  const report = cli.file('informe.json', reviewReport({ findings: [{ severity: 'low', file: 'a.ts', line: 1, title: 't', evidence: 'e' }] }));
-  const recorded = cli.trust('record', '--report', report, '--agent', 'reviewer-falso', '--repo', 'demo', '--pr', '7', '--lang', 'ts', '--model', 'falso-2', '--sha', sha);
+  assert.match(reviewers('--author-lines', 'claude=9'), /^reviewer-gpt,reviewer-fake\n/);
+  assert.match(reviewers('--author-lines', 'fake=9'), /^reviewer-claude,reviewer-gpt\n/);
+  assert.equal(cli.trust('authors', '--repo', 'demo', '--pr', '7', '--lines', 'fake=9').status, 0);
+  const report = cli.file('report.json', reviewReport({ findings: [{ severity: 'low', file: 'a.ts', line: 1, title: 't', evidence: 'e' }] }));
+  const recorded = cli.trust('record', '--report', report, '--agent', 'reviewer-fake', '--repo', 'demo', '--pr', '7', '--lang', 'ts', '--model', 'fake-2', '--sha', sha);
   assert.equal(recorded.status, 0, recorded.stderr);
-  assert.equal(cli.trust('pref', '--repo', 'demo', '--lang', 'ts', '--item', 'r-1', '--rater', 'judge-falso', '--choice', 'cand').status, 0);
-  assert.match(cli.trust('report').stdout, /\| reviewer-falso \| falso-2 ◂ \|/);
+  assert.equal(cli.trust('pref', '--repo', 'demo', '--lang', 'ts', '--item', 'r-1', '--rater', 'judge-fake', '--choice', 'cand').status, 0);
+  assert.match(cli.trust('report').stdout, /\| reviewer-fake \| fake-2 ◂ \|/);
 });
 
-test('reviewers: sin nadie más, dice por qué falta cada proveedor', () => {
-  addProvider('falso', '', { installed: false });
+test('reviewers: with nobody else, it says why each provider is missing', () => {
+  addProvider('fake', '', { installed: false });
   cli.quota('gpt', '2999-01-01T00:00:00Z');
   const { stdout } = cli.trust('reviewers', '--dir', repo.dir, '--files', 'a.ts', '--author-lines', 'claude=9');
   assert.match(stdout, /^reviewer-claude\n/);
-  assert.match(stdout, /GPT: sin cuota hasta 2999.*; Falso falso: falso-cli no está instalado.*Revisará Claude lo que escribió Claude/);
+  assert.match(stdout, /GPT: out of quota until 2999.*; Fake fake: fake-cli is not installed.*Claude will review what Claude wrote/);
 });
 
-/** El programa de un proveedor del harness: anota cómo lo llamaron y responde. */
+/** The program of one of the harness's providers: notes how it was called and answers. */
 function installProgram(name, script) {
-  writeFileSync(join(cli.home, 'bin', name), `#!/usr/bin/env bash\nprintf '%s\\n' "$@" > ${join(cli.home, 'llamada.txt')}\n${script}\n`, { mode: 0o755 });
+  writeFileSync(join(cli.home, 'bin', name), `#!/usr/bin/env bash\nprintf '%s\\n' "$@" > ${join(cli.home, 'call.txt')}\n${script}\n`, { mode: 0o755 });
   writeFileSync(join(providersDir(), '..', 'policy.json'), JSON.stringify({ providers: { order: [name], exclude: ['gpt'] } }));
 }
-const calledWith = () => readFileSync(join(cli.home, 'llamada.txt'), 'utf8');
+const calledWith = () => readFileSync(join(cli.home, 'call.txt'), 'utf8');
 
-test('gemini: recibe el encargo entero por la entrada estándar y se usa el modelo de cada tarea', () => {
-  installProgram('gemini', `cat > nuevo.ts; ${answer(DONE)}`);
-  assert.match(cli.trust('quota').stdout, /^gemini: disponible \(experimental\)$/m);
+test('gemini: gets the whole order through standard input, and each task uses its model', () => {
+  installProgram('gemini', `cat > new.ts; ${answer(DONE)}`);
+  assert.match(cli.trust('quota').stdout, /^gemini: available \(experimental\)$/m);
   assert.equal(agent('gemini').status, 0);
-  assert.match(repo.read('nuevo.ts'), /haz el bloque[\s\S]*Cómo entregas/);
+  assert.match(repo.read('new.ts'), /build the block[\s\S]*How you deliver/);
   assert.match(calledWith(), /--model\ngemini-3\.8-flash\n--approval-mode\nyolo\n--skip-trust/);
   installProgram('gemini', `cat > /dev/null; ${answer({ findings: [] })}`);
   assert.equal(agent('gemini', { mode: 'review' }).status, 0);
   assert.match(calledWith(), /gemini-3\.1-pro-preview/);
 });
 
-test('grok: lee el encargo del archivo que se le indica, y al revisar lleva además su perfil de solo lectura', () => {
-  installProgram('grok', `for last; do :; done; file=$(sed 's/^Lee entero el archivo //; s/ y haz el encargo.*//' <<< "$last"); cp "$file" nuevo.ts; ${answer(DONE)}`);
+test('grok: reads the order from the file it is given, and when reviewing it also carries its read-only profile', () => {
+  installProgram('grok', `for last; do :; done; file=$(sed 's/^Read the whole file //; s/ and carry out the order.*//' <<< "$last"); cp "$file" new.ts; ${answer(DONE)}`);
   assert.equal(agent('grok').status, 0);
-  assert.match(repo.read('nuevo.ts'), /haz el bloque[\s\S]*Cómo entregas/);
+  assert.match(repo.read('new.ts'), /build the block[\s\S]*How you deliver/);
   assert.match(calledWith(), /--sandbox\nworkspace\n/);
   installProgram('grok', answer({ findings: [] }));
   assert.equal(agent('grok', { mode: 'review' }).status, 0);
   assert.match(calledWith(), /--model\ngrok-4\.7\n--effort\nlow\n--sandbox\nread-only\n/);
 });
 
-test('hablar de cuotas en un trabajo que sale bien no es quedarse sin cuota; fallar por ella sí', () => {
-  installProgram('gemini', `cat > nuevo.ts; echo "El cliente reintenta con 429 y quota"; ${answer(DONE)}`);
+test('talking about quotas in work that goes well is not running out of quota; failing because of it is', () => {
+  installProgram('gemini', `cat > new.ts; echo "The client retries on 429 and quota"; ${answer(DONE)}`);
   assert.equal(agent('gemini').status, 0);
   installProgram('gemini', 'cat > /dev/null; echo "Error: 429 RESOURCE_EXHAUSTED" >&2; exit 1');
   const result = agent('gemini');
   assert.equal(result.status, 4);
-  assert.match(result.stdout, /^SIN CUOTA$/m);
-  assert.match(cli.trust('quota').stdout, /^gemini: sin cuota hasta /m);
+  assert.match(result.stdout, /^OUT OF QUOTA$/m);
+  assert.match(cli.trust('quota').stdout, /^gemini: out of quota until /m);
 });
 
-test('si matan a quien lo lanzó, no se da por cortado a un proveedor que sigue escribiendo', async () => {
-  addProvider('falso', 'cat > /dev/null; echo x > empezado; sleep 30');
-  const child = spawn('bash', [join(BIN, 'agent.sh'), 'falso', 'b1', repo.dir, 'write', 'low', cli.file('encargo.md', 'x')], { env: cli.env, stdio: 'ignore', detached: true });
+test('if whoever launched it is killed, a provider that is still writing is not taken as cut', async () => {
+  addProvider('fake', 'cat > /dev/null; echo x > started; sleep 30');
+  const child = spawn('bash', [join(BIN, 'agent.sh'), 'fake', 'b1', repo.dir, 'write', 'low', cli.file('order.md', 'x')], { env: cli.env, stdio: 'ignore', detached: true });
   const ended = new Promise((done) => child.on('exit', done));
-  while (!existsSync(join(repo.dir, 'empezado'))) await sleep(50);
+  while (!existsSync(join(repo.dir, 'started'))) await sleep(50);
   process.kill(-child.pid, 'SIGKILL');
   await ended;
   const state = () => cli.trust('delivery', '--dir', repo.dir, '--label', 'b1').stdout;
   assert.match(state(), /running/);
   process.kill(-JSON.parse(readFileSync(join(repo.dir, '.harness-out', 'b1.delivery.json'), 'utf8')).providerPid, 'SIGKILL');
   await sleep(200);
-  assert.match(state(), /se cortó(?!; solo)/);
+  assert.match(state(), /was cut(?!; it)/);
   const file = join(repo.dir, '.harness-out', 'b1.delivery.json');
   writeFileSync(file, readFileSync(file, 'utf8').replace('"write"', '"review"'));
-  assert.match(state(), /se cortó; solo tenía que leer y no se pudo comprobar/);
+  assert.match(state(), /was cut; it only had to read, and there is no telling/);
 });
 
-test('una llamada que no llega a lanzarse tampoco deja viva la entrega anterior', () => {
-  addProvider('falso', `cat > /dev/null; echo x > nuevo.ts; ${answer(DONE)}`);
-  assert.equal(agent('falso').status, 0);
+test('a call that is never launched does not leave the earlier delivery alive either', () => {
+  addProvider('fake', `cat > /dev/null; echo x > new.ts; ${answer(DONE)}`);
+  assert.equal(agent('fake').status, 0);
   writeFileSync(join(providersDir(), '..', 'policy.json'), JSON.stringify({ providers: { exclude: ['gtp'] } }));
-  const rejected = agent('falso');
+  const rejected = agent('fake');
   assert.equal(rejected.status, 1);
-  assert.match(rejected.stderr, /no hay ningún proveedor «gtp»/);
+  assert.match(rejected.stderr, /there is no provider "gtp"/);
   assert.equal(existsSync(reportOf()), false);
 });
 
-test('lo que cambia quien solo tenía que leer se dice también si falla o se queda sin cuota', () => {
-  for (const [end, code] of [['exit 1', 7], ['echo "LIMITE: try again in 2 hours"; exit 1', 4]]) {
-    addProvider('falso', `cat > /dev/null; echo ${code} > ${repo.dir}/base.ts; ${end}`);
-    const result = agent('falso', { mode: 'review' });
+test('what someone who only had to read changes is also reported if it fails or runs out of quota', () => {
+  for (const [end, code] of [['exit 1', 7], ['echo "LIMIT: try again in 2 hours"; exit 1', 4]]) {
+    addProvider('fake', `cat > /dev/null; echo ${code} > ${repo.dir}/base.ts; ${end}`);
+    const result = agent('fake', { mode: 'review' });
     assert.equal(result.status, code);
-    assert.match(result.stdout, /solo tenía que leer y cambió .*base\.ts/);
+    assert.match(result.stdout, /only had to read and changed .*base\.ts/);
   }
 });
 
-test('la copia de un clon superficial compara con la base como el original', () => {
+test('the copy of a shallow clone compares with the base like the original', () => {
   for (const file of ['b.ts', 'c.ts']) repo.commit(file);
   repo.git('push', '-q', 'origin', 'main');
   repo.git('checkout', '-qb', 'feat/x');
   repo.commit('d.ts');
   repo.git('push', '-q', 'origin', 'feat/x');
-  const shallow = join(cli.home, 'superficial');
+  const shallow = join(cli.home, 'shallow');
   repo.git('clone', '-q', '--depth', '2', '--no-single-branch', '-b', 'feat/x', `file://${repo.git('remote', 'get-url', 'origin').trim()}`, shallow);
-  addProvider('falso', `cat > /dev/null; test "$(git diff --name-only origin/main...HEAD)" = d.ts && git log --oneline > /dev/null || exit 9; ${answer({ findings: [] })}`);
-  const result = cli.run('agent.sh', 'falso', 'b1', shallow, 'review', 'low', cli.file('encargo.md', 'x'));
+  addProvider('fake', `cat > /dev/null; test "$(git diff --name-only origin/main...HEAD)" = d.ts && git log --oneline > /dev/null || exit 9; ${answer({ findings: [] })}`);
+  const result = cli.run('agent.sh', 'fake', 'b1', shallow, 'review', 'low', cli.file('order.md', 'x'));
   assert.equal(result.status, 0, result.stdout);
 });
 
-test('lo ignorado en info/exclude y el seguimiento de ramas no cuentan como cambio; config.worktree sí', () => {
+test('what info/exclude ignores and branch tracking do not count as a change; config.worktree does', () => {
   writeFileSync(join(repo.dir, '.git', 'info', 'exclude'), 'dist/');
-  const review = (script) => { addProvider('falso', `cat > /dev/null; ${script}; ${answer({ findings: [] })}`); return agent('falso', { mode: 'review' }).status; };
-  assert.equal(review(`mkdir dist; echo x > dist/a.js; git -C ${repo.dir} config branch.otra.merge refs/heads/otra`), 0);
+  const review = (script) => { addProvider('fake', `cat > /dev/null; ${script}; ${answer({ findings: [] })}`); return agent('fake', { mode: 'review' }).status; };
+  assert.equal(review(`mkdir dist; echo x > dist/a.js; git -C ${repo.dir} config branch.other.merge refs/heads/other`), 0);
   repo.git('config', 'extensions.worktreeConfig', 'true');
-  assert.equal(review(`git -C ${repo.dir} config --worktree core.fsmonitor malo`), 5);
+  assert.equal(review(`git -C ${repo.dir} config --worktree core.fsmonitor bad`), 5);
   assert.equal(review(`echo 'src/' >> ${repo.dir}/.git/info/exclude`), 5);
   assert.equal(review(`echo '* -diff' > ${repo.dir}/.git/info/attributes`), 5);
 });
 
-test('el juez principal es el de Claude aunque otro proveedor vaya antes', () => {
-  addProvider('falso', '', { rank: -1 });
+test("the main judge is Claude's even if another provider goes first", () => {
+  addProvider('fake', '', { rank: -1 });
   const { stdout } = cli.trust('verdict', '--dir', repo.dir, '--files', 'src/a.ts', '--lines', '9', '--reviewers', 'reviewer-claude', '--lang', 'ts', '--kind', 'polish-refactor-tests-intact', '--author-lines', 'gpt=9');
-  assert.match(stdout, /judge-opus no llega a N1/);
-  assert.match(stdout, /ningún juez de otra familia llega a N1 en ts \(judge-falso, judge-gpt/);
+  assert.match(stdout, /judge-opus is below N1/);
+  assert.match(stdout, /no judge from another family reaches N1 in ts \(judge-fake, judge-gpt/);
 });
 
-test('reviewers: si el que falta es el segundo, no dice que falte otra familia', () => {
+test('reviewers: if the missing one is the second, it does not say another family is missing', () => {
   cli.quota('gpt', '2999-01-01T00:00:00Z');
   const { stdout } = cli.trust('reviewers', '--dir', repo.dir, '--files', 'src/auth/x.ts', '--author-lines', 'gpt=9');
   assert.match(stdout, /^reviewer-claude\n/);
-  assert.match(stdout, /Falta el segundo revisor\.$/m);
+  assert.match(stdout, /The second reviewer is missing\.$/m);
 });

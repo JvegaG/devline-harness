@@ -15,7 +15,7 @@ const FIELDS = {
   rank: Number.isFinite,
   modelPattern: (value) => value instanceof RegExp,
 };
-/** Lo que necesita además quien se lanza como programa; Claude trabaja con sus agentes, y si no está no hay quien llame a esto. */
+/** Also required from anyone launched as a program; Claude works with its own agents, and without it nobody would call this. */
 const LAUNCH_FIELDS = {
   installed: isFunction,
   command: isFunction,
@@ -29,7 +29,7 @@ const wrongFields = (provider, fields) => Object.entries(fields).filter(([key, i
 async function load(file) {
   const { default: provider } = await import(pathToFileURL(file));
   const wrong = wrongFields(provider, provider?.required ? FIELDS : { ...FIELDS, ...LAUNCH_FIELDS });
-  if (wrong.length) throw new Error(`proveedor roto: ${file} (falta o no vale: ${wrong.join(', ')})`);
+  if (wrong.length) throw new Error(`broken provider: ${file} (missing or invalid: ${wrong.join(', ')})`);
   return provider;
 }
 
@@ -39,14 +39,14 @@ async function loadAll() {
   const providers = new Map();
   for (const file of [...modulesIn(join(HARNESS_DIR, 'providers')), ...modulesIn(join(DATA_DIR, 'providers'))]) {
     const provider = await load(file);
-    // Uno del usuario no puede hacerse pasar por otro: sus mediciones se mezclarían.
-    if (providers.has(provider.id)) throw new Error(`proveedor repetido: ${file} usa el id «${provider.id}», que ya existe`);
+    // A user's provider cannot pass itself off as another one: their measurements would mix.
+    if (providers.has(provider.id)) throw new Error(`duplicate provider: ${file} uses the id "${provider.id}", which already exists`);
     providers.set(provider.id, provider);
   }
   return [...providers.values()].sort((a, b) => a.rank - b.rank || a.id.localeCompare(b.id));
 }
 
-/** Con un proveedor roto no se sabe quién escribe ni quién revisa: se dice cuál es y se para. */
+/** With a broken provider there is no telling who writes or who reviews: say which one it is and stop. */
 export const PROVIDERS = await loadAll().catch((error) => {
   console.error(error.message);
   return process.exit(1);

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 const pluginDir = () => process.env.HARNESS_CODEX_DIR ?? join(homedir(), '.claude', 'plugins', 'cache', 'openai-codex', 'codex');
 
-/** El plugin deja una carpeta por versión: vale la más nueva. */
+/** The plugin keeps one folder per version: the newest one counts. */
 function companion() {
   const dir = pluginDir();
   if (!existsSync(dir)) return null;
@@ -20,9 +20,9 @@ export default {
   tool: 'Codex',
   rank: 1,
   modelPattern: /^gpt-\d[\w.-]*$/,
-  // Revisar y juzgar con el modelo más capaz; escribir con el rápido.
+  // Reviews and judges with the most capable model; writes with the fast one.
   models: { write: 'gpt-6.2-sol', review: 'gpt-6.2-astra', read: 'gpt-6.2-astra' },
-  /** Sin `--write`, Codex trabaja en un sandbox de solo lectura. */
+  /** Without `--write`, Codex works in a read-only sandbox. */
   readOnly: true,
   install: '/plugin install codex@openai-codex',
   installed: () => companion() !== null,

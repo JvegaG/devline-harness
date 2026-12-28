@@ -1,6 +1,6 @@
 import { inPath } from '../bin/lib/in-path.mjs';
 
-/** Escrito desde https://docs.grok.com/build/cli/headless-scripting y https://docs.grok.com/build/features/sandbox, sin probarlo con una cuenta. */
+/** Written from https://docs.grok.com/build/cli/headless-scripting and https://docs.grok.com/build/features/sandbox, not tried with an account. */
 export default {
   id: 'grok',
   name: 'Grok',
@@ -9,15 +9,15 @@ export default {
   experimental: true,
   modelPattern: /^grok-[a-z0-9][\w.-]*$/,
   models: { write: 'grok-build', review: 'grok-4.7', read: 'grok-4.7' },
-  // Su perfil `read-only` depende del sistema y la documentación no lo garantiza: además revisa en una copia.
+  // Its `read-only` profile depends on the system and the documentation does not guarantee it: it also reviews in a copy.
   readOnly: false,
   install: 'https://docs.grok.com/build/overview',
   installed: () => inPath('grok'),
-  // Solo admite el encargo como argumento, y uno largo no cabe: se le dice en qué archivo está.
+  // It only takes the order as an argument, and a long one does not fit: it is told which file holds it.
   command: ({ mode, model, effort, requestFile }) => ({
     cmd: 'grok',
     args: ['--no-auto-update', '--model', model, '--effort', effort, '--sandbox', mode === 'write' ? 'workspace' : 'read-only', '--always-approve', '--output-format', 'plain',
-      '-p', `Lee entero el archivo ${requestFile} y haz el encargo que contiene.`],
+      '-p', `Read the whole file ${requestFile} and carry out the order it contains.`],
   }),
   quotaError: /^.*(?:rate.?limit|usage limit|\bquota\b|\b429\b|out of credits).*$/im,
 };

@@ -1,4 +1,4 @@
-/** Mezcla `b` sobre `a`: los objetos se mezclan hasta el fondo, las listas se suman y lo que `b` no dice se queda. */
+/** Merges `b` over `a`: objects merge all the way down, lists are added together, and what `b` does not say stays. */
 export function deepMerge(a, b) {
   if (Array.isArray(a) && Array.isArray(b)) return [...new Set([...a, ...b])];
   if (a && b && typeof a === 'object' && typeof b === 'object') {

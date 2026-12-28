@@ -2,7 +2,7 @@ const HUNK = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 
 const pathOf = (header) => { const path = header.slice(4).replace(/\t$/, ''); return path === '/dev/null' ? null : path.replace(/^[ab]\//, ''); };
 
-/** Líneas añadidas y quitadas de un `git diff -U0`, con archivo y número. */
+/** Lines added and removed in a `git diff -U0`, with file and number. */
 export function changedLines(diff) {
   const added = [];
   const removed = [];
@@ -26,8 +26,8 @@ export function changedLines(diff) {
 const PATCH = ['-U0', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/'];
 
 /**
- * Todo lo que publicaría un push de la rama: también lo que un commit añadió y otro quitó, porque el primero sigue
- * en el historial, y los archivos que solo cambiaron de nombre.
+ * Everything a push of the branch would publish: also what one commit added and another removed, because the first is still
+ * in the history, and files that were only renamed.
  */
 export function publishedBy({ dir, base, exec }) {
   const range = `${base}..HEAD`;

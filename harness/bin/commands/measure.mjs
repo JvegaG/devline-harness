@@ -15,27 +15,27 @@ function escapesCell(s) {
   return `${blocking}${low ? ` (+${low} low)` : ''}`;
 }
 
-const missingCell = (s) => (s.nextLevel ? `${s.nextLevel}: ${s.missing.join('; ')}` : 'nivel máximo');
+const missingCell = (s) => (s.nextLevel ? `${s.nextLevel}: ${s.missing.join('; ')}` : 'top level');
 
 const REVIEWER_COLUMNS = {
-  Agente: (s) => s.agent,
-  Modelo: (s) => `${s.model ?? '—'}${s.current ? ' ◂' : ''}`,
+  Agent: (s) => s.agent,
+  Model: (s) => `${s.model ?? '—'}${s.current ? ' ◂' : ''}`,
   Repo: (s) => s.repo,
   Lang: (s) => s.lang,
-  Hallazgos: (s) => (s.sameFamilyFindings ? `${s.findings} (${s.sameFamilyFindings} misma familia)` : s.findings),
-  Atendidos: (s) => pct(s.addressedShare),
-  'No atendidos sin juzgar': (s) => s.unjudged,
-  'Juzgados por usted': (s) => (s.humanLabeled ? `${s.valid} válidos de ${s.humanLabeled}` : 0),
-  Precisión: (s) => (s.precision === null ? 'sin medir' : pct(s.precision)),
-  'Recall graves (cota)': (s) => (s.seededHigh ? `${s.foundHigh}/${s.seededHigh} (${pct(s.severeRecallLower)})` : '—'),
+  Findings: (s) => (s.sameFamilyFindings ? `${s.findings} (${s.sameFamilyFindings} same family)` : s.findings),
+  Addressed: (s) => pct(s.addressedShare),
+  'Unaddressed, not judged': (s) => s.unjudged,
+  'Judged by you': (s) => (s.humanLabeled ? `${s.valid} valid of ${s.humanLabeled}` : 0),
+  Precision: (s) => (s.precision === null ? 'not measured' : pct(s.precision)),
+  'Severe recall (lower bound)': (s) => (s.seededHigh ? `${s.foundHigh}/${s.seededHigh} (${pct(s.severeRecallLower)})` : '—'),
   Escapes: escapesCell,
-  Nivel: (s) => s.level,
-  'Qué falta': missingCell,
+  Level: (s) => s.level,
+  'What is missing': missingCell,
 };
 
 const JUDGE_COLUMNS = {
-  Juez: (s) => s.agent, Repo: (s) => s.repo, Lang: (s) => s.lang,
-  'Coincide con usted': (s) => `${pct(s.agreement)} de ${s.judgePairs.length}`, Nivel: (s) => s.level, 'Qué falta': missingCell,
+  Judge: (s) => s.agent, Repo: (s) => s.repo, Lang: (s) => s.lang,
+  'Agrees with you': (s) => `${pct(s.agreement)} of ${s.judgePairs.length}`, Level: (s) => s.level, 'What is missing': missingCell,
 };
 
 function table(columns, rows) {
@@ -46,35 +46,35 @@ function table(columns, rows) {
 function polishText(events, repo) {
   const costs = events.filter((e) => e.type === 'cost' && e.harness === 'polish');
   const average = (valueOf) => Math.round(costs.reduce((sum, e) => sum + valueOf(e), 0) / costs.length);
-  // `gptCalls` es como se guardaba cuando solo había un proveedor más.
+  // `gptCalls` is how it was saved when there was only one more provider.
   const calls = ({ externalCalls, gptCalls = 0 }) => externalCalls ?? gptCalls;
   const candidates = polishCandidates(events, repo).slice(0, 10);
   return [
-    ...(costs.length ? [`\n/polish: ${costs.length} run(s), ${costs.filter((e) => e.outcome === 'skip').length} sin candidatos (base suficiente); media ${average((e) => e.claudeTokens)} tokens Claude y ${average(calls)} llamadas a otros proveedores por run.`] : []),
-    ...(candidates.length ? [`\nMódulos candidatos a /polish (nota < ${POLICY.polish.triggerBelow}):`] : []),
-    ...candidates.map((c) => `- ${c.repo} ${c.module}: nota ${c.score}${c.rater ? ` (de ${c.rater}; notas de raters distintos no son la misma escala)` : ''}, ${c.iterations} correcciones en /forge, ${c.style} hallazgos de estilo`),
+    ...(costs.length ? [`\n/polish: ${costs.length} run(s), ${costs.filter((e) => e.outcome === 'skip').length} without candidates (the base was good enough); on average ${average((e) => e.claudeTokens)} Claude tokens and ${average(calls)} calls to other providers per run.`] : []),
+    ...(candidates.length ? [`\nModules that could use /polish (score < ${POLICY.polish.triggerBelow}):`] : []),
+    ...candidates.map((c) => `- ${c.repo} ${c.module}: score ${c.score}${c.rater ? ` (from ${c.rater}; scores from different raters are not on the same scale)` : ''}, ${c.iterations} fixes in /forge, ${c.style} style findings`),
   ].join('\n');
 }
 
 const sortKey = (s) => [s.agent, s.lang, s.model, s.repo === '*' ? '' : s.repo].join('|');
 
 function sweptText(r) {
-  if (r.status.startsWith('error')) return `#${r.pr}: ${r.status}; no se escribió nada, se reintenta en el próximo sweep.`;
-  if (r.status !== 'merged') return r.status === 'open' ? `#${r.pr}: abierto, se revisará cuando se mergee.` : null;
+  if (r.status.startsWith('error')) return `#${r.pr}: ${r.status}; nothing was written, the next sweep will try again.`;
+  if (r.status !== 'merged') return r.status === 'open' ? `#${r.pr}: open, it will be checked once merged.` : null;
   const labelled = r.addressed.length + r.unaddressed.length;
-  const planned = r.planned.map((c) => `  ${c.sha.slice(0, 8)} «${c.subject}» es el PR al que se aplazó un fallo de este: no se propone como escape. Si además corrige algo que nadie vio, regístralo con trust.mjs escape.`);
+  const planned = r.planned.map((c) => `  ${c.sha.slice(0, 8)} "${c.subject}" is the PR a failure of this one was deferred to: it is not proposed as an escape. If it also fixes something nobody saw, record it with trust.mjs escape.`);
   if (!labelled && !r.escapes.length && !planned.length) return null;
-  return [`#${r.pr}: ${r.addressed.length} atendidos, ${r.unaddressed.length} no atendidos (cola del dueño), ${r.deferred.length} aplazados, ${r.escapes.length} escape(s) candidato(s).`, ...planned].join('\n');
+  return [`#${r.pr}: ${r.addressed.length} addressed, ${r.unaddressed.length} unaddressed (the owner's queue), ${r.deferred.length} deferred, ${r.escapes.length} candidate escape(s).`, ...planned].join('\n');
 }
 
 function escapesText(candidates) {
   if (!candidates.length) return null;
-  // Un arreglo suele tocar líneas de varios PRs: es una sola pregunta para el dueño, no una por PR.
+  // A fix often touches lines from several PRs: it is one question for the owner, not one per PR.
   const byFix = new Map();
   for (const c of candidates) byFix.set(c.sha, [...(byFix.get(c.sha) ?? []), c]);
   return [
-    `⚠ ${byFix.size} arreglo(s) por confirmar con el dueño: ¿el fallo venía de esos PRs y nadie lo vio? Siguen saliendo hasta que responda (sí: trust.mjs escape por PR y revisor; no: trust.mjs escape --reject <sha> --repo <r> --pr <n,n>):`,
-    ...[...byFix.values()].map((rows) => `  - ${rows[0].sha.slice(0, 8)} «${rows[0].subject}» corrige líneas de ${rows.map((c) => `#${c.pr} (${c.lines}; ${c.reviewers.join(', ')})`).join(', ')}`),
+    `⚠ ${byFix.size} fix(es) to confirm with the owner: did the failure come from those PRs and nobody saw it? They keep appearing until answered (yes: trust.mjs escape per PR and reviewer; no: trust.mjs escape --reject <sha> --repo <r> --pr <n,n>):`,
+    ...[...byFix.values()].map((rows) => `  - ${rows[0].sha.slice(0, 8)} "${rows[0].subject}" corrects lines from ${rows.map((c) => `#${c.pr} (${c.lines}; ${c.reviewers.join(', ')})`).join(', ')}`),
   ].join('\n');
 }
 
@@ -85,11 +85,11 @@ export const measureCommands = {
       .filter((s) => (!flags.repo || s.repo === flags.repo || s.repo === '*') && (!flags.lang || s.lang === flags.lang))
       .sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
     if (flags.json) return console.log(JSON.stringify({ rows }, null, 2));
-    if (!rows.length) return console.log('Ledger vacío: aún no hay mediciones.');
+    if (!rows.length) return console.log('Empty ledger: there are no measurements yet.');
     const judges = rows.filter((s) => s.role === 'judge');
-    console.log(`Ventana de datos: ${POLICY.dataWindowDays} días. Repo «*» = todos los repos. «◂» = el modelo que se usa ahora.`);
+    console.log(`Data window: ${POLICY.dataWindowDays} days. Repo "*" = all repos. "◂" = the model in use now.`);
     console.log(table(REVIEWER_COLUMNS, rows.filter((s) => s.role === 'reviewer')));
-    console.log('\nAtendido = el código cambió donde señalaba el hallazgo; no demuestra que acertara. La precisión sale solo de lo que usted juzgó, ponderado por grupo; sin bastantes juicios en atendidos y no atendidos, «sin medir».');
+    console.log('\nAddressed = the code changed where the finding pointed; it does not prove the finding was right. Precision comes only from what you judged, weighted by group; without enough judgements on addressed and unaddressed findings, "not measured".');
     if (judges.length) console.log(`\n${table(JUDGE_COLUMNS, judges)}`);
     const polish = polishText(events, flags.repo);
     if (polish) console.log(polish);
@@ -106,11 +106,11 @@ export const measureCommands = {
       const text = sweptText(r);
       if (text) console.log(text);
     }
-    console.log(count ? `${repo}: ${count} PR(s) repasados.` : `${repo}: no hay PRs revisados pendientes de sweep.`);
+    console.log(count ? `${repo}: ${count} PR(s) swept.` : `${repo}: there are no reviewed PRs waiting for a sweep.`);
     const closing = [
       escapesText([...unansweredEscapes(readEvents(), repo), ...(flags['dry-run'] ? fresh : [])]),
       overdueText(readEvents(), repo, targetStates({ dir: flags.dir })),
-      flags['dry-run'] ? '(dry-run: no se escribió nada en el ledger)' : null,
+      flags['dry-run'] ? '(dry run: nothing was written to the ledger)' : null,
     ].filter(Boolean);
     if (closing.length) console.log(closing.join('\n'));
   },

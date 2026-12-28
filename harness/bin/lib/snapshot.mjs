@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-/** Foto del árbol, con lo que aún no está en git, sin tocar el índice del repo. `null` si no se puede hacer. */
+/** Snapshot of the tree, including what is not in git yet, without touching the repo's index. `null` if it cannot be taken. */
 export function snapshot(dir) {
   const scratch = mkdtempSync(join(tmpdir(), 'harness-index-'));
   try {
@@ -21,7 +21,7 @@ export function snapshot(dir) {
   }
 }
 
-/** Archivos que han cambiado desde la foto; `null` si no hay con qué comparar. */
+/** Files that changed since the snapshot; `null` if there is nothing to compare with. */
 export function changedSince(dir, tree) {
   const now = tree && snapshot(dir);
   if (!now) return null;

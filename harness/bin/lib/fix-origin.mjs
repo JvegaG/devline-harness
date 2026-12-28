@@ -15,7 +15,7 @@ function blamedCommits({ sha, path, lines, exec, dir }) {
   return blame.split('\n').filter(Boolean).map((line) => line.split(' ')[0].replace(/^\^/, ''));
 }
 
-// Un arreglo que solo añade también cuenta: se mira la línea junto a la que se añadió.
+// A fix that only adds lines counts too: we look at the line next to the added one.
 export function fixOrigins({ sha, testPatterns = [], exec, dir }) {
   const tests = testPatterns.map((pattern) => new RegExp(pattern));
   const origins = new Map();

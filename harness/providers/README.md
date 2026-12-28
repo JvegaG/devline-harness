@@ -1,31 +1,31 @@
-# Proveedores
+# Providers
 
-Un archivo por proveedor. El harness carga los de esta carpeta y los que el usuario ponga en `~/.local/share/devline-harness/providers/`; un archivo suyo con el mismo `id` no sustituye al de aquí: se rechaza.
+One file per provider. The harness loads the ones in this folder and those the user puts in `~/.local/share/devline-harness/providers/`; a user's file with the same `id` does not replace the one here: it is rejected.
 
-| Campo | Qué es |
+| Field | What it is |
 |---|---|
-| `id` | Nombre de la familia, en minúsculas: `gpt`. Da nombre a su revisor (`reviewer-gpt`). |
-| `name`, `tool` | Cómo se le llama en los mensajes y qué programa lo ejecuta. |
-| `rank` | Orden por defecto: el menor escribe primero. El usuario lo cambia con `providers.order`. |
-| `modelPattern` | Expresión que reconoce sus modelos, con la versión. |
-| `models` | Modelo para `write`, `review` y `read`. `<ID>_MODEL` lo sobrescribe. |
-| `readOnly` | `true` solo si el programa garantiza que al revisar no puede escribir. Con `false`, revisa en una copia desechable y se comprueba que no cambió nada, tampoco en el original (ni en lo ignorado, la configuración o los hooks). Es una comprobación, no una jaula: el programa corre con sus permisos. En un clon parcial (`--filter`), la copia solo ve lo que el original ya descargó. |
-| `installed()` | ¿Está el programa en esta máquina? Sin red y sin gastar cuota. |
-| `install` | Qué hacer para instalarlo. |
-| `command({ mode, model, effort, requestFile, dir })` | `{ cmd, args, stdin?, env? }`. `stdin` es la ruta de un archivo. El encargo va siempre en un archivo, porque uno largo no cabe como argumento. |
-| `quotaError` | Expresión que reconoce la línea con la que avisa de que no hay cuota. |
-| `quotaExitsWithZero` | `true` si avisa de la falta de cuota y aun así sale con 0. Sin esto, `quotaError` solo se mira cuando el programa falla: un trabajo que sale bien puede hablar de cuotas. |
-| `judge` | Con qué nombre se guardan sus votos como juez, si no es el `id`: los de Claude son `judge-opus`. |
-| `experimental` | `true` mientras nadie lo haya probado con una cuenta real. |
+| `id` | Name of the family, in lowercase: `gpt`. It names its reviewer (`reviewer-gpt`). |
+| `name`, `tool` | What it is called in messages and which program runs it. |
+| `rank` | Default order: the lowest writes first. The user changes it with `providers.order`. |
+| `modelPattern` | Expression that recognises its models, with the version. |
+| `models` | Model for `write`, `review` and `read`. `<ID>_MODEL` overrides it. |
+| `readOnly` | `true` only if the program guarantees that it cannot write while reviewing. With `false`, it reviews in a disposable copy and we check that it changed nothing, in the original either (including ignored files, configuration and hooks). It is a check, not a cage: the program runs with your permissions. In a partial clone (`--filter`), the copy only sees what the original already downloaded. |
+| `installed()` | Is the program on this machine? Without network and without spending quota. |
+| `install` | What to do to install it. |
+| `command({ mode, model, effort, requestFile, dir })` | `{ cmd, args, stdin?, env? }`. `stdin` is the path of a file. The order always goes in a file, because a long one does not fit as an argument. |
+| `quotaError` | Expression that recognises the line it prints when it is out of quota. |
+| `quotaExitsWithZero` | `true` if it says it is out of quota and still exits with 0. Without this, `quotaError` is only checked when the program fails: work that goes well can mention quotas. |
+| `judge` | Name its votes as a judge are saved under, if it is not the `id`: Claude's are `judge-opus`. |
+| `experimental` | `true` until someone has tried it with a real account. |
 
-## Añadir otro
+## Adding another one
 
-1. Copia `gemini.mjs` (recibe el encargo por la entrada estándar) o `grok.mjs` (solo admite un argumento) con el `id` nuevo.
-2. Rellena los campos con su documentación oficial y deja el enlace en el comentario. Lo que no esté documentado no se supone: `readOnly: false` y `experimental: true`.
-3. Comprueba que aparece en `trust.mjs quota`. Después encárgale algo pequeño en un repo de prueba: `agent.sh <id> prueba <carpeta> write low <encargo.md>`. Tiene que salir con 0 y dejar su informe.
-4. Repite con `review` y, si puedes, con la cuota agotada: la línea exacta del aviso es lo que más cambia de un programa a otro.
-5. Añade su caso en `harness/test/providers.test.mjs` con un programa de mentira, como los de Gemini y Grok.
+1. Copy `gemini.mjs` (takes the order through standard input) or `grok.mjs` (only takes an argument) with the new `id`.
+2. Fill in the fields from its official documentation and leave the link in the comment. What is not documented is not assumed: `readOnly: false` and `experimental: true`.
+3. Check that it appears in `trust.mjs quota`. Then give it something small in a test repo: `agent.sh <id> trial <folder> write low <order.md>`. It has to exit with 0 and leave its report.
+4. Repeat with `review` and, if you can, with the quota used up: the exact line of the message is what changes most from one program to another.
+5. Add its case to `harness/test/providers.test.mjs` with a fake program, like those of Gemini and Grok.
 
-## Experimentales
+## Experimental
 
-Gemini y Grok están escritos desde su documentación y probados con programas de mentira, no con una cuenta real. Si los usas, cuenta cómo fue con la plantilla de issue «Provider report».
+Gemini and Grok are written from their documentation and tested with fake programs, not with a real account. If you use them, tell us how it went with the "Provider report" issue template.

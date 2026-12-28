@@ -23,9 +23,9 @@ function countTrailingStreak(sortedRounds) {
 }
 
 export function budgetText(budget) {
-  const head = `vuelta ${budget.round} de ${budget.max}`;
-  if (budget.exhausted) return `${head}: tope alcanzado. Para y avisa al dueño con el bloqueo y la estrategia propuesta.`;
-  if (budget.switchStrategy) return `${head}: ${budget.streak} correcciones seguidas en la misma tarea. Cambia de estrategia (otro escritor, partir la tarea o resolver tú la parte difícil).`;
+  const head = `round ${budget.round} of ${budget.max}`;
+  if (budget.exhausted) return `${head}: limit reached. Stop and tell the owner what is blocking and which strategy you propose.`;
+  if (budget.switchStrategy) return `${head}: ${budget.streak} fixes in a row on the same task. Change strategy (another writer, split the task, or solve the hard part yourself).`;
   return `${head}.`;
 }
 

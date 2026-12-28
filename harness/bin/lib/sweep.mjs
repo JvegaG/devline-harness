@@ -10,7 +10,7 @@ const LISTED_PRS = '1000';
 
 const SHORTEST_SHA = 7;
 
-// Los escapes anotados a mano pueden llevar el hash corto: vale si es el principio del otro.
+// Escapes written by hand can carry the short hash: it is valid if it is the start of the other one.
 function sameEscape(a, b) {
   const [short, long] = [String(a.sha ?? ''), String(b.sha ?? '')].sort((x, y) => x.length - y.length);
   return samePr(a, b.repo, b.pr) && short.length >= SHORTEST_SHA && long.startsWith(short);
@@ -30,7 +30,7 @@ function memoize(compute) {
   };
 }
 
-/** Un squash deja un commit; un merge normal, los de la rama, y es a esos a los que apunta `git blame`. */
+/** A squash leaves one commit; a normal merge, those of the branch, and those are what `git blame` points to. */
 function mergedCommits({ mergeCommit, exec, dir }) {
   const [merge, ...parents] = exec('git', ['rev-list', '--parents', '-n', '1', mergeCommit], dir).trim().split(' ');
   return parents.length < 2 ? [merge] : linesOf(exec('git', ['rev-list', `${merge}^1..${merge}`], dir));
@@ -50,7 +50,7 @@ function fixesAfter({ info, pr, base, exec, dir }) {
     .filter(({ subject }) => FIX_SUBJECT.test(subject) && !subject.includes(`(#${pr})`));
 }
 
-// Compartir archivo no basta: es candidato si el arreglo corrige líneas que escribió este PR.
+// Sharing a file is not enough: it is a candidate if the fix corrects lines this PR wrote.
 function escapeCandidates({ info, pr, base, originsOf, exec, dir }) {
   const fixes = fixesAfter({ info, pr, base, exec, dir });
   if (!fixes.length) return [];
@@ -66,7 +66,7 @@ function labelState(events, rescan) {
   return {
     done: new Set(events.filter(isDone).map((e) => e.id)),
     swept: new Set(events.filter((e) => e.type === 'sweep' && closed(e)).map((e) => `${e.repo}#${e.pr}`)),
-    // Un candidato antiguo sin `lines` no se enseña, así que tampoco puede impedir que se vuelva a medir.
+    // An old candidate without `lines` is not shown, so it cannot prevent measuring it again either.
     knownEscapes: events.filter((e) => ['escape', 'escape-rejected'].includes(e.type) || (e.type === 'escape-candidate' && e.lines)),
     deferred: deferrals(events),
     confirmed: fixedInOwnPr(events),
@@ -77,30 +77,30 @@ const PR_FIELDS = 'number,state,mergedAt,mergeCommit';
 const withMergeSha = (row) => ({ ...row, mergeCommit: row.mergeCommit?.oid ?? null });
 const onePullRequest = ({ number, exec, dir }) => withMergeSha(JSON.parse(exec('gh', ['pr', 'view', number, '--json', PR_FIELDS], dir)));
 
-/** La punta de la rama principal según GitHub: con una copia local atrasada se cerraría la ventana sin ver un arreglo. */
+/** The tip of the main branch according to GitHub: with an outdated local copy the window would close without seeing a fix. */
 function publishedMain({ exec, dir }) {
   const name = exec('gh', ['repo', 'view', '--json', 'defaultBranchRef', '--jq', '.defaultBranchRef.name'], dir).trim();
   const tip = exec('gh', ['api', `repos/{owner}/{repo}/git/ref/heads/${name}`, '--jq', '.object.sha'], dir).trim();
-  try { exec('git', ['cat-file', '-e', `${tip}^{commit}`], dir); } catch { fail(`falta en local lo último de ${name}: git fetch origin ${name}`); }
+  try { exec('git', ['cat-file', '-e', `${tip}^{commit}`], dir); } catch { fail(`the latest ${name} is missing locally: git fetch origin ${name}`); }
   return tip;
 }
 
-/** Lo que GitHub sabe de todos los PRs, de una vez: preguntar uno a uno tardaba minutos. */
+/** What GitHub knows about all the PRs, in one go: asking one by one took minutes. */
 function pullRequests({ exec, dir }) {
   const rows = JSON.parse(exec('gh', ['pr', 'list', '--state', 'all', '--limit', LISTED_PRS, '--json', PR_FIELDS], dir));
   const listed = new Map(rows.map((row) => [String(row.number), withMergeSha(row)]));
-  // Los más antiguos no caben en la lista: se preguntan de uno en uno.
+  // The oldest ones do not fit in the list: they are asked one by one.
   return (number) => listed.get(number) ?? (rows.length < Number(LISTED_PRS) ? undefined : onePullRequest({ number, exec, dir }));
 }
 
-/** Los archivos que cambió cada commit del PR posterior al hallazgo: el arreglo no puede ser anterior a quien lo pidió. */
+/** The files changed by each commit of the PR after the finding: the fix cannot be older than the one who asked for it. */
 function laterFiles({ pr, exec, dir, filesOf }) {
   const commits = memoize(() => JSON.parse(exec('gh', ['pr', 'view', String(pr), '--json', 'commits'], dir)).commits);
   return (finding) => commits('all').filter((c) => Date.parse(c.committedDate) > Date.parse(finding.ts)).map((c) => filesOf(c.oid));
 }
 
 function sweepPr({ repo, pr, info, base, findings, reviewed, state, originsOf, filesOf, exec, dir, dryRun }) {
-  if (!info) return { row: { pr, status: 'error (GitHub no lo conoce)' }, events: [] };
+  if (!info) return { row: { pr, status: 'error (GitHub does not know it)' }, events: [] };
   if (info.state !== 'MERGED') return { row: { pr, status: info.state.toLowerCase() }, events: [] };
 
   const row = { pr, status: 'merged', addressed: [], unaddressed: [], deferred: [], skipped: 0, escapes: [], planned: [] };
@@ -126,8 +126,8 @@ function sweepPr({ repo, pr, info, base, findings, reviewed, state, originsOf, f
 }
 
 /**
- * Candidatos que el dueño aún no ha respondido, con los revisores que faltan por anotar: cada uno lleva su propio
- * escape. Los anteriores a la v3.1 no traen `lines`: solo compartían archivo.
+ * Candidates the owner has not answered yet, with the reviewers still to be recorded: each one carries its own
+ * escape. Those before v3.1 have no `lines`: they only shared a file.
  */
 export function unansweredEscapes(events, repo) {
   const rejected = events.filter((e) => e.type === 'escape-rejected');
@@ -138,7 +138,7 @@ export function unansweredEscapes(events, repo) {
     .filter(({ reviewers }) => reviewers.length);
 }
 
-/** GitHub numera juntos PRs y tickets, y esta ruta responde por los dos. El otro repo se busca en la misma cuenta. */
+/** GitHub numbers PRs and issues together, and this route answers for both. The other repo is looked up in the same account. */
 export function targetStates({ dir, exec = runCommand }) {
   const states = memoize((path) => {
     try { return exec('gh', ['api', path, '--jq', '.state'], dir).trim() === 'closed' ? 'closed' : 'open'; } catch { return 'unknown'; }
@@ -158,7 +158,7 @@ function reviewedPrs({ events, repo, pr, rescan, swept }) {
   return byPr;
 }
 
-/** Entrega cada PR al terminarlo: si se corta a medias, lo ya hecho quedó guardado y a la vista. */
+/** Yields each PR as it finishes: if it is cut halfway, what was done is already saved and visible. */
 export function* sweep({ dir, repo, pr, testPatterns = [], dryRun = false, rescan = false, exec = runCommand, events = readEvents(), write = append }) {
   const state = labelState(events, rescan);
   const byPr = reviewedPrs({ events, repo, pr, rescan, swept: state.swept });
@@ -166,7 +166,7 @@ export function* sweep({ dir, repo, pr, testPatterns = [], dryRun = false, resca
   const base = publishedMain({ exec, dir });
   const infoOf = pullRequests({ exec, dir });
   const originsOf = memoize((sha) => fixOrigins({ sha, testPatterns, exec, dir }));
-  // Un merge trae lo que hicieron otros PRs: que toque la línea no dice que este la arreglara.
+  // A merge brings what other PRs did: touching the line does not mean this one fixed it.
   const filesOf = memoize((oid) => {
     const { files = [], parents = [] } = JSON.parse(exec('gh', ['api', `repos/{owner}/{repo}/commits/${oid}`], dir));
     return parents.length > 1 ? [] : files;

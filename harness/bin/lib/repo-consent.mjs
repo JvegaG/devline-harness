@@ -5,18 +5,18 @@ import { join } from 'node:path';
 import { DATA_DIR } from './paths.mjs';
 
 const TRUST_DIR = join(DATA_DIR, 'trusted');
-/** Esto solo puede añadir revisión humana: vale sin preguntar. */
+/** These can only add human review, so they apply without asking. */
 const PROTECTIONS = ['alwaysHumanRepo', 'alwaysHuman'];
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
-// Un archivo por repo: dos aceptaciones a la vez no se pisan.
+// One file per repo: two approvals at the same time do not overwrite each other.
 const consentFile = (repoKey) => join(TRUST_DIR, sha256(repoKey));
 
 export const needsConsent = (rules) => Object.keys(rules).some((key) => !PROTECTIONS.includes(key));
 
 export const protectionsIn = (rules) => Object.fromEntries(PROTECTIONS.filter((key) => rules[key]).map((key) => [key, rules[key]]));
 
-/** Cambia con cualquier regla, y también si en la misma carpeta hay ahora otro repo. */
+/** Changes with any rule, and also if the same folder now holds another repo. */
 export const fingerprint = ({ origin, rules }) => sha256(JSON.stringify({ origin, rules }));
 
 export function isTrusted({ repoKey, origin, rules }) {

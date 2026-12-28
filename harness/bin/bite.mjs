@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// ¿Las pruebas notan que el código se rompe? Rompe líneas nuevas de una en una y ejecuta las pruebas.
-// uso: bite.mjs --dir <worktree> --base <base> --test "<orden>" [--max N] [--paths a,b]
-// Sale con 2 si alguna rotura pasa desapercibida.
+// Do the tests notice when the code breaks? Breaks new lines one at a time and runs the tests.
+// usage: bite.mjs --dir <worktree> --base <base> --test "<command>" [--max N] [--paths a,b]
+// Exits with 2 if any break goes unnoticed.
 import { loadProfile } from './profile.mjs';
 import { UsageError, csv, fail, numberOf, parseArgs, requiredText } from './lib/args.mjs';
 import { diffAgainst } from './lib/added-lines.mjs';
@@ -15,26 +15,26 @@ function main({ flags }) {
   const gitDir = runCommand('git', ['rev-parse', '--absolute-git-dir'], dir).trim();
   const backup = backupPath(gitDir);
   const interrupted = recover(backup);
-  if (interrupted?.restored) console.log(`Una ejecución anterior se cortó: ${interrupted.path} vuelve a estar como antes.`);
-  if (interrupted?.stillBroken) fail(`una ejecución anterior se cortó y ${interrupted.path} se editó después: sigue dentro la línea rota «${interrupted.mutant.trim()}». Corrígela (el original está en ${backup}) y borra esa copia`);
-  // Con cambios sin guardar no se sabría si el archivo quedó como estaba.
-  if (runCommand('git', ['status', '--porcelain', '--untracked-files=no'], dir).trim()) fail('hay cambios sin commitear: haz el commit antes de probar las pruebas');
+  if (interrupted?.restored) console.log(`An earlier run was cut: ${interrupted.path} is back as it was.`);
+  if (interrupted?.stillBroken) fail(`an earlier run was cut and ${interrupted.path} was edited afterwards: the broken line "${interrupted.mutant.trim()}" is still inside. Fix it (the original is in ${backup}) and delete that copy`);
+  // With unsaved changes there would be no telling whether the file was left as it was.
+  if (runCommand('git', ['status', '--porcelain', '--untracked-files=no'], dir).trim()) fail('there are uncommitted changes: commit before testing the tests');
   const root = runCommand('git', ['rev-parse', '--show-toplevel'], dir).trim();
   const testFiles = (loadProfile(dir).testPatterns ?? []).map((p) => new RegExp(p));
   const { added } = diffAgainst({ dir, base, exec: runCommand, paths: csv(flags.paths) });
   const changes = pickBreaks(added, { isTest: (file) => testFiles.some((re) => re.test(file)), max: numberOf('--max', flags.max ?? POLICY.bite.max) });
-  if (!changes.length) return console.log('No hay lógica nueva que romper en los lenguajes que sabe leer (TS, JS, Python, Rust, Go, Java, Kotlin, C#, Ruby y PHP).');
+  if (!changes.length) return console.log('There is no new logic to break in the languages it can read (TS, JS, Python, Rust, Go, Java, Kotlin, C#, Ruby and PHP).');
 
   const run = () => runTests({ dir, command: test, timeoutSeconds: POLICY.bite.timeoutSeconds });
-  if (run() !== 'pass') fail('las pruebas ya fallan, o no acaban a tiempo, sin romper nada');
+  if (run() !== 'pass') fail('the tests already fail, or do not finish in time, without breaking anything');
   const tried = changes.map((change) => ({ ...change, result: bite({ dir: root, change, run, backup }) })).filter(({ result }) => result !== 'invalid');
-  if (!tried.length) fail(`ninguna de las ${changes.length} roturas deja código que compile: no se ha comprobado nada`);
+  if (!tried.length) fail(`none of the ${changes.length} breaks leaves code that compiles: nothing was checked`);
   const having = (result) => tried.filter((change) => change.result === result);
   const list = (rows, text) => rows.forEach((s) => console.log(`  - ${s.file}:${s.line} ${s.kind}, ${text}: ${s.text.trim().slice(0, 100)}`));
   const skipped = changes.length - tried.length;
-  console.log(`Las pruebas notan ${having('noticed').length} de ${tried.length} roturas.${skipped ? ` Otras ${skipped} no compilan y no cuentan.` : ''}`);
-  list(having('missed'), 'y todo sigue en verde');
-  list(having('inconclusive'), 'y no se sabe: las pruebas no acabaron a tiempo');
+  console.log(`The tests notice ${having('noticed').length} of ${tried.length} breaks.${skipped ? ` Another ${skipped} do not compile and do not count.` : ''}`);
+  list(having('missed'), 'and everything stays green');
+  list(having('inconclusive'), 'and it is unknown: the tests did not finish in time');
   if (having('noticed').length < tried.length) process.exitCode = 2;
 }
 

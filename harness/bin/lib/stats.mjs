@@ -43,7 +43,7 @@ function emptyStats({ agent, model, repo, lang, current }) {
   };
 }
 
-/** Una fila por agente, modelo, lenguaje y repo, más la de todos sus repos. */
+/** One row per agent, model, language and repo, plus the one for all its repos. */
 function createTable(models) {
   const rows = new Map();
   const touch = (agent, model, repo, lang) => [POOLED, repo].map((scope) => {
@@ -71,7 +71,7 @@ function addSeed(s, e) {
   s.seededHigh += e.seededHigh; s.foundHigh += e.foundHigh;
 }
 
-/** Un voto por candidato y juez, el último: comparar en los dos órdenes no son dos opiniones. */
+/** One vote per candidate and judge, the last one: comparing in both orders is not two opinions. */
 function judgeVotes(events) {
   const votes = new Map();
   for (const e of events.filter((x) => x.type === 'pref')) votes.set(`${e.rater}|${e.repo}|${e.item}`, e);
@@ -88,19 +88,19 @@ function collect(events, now) {
   const labels = resolveLabels(events);
 
   for (const e of events.filter(inWindow)) {
-    // Descartado sin juzgar sigue contando como hallazgo: quitarlo subiría la precisión solo por limpiar la cola.
+    // Dismissed without judging still counts as a finding: removing it would raise precision just by clearing the queue.
     if (e.type === 'finding') {
       const entry = { event: e, label: labels.human.get(e.id), result: labels.auto.get(e.id) };
       touch(e.agent, e.model ?? null, e.repo, e.lang).forEach((s) => addFinding(s, entry));
     }
-    // Una revisión sin hallazgos también dice qué modelo se usa: sin su fila parecería que sigue el anterior.
+    // A review without findings also says which model is in use: without its row, the previous one would look current.
     if (e.type === 'reviewed' && e.model && e.lang) for (const agent of e.agents) touch(agent, e.model, e.repo, e.lang);
     if (e.type === 'seed') touch(e.agent, e.model ?? null, e.repo, e.lang).forEach((s) => addSeed(s, e));
   }
   for (const { judge, human } of judgeVotes(events).filter(({ judge: e }) => inWindow(e))) {
     touch(judge.rater, null, judge.repo, judge.lang).forEach((s) => s.judgePairs.push([judge.choice, human.choice]));
   }
-  // Un escape no dice qué modelo revisó: cuenta contra todos los del agente, que es lo prudente.
+  // An escape does not say which model reviewed: it counts against all of the agent's, which is the cautious choice.
   for (const e of events.filter((x) => x.type === 'escape')) {
     touch(e.agent, models.get(e.agent) ?? null, e.repo, e.lang);
     for (const s of rows.values()) if (s.agent === e.agent && s.lang === e.lang && [POOLED, e.repo].includes(s.repo)) s.escapes.push(e);
@@ -111,9 +111,9 @@ function collect(events, now) {
 const missingJudgements = ({ findings, judged }) => Math.max(0, Math.min(findings, POLICY.precision.minPerGroup) - judged);
 
 /**
- * El dueño juzga casi todos los no atendidos y solo una muestra de los atendidos: sumar sus etiquetas sin más no mide
- * nada. Se estima la precisión de cada grupo con lo que él juzgó y se pondera por su tamaño. Si falta juzgar un grupo,
- * no hay cifra. Lo que aún no pasó por el sweep no cuenta: lo que él eligió juzgar no representa al resto.
+ * The owner judges almost all the unaddressed findings and only a sample of the addressed ones: adding up their labels measures
+ * nothing. The precision of each group is estimated from what they judged and weighted by its size. If a group still needs
+ * judging, there is no figure. What the sweep has not seen does not count: what they chose to judge does not represent the rest.
  */
 export function precisionOf(groups) {
   const measured = [groups.addressed, groups.unaddressed].filter(({ findings }) => findings);
@@ -133,20 +133,20 @@ export function isBlockingEscape(e) {
 const recentEscapes = (s, days, now) => s.escapes.filter((e) => now - Date.parse(e.ts) <= days * DAY && isBlockingEscape(e)).length;
 
 function missingForJudge(s, rule) {
-  if (s.judgePairs.length < rule.minJudgeVotes) return [`${rule.minJudgeVotes - s.judgePairs.length} votos suyos más`];
-  return s.agreement < rule.minJudgeAgreement ? [`coincide con usted un ${Math.round(s.agreement * 100)}% < ${rule.minJudgeAgreement * 100}%`] : [];
+  if (s.judgePairs.length < rule.minJudgeVotes) return [`${rule.minJudgeVotes - s.judgePairs.length} more votes from you`];
+  return s.agreement < rule.minJudgeAgreement ? [`agrees with you ${Math.round(s.agreement * 100)}% < ${rule.minJudgeAgreement * 100}%`] : [];
 }
 
 function missingForReviewer(s, rule, now) {
   const missing = [];
-  if (s.labeled < rule.minLabeled) missing.push(`${rule.minLabeled - s.labeled} hallazgos medidos más`);
-  if (s.humanLabeled < rule.minHumanLabeled) missing.push(`${rule.minHumanLabeled - s.humanLabeled} juzgados por usted más`);
-  if (s.precision === null) missing.push(`precisión sin medir${s.precisionMissing ? ` (${s.precisionMissing} por juzgar)` : ''}`);
-  else if (s.precision < rule.minPrecision) missing.push(`precisión ${Math.round(s.precision * 100)}% < ${rule.minPrecision * 100}%`);
-  if (s.seededHigh < rule.minSeededHigh) missing.push(`${rule.minSeededHigh - s.seededHigh} bugs graves sembrados más`);
+  if (s.labeled < rule.minLabeled) missing.push(`${rule.minLabeled - s.labeled} more measured findings`);
+  if (s.humanLabeled < rule.minHumanLabeled) missing.push(`${rule.minHumanLabeled - s.humanLabeled} more judged by you`);
+  if (s.precision === null) missing.push(`precision not measured${s.precisionMissing ? ` (${s.precisionMissing} to judge)` : ''}`);
+  else if (s.precision < rule.minPrecision) missing.push(`precision ${Math.round(s.precision * 100)}% < ${rule.minPrecision * 100}%`);
+  if (s.seededHigh < rule.minSeededHigh) missing.push(`${rule.minSeededHigh - s.seededHigh} more seeded severe bugs`);
   else if (s.severeRecallLower < rule.minSevereRecall) missing.push(`recall graves (cota) ${Math.round(s.severeRecallLower * 100)}% < ${rule.minSevereRecall * 100}%`);
   const escapes = recentEscapes(s, rule.windowDays, now);
-  if (escapes > rule.maxEscapes) missing.push(`${escapes} escape(s) en ${rule.windowDays} días`);
+  if (escapes > rule.maxEscapes) missing.push(`${escapes} escape(s) in ${rule.windowDays} days`);
   return missing;
 }
 
@@ -163,7 +163,7 @@ function rateInRepo(s, pooled) {
   const parent = pooled.get([s.agent, s.model, s.lang].join('|'));
   const short = POLICY.minRepoLabeled - s.labeled;
   if (s.role === 'judge' || short <= 0) return { levelNum: parent.levelNum, nextLevel: parent.nextLevel, missing: parent.missing };
-  return { levelNum: 0, nextLevel: parent.nextLevel ?? LEVELS[0], missing: [`${short} hallazgos medidos más en ${s.repo}`, ...parent.missing] };
+  return { levelNum: 0, nextLevel: parent.nextLevel ?? LEVELS[0], missing: [`${short} more measured findings in ${s.repo}`, ...parent.missing] };
 }
 
 function derive(s) {
@@ -188,7 +188,7 @@ export function computeStats(events, now = Date.now()) {
   return { stats };
 }
 
-/** Sin modelo, el último que usó ese agente. */
+/** Without a model, the last one that agent used. */
 export function levelOf(stats, agent, repo, lang, model) {
   return stats.find((s) => s.agent === agent && s.repo === repo && s.lang === lang && (model ? s.model === model : s.current))?.levelNum ?? 0;
 }
