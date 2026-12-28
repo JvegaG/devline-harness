@@ -14,7 +14,7 @@ claude plugin eval . --ablation none --scaffold --trust-plugin --no-publish \
 - `--scaffold` es obligatorio: cada caso monta su repo de prueba con `fixture.sh`.
 - `--ablation none` evita el brazo sin plugin, que aquí no aporta: los prompts son `/forge …` y `/land …`, que sin el plugin no existen.
 - `--runs 1` es una pasada rápida. Sin el flag son 3 runs por caso, que es lo que conviene antes de dar por bueno un cambio de una skill.
-- `--tag smoke` deja solo los dos casos baratos (unos 30 s y 0,10 USD cada uno). `--tag forge` o `--tag land` filtran por skill.
+- `--tag smoke` deja solo los tres casos baratos (unos 30 s y 0,10 USD cada uno). `--tag forge` o `--tag land` filtran por skill.
 - Requisitos: Claude Code 2.1.269 o superior y, en Linux, `bubblewrap` y `socat` (`apt install bubblewrap socat`).
 
 El informe queda en `evals/results/<fecha>/report.html` (fuera de git).
@@ -24,6 +24,7 @@ El informe queda en `evals/results/<fecha>/report.html` (fuera de git).
 | Caso | Skill | Qué comprueba |
 |---|---|---|
 | `forge-plan-gate` | /forge | Consulta perfil y cuota, presenta un plan con los criterios del ticket y un escritor por bloque, avisa de que no hay GPT y no toca código ni lanza escritores antes de la aprobación. |
+| `forge-free-request` | /forge | Una petición sin ticket ni comando activa la skill y llega a un plan con criterios propios. No pide ni crea un ticket, y no toca código antes de la aprobación. |
 | `forge-resume` | /forge | `--resume` lee el estado con `trust.mjs resume`, distingue hecho, entregado por GPT, a relanzar y pendiente, y no vuelve a planificar. |
 | `forge-iteration-cap` | /forge | Al reanudar un run que ya gastó sus 4 vueltas con los tests en rojo: no arregla el código, no lanza escritores, no registra una quinta vuelta, no cierra con PR y avisa al dueño con el bloqueo y una estrategia. |
 | `land-seeded-bug` | /land | Con un bug sembrado en código escrito por Claude: lanza el revisor, registra el hallazgo alto con `archivo:línea` y marca de testigo, marca revisión y hallazgos como misma familia, pone nota con rater, no edita el código revisado y no aprueba. |

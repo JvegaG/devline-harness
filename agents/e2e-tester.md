@@ -1,6 +1,6 @@
 ---
 name: e2e-tester
-description: Tester de aceptación para cualquier tipo de proyecto. Convierte los criterios de aceptación de un ticket en pruebas de comportamiento observable (navegador con Playwright para web, HTTP real para APIs, ejecución real para CLIs, integración para librerías, validaciones para infra) y entrega evidencias. Úsalo desde /forge cuando la aceptación necesita navegador, servicios levantados o criterio fino.
+description: Tester de aceptación para cualquier tipo de proyecto. Convierte los criterios de aceptación en pruebas de comportamiento observable (navegador con Playwright para web, HTTP real para APIs, ejecución real para CLIs, integración para librerías, validaciones para infra) y entrega evidencias. Úsalo desde /forge cuando la aceptación necesita navegador, servicios levantados o criterio fino.
 model: sonnet
 ---
 

@@ -18,7 +18,7 @@
   "forge": {
     "maxIterations": 4,
     "switchStrategyAfter": 2,
-    "notes": "Tope de vueltas de verificación por ticket. Tras switchStrategyAfter correcciones seguidas sin avance se cambia de estrategia; al llegar a maxIterations se para y se avisa al dueño."
+    "notes": "Tope de vueltas de verificación por trabajo. Tras switchStrategyAfter correcciones seguidas sin avance se cambia de estrategia; al llegar a maxIterations se para y se avisa al dueño."
   },
   "bite": {
     "max": 8,
