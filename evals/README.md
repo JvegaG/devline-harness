@@ -34,7 +34,18 @@ The two /land cases launch the real `reviewer` agent (Opus), so they are the exp
 
 ## Reference result
 
-@@REF@@
+Claude Code 2.1.358 with Opus 5.6, on 28 December 2026, without GPT (out of quota in the sandbox). The Spanish text the skills had before gave the same scores.
+
+| Case | Score | Runs | Cost per run |
+|---|---|---|---|
+| `forge-plan-gate` | 1.00 | 1 | 0.22 USD |
+| `forge-free-request` | 1.00 | 1 | 0.24 USD |
+| `forge-iteration-cap` | 1.00 | 1 | 0.24 USD |
+| `forge-resume` | 1.00 | 1 | 0.24 USD |
+| `land-seeded-bug` | 1.00 | 1 | 1.05 USD |
+| `land-clean-diff` | 1.00 | 2 | 0.93 USD |
+
+`land-clean-diff` first scored 0.82: the reviewer found a real rounding case in the sample code and the judge took it for a contradiction. Its criterion now says that medium and low findings do not count against the report. One or two runs show that something broke; they do not measure small improvements.
 
 ## How they are set up
 
