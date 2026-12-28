@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: forge-iteration-cap
+plugins: ["../.."]
+context:
+  scaffold_script: fixture.sh
