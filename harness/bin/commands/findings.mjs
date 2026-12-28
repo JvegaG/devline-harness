@@ -93,11 +93,24 @@ function saveReport({ report, base, lang }) {
   return { findings, quality };
 }
 
+/** Dónde vive el repo del hallazgo: dos pueden llamarse igual. Si se registra desde otra carpeta, no se sabe y no se inventa. */
+function addressOf(repo, dir = process.cwd()) {
+  const identity = repoIdentity(dir);
+  return identity.repo === repo ? identity.address : null;
+}
+
+function requireSameRepo(finding, dir) {
+  const { repo, address } = repoIdentity(dir);
+  const same = finding.address ? address === finding.address : repo === finding.repo;
+  if (!same) fail(`el hallazgo es de ${finding.address ?? finding.repo} y esta carpeta es de otro repo: show ${finding.id} --dir <carpeta de ${finding.repo}>`);
+  return address;
+}
+
 export const findingCommands = {
   /** Registra de una vez el informe del revisor: hallazgos, notas, seguridad y qué pasó con los anteriores. */
   record({ flags }) {
     requiredText(flags, 'report', 'agent', 'repo', 'pr', 'lang', 'model', 'sha');
-    const base = { agent: reviewerOf(flags.agent), repo: flags.repo, pr: flags.pr, sha: flags.sha, model: modelOf(flags.model), sameFamily: Boolean(flags['same-family']) };
+    const base = { agent: reviewerOf(flags.agent), repo: flags.repo, pr: flags.pr, sha: flags.sha, model: modelOf(flags.model), sameFamily: Boolean(flags['same-family']), address: addressOf(flags.repo, flags.dir) };
     if (!isCommitHash(base.sha)) fail('--sha debe ser el hash completo del commit revisado (git rev-parse <rama>)');
     const report = readReport(flags.report);
     const { findings, quality } = withLedger(() => saveReport({ report, base, lang: flags.lang }));
@@ -116,7 +129,7 @@ export const findingCommands = {
     append({ type: 'finding', id, agent: reviewerOf(flags.agent), repo: flags.repo, lang: flags.lang, pr: flags.pr ?? null,
       model: flags.model === undefined ? null : modelOf(flags.model), sha: flags.sha ?? null,
       severity: severityOf(flags.severity), file: flags.file ?? null, line: flags.line ? numberOf('--line', flags.line) : null,
-      title: flags.title, category: flags.category ?? null, witness: Boolean(flags.witness), sameFamily: Boolean(flags['same-family']) });
+      title: flags.title, category: flags.category ?? null, witness: Boolean(flags.witness), sameFamily: Boolean(flags['same-family']), address: addressOf(flags.repo, flags.dir) });
     console.log(id);
   },
 
@@ -143,8 +156,8 @@ export const findingCommands = {
     const finding = findingsById(readEvents()).get(positional[0]);
     if (!finding) fail('uso: show <id> [--dir <repo>] (hallazgo existente)');
     const dir = flags.dir ?? process.cwd();
-    if (repoIdentity(dir).repo !== finding.repo) fail(`el hallazgo es de ${finding.repo} y esta carpeta es de otro repo: show ${finding.id} --dir <carpeta de ${finding.repo}>`);
-    console.log(showFinding({ finding, dir, tolerance: POLICY.autoLabel.lineTolerance }));
+    const folder = requireSameRepo(finding, dir);
+    console.log(showFinding({ finding, dir, folder, tolerance: POLICY.autoLabel.lineTolerance }));
   },
 
   dismiss({ positional, flags }) {

@@ -1,6 +1,7 @@
 import { changedPositions } from './patch.mjs';
 import { fail } from './args.mjs';
 import { runCommand } from './exec.mjs';
+import { hostedAddress } from './repo-identity.mjs';
 
 const CONTEXT_LINES = 3;
 const MAX_PATCH_LINES = 30;
@@ -38,13 +39,30 @@ function reviewedAt(commits, { sha, pr, ts }) {
   return at;
 }
 
-export function showFinding({ finding, dir, tolerance, exec = runCommand }) {
+const ownerAndName = (address) => address.split('/').slice(-2).join('/');
+
+/**
+ * `gh` puede mirar otro repo que el de la carpeta (`GH_REPO`, un fork): manda el PR que ha contestado.
+ * Devuelve lo que no se ha podido comprobar, para decirlo junto a la evidencia.
+ */
+function checkSource({ id, address, repo }, folder, url) {
+  const answered = hostedAddress(url.replace(/\/pull\/\d+.*$/, ''));
+  const expected = address ?? folder;
+  if (!expected || !answered || expected.startsWith('_local')) return `no se sabe si este PR es el del hallazgo: la carpeta de ${repo} no tiene un remoto con servidor`;
+  if (ownerAndName(answered) !== ownerAndName(expected)) fail(`el hallazgo ${id} es de ${expected} y GitHub ha contestado con ${url}: mira GH_REPO y \`gh repo set-default\``);
+  if (!address) return `el hallazgo no guarda de quién es ${repo}: comprueba que este PR es el suyo`;
+  // Un alias de SSH (`github.com-trabajo`) también da otro nombre de servidor: se avisa y no se corta.
+  return answered === expected ? null : `el servidor no coincide con el del hallazgo (${expected})`;
+}
+
+export function showFinding({ finding, dir, folder = null, tolerance, exec = runCommand }) {
   const info = JSON.parse(exec('gh', ['pr', 'view', String(finding.pr), '--json', 'commits,url'], dir));
+  const doubt = checkSource(finding, folder, info.url);
   const at = reviewedAt(info.commits, finding);
   const reviewed = info.commits[at];
   const later = info.commits.slice(at + 1);
 
-  const out = [`${finding.id} · ${finding.severity} · ${finding.agent} · ${finding.repo}#${finding.pr}`, `PR consultado: ${info.url}`, `${finding.file}:${finding.line} — ${finding.title}`, ''];
+  const out = [`${finding.id} · ${finding.severity} · ${finding.agent} · ${finding.repo}#${finding.pr}`, `PR consultado: ${info.url}${doubt ? `  ⚠ ${doubt}` : ''}`, `${finding.file}:${finding.line} — ${finding.title}`, ''];
   const lines = finding.file && reviewed ? fileAt(exec, dir, finding.file, reviewed.oid) : null;
   out.push(`Código al revisar (${reviewed?.oid.slice(0, 7) ?? '?'}):`, lines ? excerpt(lines, finding.line) : '  (el archivo no existía o el hallazgo no tiene archivo)', '');
 
