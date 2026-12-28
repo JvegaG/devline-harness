@@ -6,7 +6,7 @@
  *   review  revisa un PR; se le añade el encargo completo de agents/reviewer.md
  *   read    solo lectura, con el encargo tal cual
  * Deja el informe en .harness-out/<etiqueta>.json y el estado en .harness-out/<etiqueta>.delivery.json.
- * Sale con 0 solo si terminó; 4 no disponible (imprime SIN CUOTA y a quién pasar), 5 sin confirmar, 6 a medias, 7 si falló.
+ * Sale con 0 solo si terminó; 4 sin cuota o no disponible (dice quién sigue), 5 sin confirmar, 6 a medias, 7 si falló.
  */
 import { spawn } from 'node:child_process';
 import { appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -97,7 +97,7 @@ async function main(argv) {
   const missing = unavailableReason(provider);
   if (missing) {
     recordAbsence({ provider, dir, label, mode, reason: missing });
-    console.log(`SIN CUOTA\n${missing}\n${nextText(provider)}`);
+    console.log(`NO DISPONIBLE\n${missing}\n${nextText(provider)}`);
     return EXIT_CODES.quota;
   }
 

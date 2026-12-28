@@ -13,7 +13,7 @@ const skip = spawnSync('gitleaks', ['version']).error ? 'gitleaks no está insta
 after(clean);
 
 /** Un token que no está en ninguna de las dos ramas: se escribió al resolver el conflicto. */
-function repoWithSecretInMerge() {
+function repoWithSecretInMerge({ also } = {}) {
   const repo = createRepo();
   const commit = (text) => { writeFileSync(join(repo.dir, 'a.txt'), text); repo.git('add', '-A'); repo.git('commit', '-qm', 'x'); };
   commit('base\n');
@@ -23,6 +23,7 @@ function repoWithSecretInMerge() {
   commit('principal\n');
   repo.git('checkout', '-q', 'feat/a');
   spawnSync('git', ['merge', 'main'], { cwd: repo.dir });
+  if (also) repo.write(also, 'inocuo\n');
   commit(`token = "${['ghp', 'aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5'].join('_')}"\n`);
   assert.equal(repo.git('rev-list', '--merges', '--count', 'HEAD').toString().trim(), '1');
   return repo.dir;
@@ -54,4 +55,9 @@ test('secretos: en un merge sin conflicto, una carpeta que se llama b/ sigue en 
   repo.commit('b/z.txt', `token = "${['ghp', 'aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5'].join('_')}"\n`);
   assert.equal(repo.git('rev-list', '--merges', '--count', 'HEAD'), '1');
   assert.deepEqual(gitleaksFindings({ dir: repo.dir, base: 'main', exec: runCommand }).map(({ file }) => file), ['b/z.txt']);
+});
+
+test('secretos: con un conflicto en `a.txt` y otro archivo en `b/a.txt`, se dicen los dos', { skip }, () => {
+  const dir = repoWithSecretInMerge({ also: 'b/a.txt' });
+  assert.deepEqual(gitleaksFindings({ dir, base: 'main', exec: runCommand }).map(({ file }) => file).sort(), ['a.txt', 'b/a.txt']);
 });

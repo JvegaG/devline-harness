@@ -92,7 +92,7 @@ test('cuando GPT vuelve a responder, deja de constar sin cuota; un fallo suyo no
   assert.equal(cli.trust('quota').status, 0);
 });
 
-test('sin cuota: imprime CUOTA, lo recuerda y dice lo que GPT dejó a medias', () => {
+test('sin cuota: lo dice, lo recuerda y dice lo que GPT dejó a medias', () => {
   const result = gpt(writes('medio.ts') + says(QUOTA) + 'process.exitCode = 1;');
   assert.equal(result.status, 4);
   assert.match(result.stdout, /^SIN CUOTA$/m);
@@ -112,7 +112,7 @@ test('sin el plugin de Codex se sigue con Claude', () => {
   cli.env.HARNESS_CODEX_DIR = join(cli.home, 'no-existe');
   const missing = cli.run('agent.sh', 'gpt', 'x', repo.dir, 'write', 'low', cli.file('p.md', 'x'));
   assert.equal(missing.status, 4);
-  assert.match(missing.stdout, /SIN CUOTA\n.*Codex no está instalado.*\nSiguiente: claude/);
+  assert.match(missing.stdout, /NO DISPONIBLE\n.*Codex no está instalado.*\nSiguiente: claude/);
 });
 
 test('un encargo de 400 KB llega entero, con las bases de diseño y la forma de entregar', () => {

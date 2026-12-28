@@ -134,3 +134,10 @@ test('un programa que no arranca es un fallo, no una entrega', () => {
   assert.equal(result.status, 7);
   assert.match(result.stdout, /falso-cli falló \(código 127\)/);
 });
+
+test('quota: dice a quién le falta el programa y que solo queda Claude', () => {
+  cli.env.HARNESS_CODEX_DIR = join(cli.home, 'no-existe');
+  const { status, stdout } = cli.trust('quota');
+  assert.equal(status, 4);
+  assert.match(stdout, /^gpt: Codex no está instalado en esta máquina\nSolo Claude/);
+});

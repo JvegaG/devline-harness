@@ -15,6 +15,12 @@ if [ "$src" = "$(cd "$dest" 2>/dev/null && pwd -P)" ]; then
   exit 1
 fi
 
+# Claude orquesta y es el único obligatorio: sin él no hay quien use las skills.
+if ! command -v claude >/dev/null; then
+  echo "Falta Claude Code, que es quien orquesta: instálalo (https://code.claude.com/docs) y vuelve a lanzar install.sh." >&2
+  exit 1
+fi
+
 link() {
   local from="$1" to="$2"
   if [ "$from" -ef "$to" ]; then return; fi
@@ -58,11 +64,8 @@ command -v git >/dev/null && ok "git" || warn "falta git"
 command -v python3 >/dev/null && ok "python3 (lo usa el hook)" || warn "falta python3: el hook no podrá congelar los tests"
 command -v gitleaks >/dev/null && ok "gitleaks (segunda mirada a los secretos)" || warn "falta gitleaks: preflight busca secretos solo con sus patrones propios"
 if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then ok "gh con sesión iniciada"; else warn "gh sin instalar o sin sesión: /land y el sweep lo necesitan (gh auth login)"; fi
-if ls "$dest"/plugins/cache/openai-codex/codex/*/scripts/codex-companion.mjs >/dev/null 2>&1; then
-  ok "plugin de Codex: GPT disponible"
-else
-  warn "sin plugin de Codex: el harness funciona solo con Claude (como sin cuota de GPT). Para GPT: /plugin install codex@openai-codex"
-fi
+echo "Proveedores (Claude orquesta siempre; los demás son opcionales)"
+node "$dest/harness/bin/trust.mjs" quota | sed 's/^/  /' || true
 
 echo "Tests"
 scratch="$(mktemp -d)"; trap 'rm -rf "$scratch"' EXIT
