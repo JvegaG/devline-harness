@@ -1,0 +1,2 @@
+/** Frases con las que un programa dice que se acabó la cuota. La palabra suelta no basta: aparece también en nombres de archivo. */
+export const QUOTA_SPENT = /^.*(?:RESOURCE_EXHAUSTED|too many requests|(?:status|code|http|error):? *429\b|out of (?:credits|quota)|(?:exceeded|exhausted|reached|hit)\b.{0,60}\b(?:quota|limit|capacity|credits)\b|\b(?:quota|limit|capacity|credits)\b.{0,40}\b(?:exceeded|exhausted|reached)).*$/im;

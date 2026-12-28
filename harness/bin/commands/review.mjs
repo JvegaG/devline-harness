@@ -55,6 +55,11 @@ function gateInput(flags) {
   };
 }
 
+function experimentalText(reviewer) {
+  const provider = externalProviders().find(({ id, experimental }) => experimental && reviewer === `reviewer-${id}`);
+  return provider ? `⚠ ${reviewer} es experimental: nadie lo ha probado aquí con una cuenta real` : null;
+}
+
 /** Por qué no hay un revisor de otra familia, proveedor a proveedor, y qué se hace entonces. */
 function missingText(plan) {
   const why = externalProviders().map((provider) => ({ provider, status: providerStatus(provider) }))
@@ -80,6 +85,7 @@ export const reviewCommands = {
     console.log([
       plan.reviewers.join(','),
       `${why}${plan.author ? '' : authorLines ? '' : '; autoría desconocida: regístrala con trust.mjs authors antes de revisar'}`,
+      ...plan.reviewers.map(experimentalText),
       plan.incomplete ? missingText(plan) : null,
       size ? sourceText(size.source) : null,
       flags.pr ? knownFailuresText(events, profile.repo, flags.pr) : null,

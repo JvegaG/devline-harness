@@ -236,10 +236,43 @@ test('gemini: recibe el encargo entero por la entrada estándar y se usa el mode
   assert.match(cli.trust('quota').stdout, /^gemini: disponible \(experimental\)$/m);
   assert.equal(agent('gemini').status, 0);
   assert.match(repo.read('nuevo.ts'), /haz el bloque[\s\S]*Cómo entregas/);
-  assert.match(calledWith(), /--model\ngemini-3\.8-flash\n--approval-mode\nyolo\n--skip-trust/);
+  assert.match(calledWith(), /--model\ngemini-3\.8-flash\n--approval-mode\nyolo\n--output-format/);
   installProgram('gemini', `cat > /dev/null; ${answer({ findings: [] })}`);
   assert.equal(agent('gemini', { mode: 'review' }).status, 0);
-  assert.match(calledWith(), /gemini-3\.1-pro-preview/);
+  assert.match(calledWith(), /gemini-3\.1-pro-preview\n--approval-mode\nyolo\n--skip-trust/);
+});
+
+test('gemini y grok revisan en una copia, y si tocan el original se sabe', () => {
+  for (const name of ['gemini', 'grok']) {
+    installProgram(name, `echo x > base.ts; ${answer({ findings: [] })}`);
+    const before = repo.read('base.ts');
+    const result = agent(name, { mode: 'review' });
+    assert.equal(result.status, 5, name);
+    assert.match(result.stdout, /solo tenía que leer y cambió .*base\.ts/);
+    assert.equal(repo.read('base.ts'), before);
+  }
+});
+
+test('gemini revisa sin la configuración que traiga el repo, a cualquier profundidad', () => {
+  for (const file of ['.gemini/settings.json', 'web/.gemini/settings.json', '.env', 'web/.env.local', 'src/gemini.ts']) repo.write(file, 'x\n');
+  repo.git('add', '-Af');
+  installProgram('gemini', `cat > /dev/null; find . -path ./.git -prune -o -type f -print > ${join(cli.home, 'visto.txt')}; ${answer({ findings: [] })}`);
+  assert.equal(agent('gemini', { mode: 'review' }).status, 0);
+  const seen = readFileSync(join(cli.home, 'visto.txt'), 'utf8');
+  assert.match(seen, /src\/gemini\.ts/);
+  assert.doesNotMatch(seen, /\.gemini|\.env/);
+});
+
+test('un proveedor experimental no trabaja hasta que el usuario lo pone en su orden, y al revisar se avisa', () => {
+  installProgram('gemini', `cat > nuevo.ts; ${answer(DONE)}`);
+  const reviewers = () => cli.trust('reviewers', '--dir', repo.dir, '--files', 'src/a.ts', '--author-lines', 'claude=9').stdout;
+  assert.match(reviewers(), /^reviewer-gemini\n[\s\S]*⚠ reviewer-gemini es experimental/);
+  writeFileSync(join(providersDir(), '..', 'policy.json'), JSON.stringify({ providers: { exclude: ['gpt'] } }));
+  assert.match(reviewers(), /^reviewer-claude\n/);
+  assert.match(cli.trust('quota').stdout, /^gemini: experimental, apagado.*\nSolo Claude/m);
+  const result = agent('gemini');
+  assert.equal(result.status, 4);
+  assert.match(result.stdout, /es experimental: para usarlo/);
 });
 
 test('grok: lee el encargo del archivo que se le indica, y al revisar lleva además su perfil de solo lectura', () => {
@@ -260,6 +293,9 @@ test('hablar de cuotas en un trabajo que sale bien no es quedarse sin cuota; fal
   assert.equal(result.status, 4);
   assert.match(result.stdout, /^SIN CUOTA$/m);
   assert.match(cli.trust('quota').stdout, /^gemini: sin cuota hasta /m);
+  cli.trust('quota', '--clear');
+  installProgram('gemini', 'cat > /dev/null; echo "src/quota.ts(3,1): error TS2322"; echo "Error: input invalid" >&2; exit 42');
+  assert.equal(agent('gemini').status, 7);
 });
 
 test('si matan a quien lo lanzó, no se da por cortado a un proveedor que sigue escribiendo', async () => {
@@ -319,6 +355,16 @@ test('lo ignorado en info/exclude y el seguimiento de ramas no cuentan como camb
   assert.equal(review(`git -C ${repo.dir} config --worktree core.fsmonitor malo`), 5);
   assert.equal(review(`echo 'src/' >> ${repo.dir}/.git/info/exclude`), 5);
   assert.equal(review(`echo '* -diff' > ${repo.dir}/.git/info/attributes`), 5);
+});
+
+test('desde un worktree enlazado también se ve lo que cambia en la carpeta principal', () => {
+  repo.git('config', 'extensions.worktreeConfig', 'true');
+  const linked = join(cli.home, 'enlazado');
+  repo.git('worktree', 'add', '-q', '--detach', linked);
+  for (const script of [`git -C ${repo.dir} config --worktree core.fsmonitor malo`, `echo 'src/' >> ${repo.dir}/.git/info/exclude`, `echo '* -diff' > ${repo.dir}/.git/info/attributes`]) {
+    addProvider('falso', `cat > /dev/null; ${script}; ${answer({ findings: [] })}`);
+    assert.equal(cli.run('agent.sh', 'falso', 'b1', linked, 'review', 'low', cli.file('encargo.md', 'x')).status, 5, script);
+  }
 });
 
 test('el juez principal es el de Claude aunque otro proveedor vaya antes', () => {

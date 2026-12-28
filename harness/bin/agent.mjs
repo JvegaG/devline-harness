@@ -19,7 +19,7 @@ import { createDisposableCopy } from './lib/disposable-copy.mjs';
 import { runCommand } from './lib/exec.mjs';
 import { CACHE_DIR, HARNESS_DIR } from './lib/paths.mjs';
 import { PROVIDERS, providerOf } from './lib/providers.mjs';
-import { availableProviders, externalProviders } from './lib/provider-choice.mjs';
+import { availableProviders, externalProviders, isOff } from './lib/provider-choice.mjs';
 import { providerStatus } from './lib/quota.mjs';
 
 const USAGE = 'uso: agent.sh <proveedor> <etiqueta> <carpeta> <write|review|read> <low|medium|high> <archivo-encargo>';
@@ -100,6 +100,7 @@ function nextText(provider) {
 }
 
 function unavailableReason(provider) {
+  if (isOff(provider)) return `${provider.name} es experimental: para usarlo, añádalo a providers.order en su policy.json`;
   if (!externalProviders().includes(provider)) return `${provider.name} está excluido en su configuración (providers.exclude)`;
   // Con la cuota gastada se prueba igual: el límite puede haberse levantado antes de la hora anotada.
   return provider.installed() ? null : providerStatus(provider).reason;
@@ -138,7 +139,7 @@ function report(delivery, { provider, dir, label }) {
 
 /** Encarga el trabajo y devuelve el código de salida. Todo lo temporal vive en `scratch`. */
 async function delegate({ provider, label, dir, mode, effort, text }, scratch) {
-  const copy = mode === 'write' || provider.readOnly ? null : createDisposableCopy(dir, scratch);
+  const copy = mode === 'write' || provider.readOnly ? null : createDisposableCopy(dir, scratch, provider);
   const requestFile = writeRequest({ label, mode, text, scratch });
   const model = process.env[`${provider.id.toUpperCase()}_MODEL`] || provider.models[mode];
   const log = startLog({ provider, label, model });

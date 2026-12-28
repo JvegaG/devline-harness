@@ -1,4 +1,5 @@
 import { inPath } from '../bin/lib/in-path.mjs';
+import { QUOTA_SPENT } from '../bin/lib/quota-words.mjs';
 
 /** Escrito desde https://geminicli.com/docs/cli/headless/ y https://geminicli.com/docs/cli/cli-reference/, sin probarlo con una cuenta. */
 export default {
@@ -14,10 +15,12 @@ export default {
   install: 'npm install -g @google/gemini-cli',
   installed: () => inPath('gemini'),
   // El encargo entra por la entrada estándar; `-p` se añade detrás y evita el modo interactivo.
-  command: ({ model, requestFile }) => ({
+  // Con la carpeta de confianza, arrancaría los servidores y hooks que traiga el código revisado.
+  repoConfig: /(?:^|\/)(?:\.gemini|\.env[^/]*)(?:\/|$)/i,
+  command: ({ mode, model, requestFile }) => ({
     cmd: 'gemini',
-    args: ['--model', model, '--approval-mode', 'yolo', '--skip-trust', '--output-format', 'text', '-p', 'Haz el encargo anterior.'],
+    args: ['--model', model, '--approval-mode', 'yolo', ...(mode === 'write' ? [] : ['--skip-trust']), '--output-format', 'text', '-p', 'Haz el encargo anterior.'],
     stdin: requestFile,
   }),
-  quotaError: /^.*(?:RESOURCE_EXHAUSTED|\b429\b|\bquota\b|rate limit).*$/im,
+  quotaError: QUOTA_SPENT,
 };

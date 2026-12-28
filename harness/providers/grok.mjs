@@ -1,4 +1,5 @@
 import { inPath } from '../bin/lib/in-path.mjs';
+import { QUOTA_SPENT } from '../bin/lib/quota-words.mjs';
 
 /** Escrito desde https://docs.grok.com/build/cli/headless-scripting y https://docs.grok.com/build/features/sandbox, sin probarlo con una cuenta. */
 export default {
@@ -19,5 +20,5 @@ export default {
     args: ['--no-auto-update', '--model', model, '--effort', effort, '--sandbox', mode === 'write' ? 'workspace' : 'read-only', '--always-approve', '--output-format', 'plain',
       '-p', `Lee entero el archivo ${requestFile} y haz el encargo que contiene.`],
   }),
-  quotaError: /^.*(?:rate.?limit|usage limit|\bquota\b|\b429\b|out of credits).*$/im,
+  quotaError: QUOTA_SPENT,
 };
