@@ -59,7 +59,7 @@ test('secrets: with a prefix, and without quotes in a configuration file', () =>
   for (const text of [`dbPass = '${value}'`, `smtpPass: '${value}'`, `passphrase: '${value}'`, `password: str = "${value}"`, `storePassword "${value}"`]) assert.equal(kinds(text, 'a.ts'), 1, text.slice(0, 16));
   assert.equal(kinds(`bypass: '${value}'`, 'a.ts'), 0);
   assert.equal(kinds(`SMTP_PASS=${value}`, 'deploy.sh'), 1);
-  assert.equal(kinds(`password: ${value}`, 'notas.md'), 0);
+  assert.equal(kinds(`password: ${value}`, 'notes.md'), 0);
   for (const text of ['password: ${DB_PASSWORD_2024_PROD}', 'max_tokens: 1234567890123456789', 'token_url: https://example.com/oauth2/token']) assert.equal(kinds(text, 'a.yaml'), 0, text);
 });
 
@@ -113,7 +113,7 @@ test('secrets: not shown either when they are in the name of a file', () => {
   const { status, stdout, stderr } = preflight();
   assert.equal(status, 2);
   assert.ok(!`${stdout}${stderr}`.includes(token));
-  assert.match(stdout, /\[oculto\]\/\.env:1/);
+  assert.match(stdout, /\[hidden\]\/\.env:1/);
 });
 
 test('reuse: changing a declaration does not hide a new copy in another file', () => {

@@ -96,7 +96,7 @@ test('exit codes: limit of rounds and GPT out of quota', () => {
 
 test('label: a label that does not exist is rejected and not saved', () => {
   const cli = createCli({ events: [{ type: 'finding', id: 'a1', agent: 'reviewer-gpt', repo: 'r', pr: '1', severity: 'low', title: 'x' }] });
-  assert.equal(cli.trust('label', 'a1', 'valido').status, 1);
+  assert.equal(cli.trust('label', 'a1', 'correct').status, 1);
   assert.equal(cli.trust('label', 'a1').status, 1);
   assert.deepEqual(cli.events().map((e) => e.type), ['finding']);
 });

@@ -166,11 +166,11 @@ test('review: bringing the base leaves nothing pending; a commit of its own does
 test('review: bringing a branch of fixes that is not the base counts as unreviewed work', () => {
   branch('feat/a');
   const reviewed = commit('a.ts');
-  branch('arreglos');
+  branch('fixes');
   commit('f1.ts');
   commit('f2.ts');
   git('checkout', '-q', 'feat/a');
-  git('merge', '-q', '--no-ff', '--no-edit', 'arreglos');
+  git('merge', '-q', '--no-ff', '--no-edit', 'fixes');
   assert.match(pullRequest({ head: 'feat/a' }).gap(reviewed), /^2 commit/);
 });
 
@@ -178,18 +178,18 @@ test('review: a conflict resolved by hand while bringing the base is reviewed to
   branch('feat/a');
   const reviewed = commit('base.ts', 'mine\n');
   git('checkout', '-q', 'main');
-  commit('base.ts', 'suyo\n');
+  commit('base.ts', 'theirs\n');
   git('push', '-q', 'origin', 'main');
   git('checkout', '-q', 'feat/a');
   assert.throws(() => git('merge', '-q', '--no-edit', 'main'));
-  commit('base.ts', 'mezcla\n');
+  commit('base.ts', 'mixture\n');
   assert.match(pullRequest({ head: 'feat/a' }).gap(reviewed), /^1 commit/);
 });
 
 test('review: without a recorded commit, or with one that is gone, it is not taken as covered', () => {
   branch('feat/a');
   const gone = commit('a.ts');
-  git('commit', '-q', '--amend', '-m', 'reescrito');
+  git('commit', '-q', '--amend', '-m', 'rewritten');
   const pr = pullRequest({ head: 'feat/a' });
   for (const movable of [undefined, 'HEAD', 'feat/a']) assert.match(pr.gap(movable), /did not record/);
   assert.match(pr.gap(gone), /no longer in the branch/);
@@ -211,9 +211,9 @@ test('numstat: renames, binaries and names with an arrow keep their real path', 
   const from = sha();
   commit('src/auth/rules => helper.ts', 'two\n');
   git('mv', 'old.ts', 'new.ts');
-  commit('imagen.bin', '\0\0');
+  commit('image.bin', '\0\0');
   assert.deepEqual(parseNumstat(git('diff', '--numstat', '-z', from)).sort((a, b) => a.path.localeCompare(b.path)), [
-    { path: 'imagen.bin', additions: 0, deletions: 0 },
+    { path: 'image.bin', additions: 0, deletions: 0 },
     { path: 'new.ts', from: 'old.ts', additions: 0, deletions: 0 },
     { path: 'src/auth/rules => helper.ts', additions: 1, deletions: 1 },
   ]);
@@ -236,18 +236,18 @@ test('PR from a fork: not mistaken for a branch here with the same name', () => 
 
 test('PR: if the base goes back on GitHub, an outdated origin/main does not hide files', () => {
   const published = sha();
-  commit('src/auth/retirado.ts');
+  commit('src/auth/removed.ts');
   git('push', '-q', 'origin', 'main');
   branch('feat/a');
   commit('a.ts');
-  assert.deepEqual(pullRequest({ head: 'feat/a', baseTip: published }).paths(), ['a.ts', 'src/auth/retirado.ts']);
+  assert.deepEqual(pullRequest({ head: 'feat/a', baseTip: published }).paths(), ['a.ts', 'src/auth/removed.ts']);
 });
 
 test("review: keeping the base's side in a conflict deletes what was reviewed, and is reviewed", () => {
   branch('feat/a');
-  const reviewed = commit('base.ts', 'regla revisada\n');
+  const reviewed = commit('base.ts', 'reviewed rule\n');
   git('checkout', '-q', 'main');
-  commit('base.ts', 'suyo\n');
+  commit('base.ts', 'theirs\n');
   git('push', '-q', 'origin', 'main');
   git('checkout', '-q', 'feat/a');
   assert.throws(() => git('merge', '-q', '--no-edit', 'main'));
@@ -261,7 +261,7 @@ test('review: in a stack, bringing the squash of what was already there does not
   commit('base.ts', 'one\n');
   const low = commit('base.ts', 'two\n');
   branch('feat/high');
-  const reviewed = commit('base.ts', 'tres\n');
+  const reviewed = commit('base.ts', 'three\n');
   git('checkout', '-q', 'main');
   git('merge', '-q', '--squash', low);
   git('commit', '-qm', 'low squashed');
@@ -275,7 +275,7 @@ test('review: after the squash of the lower one, resolving in its favour deletes
   branch('feat/low');
   const low = commit('base.ts', 'two\n');
   branch('feat/high');
-  const reviewed = commit('base.ts', 'tres\n');
+  const reviewed = commit('base.ts', 'three\n');
   git('checkout', '-q', 'main');
   commit('base.ts', 'one\n');
   git('checkout', low, '--', 'base.ts');

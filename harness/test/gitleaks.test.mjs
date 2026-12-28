@@ -23,7 +23,7 @@ function repoWithSecretInMerge({ also } = {}) {
   commit('principal\n');
   repo.git('checkout', '-q', 'feat/a');
   spawnSync('git', ['merge', 'main'], { cwd: repo.dir });
-  if (also) repo.write(also, 'inocuo\n');
+  if (also) repo.write(also, 'harmless\n');
   commit(`token = "${['ghp', 'aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5'].join('_')}"\n`);
   assert.equal(repo.git('rev-list', '--merges', '--count', 'HEAD').toString().trim(), '1');
   return repo.dir;

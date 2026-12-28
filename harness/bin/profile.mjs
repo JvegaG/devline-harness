@@ -81,7 +81,7 @@ function printPending({ root, origin, pendingRules: rules }) {
 }
 
 function printProfile(p) {
-  say(`# ${p.repo}  (lenguaje principal: ${p.primaryLang}; fuentes: ${p.source.join(' + ')})`);
+  say(`# ${p.repo}  (main language: ${p.primaryLang}; sources: ${p.source.join(' + ')})`);
   for (const s of p.stacks) {
     say();
     say(`## ${s.dir} · ${s.lang} · ${s.kind} · ${s.pm ?? '-'}${s.e2eTool ? ' · e2e: ' + s.e2eTool : ''}`);

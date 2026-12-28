@@ -10,7 +10,7 @@ import { clean, createRepo, openPr } from './helpers.mjs';
 
 test('verdict: what is left to review makes the PR not eligible', () => {
   const input = { profile: { repo: 'r' }, lang: 'ts', kind: 'docs', files: ['a.ts'], lines: 1, reviewers: ['reviewer-gpt'], authorLines: { claude: 1 }, stats: [] };
-  assert.ok(evaluateGate({ ...input, reviewGap: '2 commit(s) posteriores' }).reasons.includes('2 commit(s) posteriores'));
+  assert.ok(evaluateGate({ ...input, reviewGap: '2 later commit(s)' }).reasons.includes('2 later commit(s)'));
   assert.deepEqual(evaluateGate({ ...input, reviewed: false, reviewGap: 'x' }).reasons.filter((r) => r === 'x'), []);
 });
 
@@ -53,7 +53,7 @@ test('push: says which one is the last, stops at the limit and does not make up 
 
 test('GPT report: the object the answer ends with counts, with or without a code block', () => {
   const report = '{\n  "findings": [\n    {"title": "x"},\n    {"title": "y"}\n  ],\n  "ready": false\n}';
-  assert.deepEqual(finalJson(`ruido\n{"findings": []}\n[codex] Turn\n\`\`\`json\n${report}\n\`\`\`\n`), JSON.parse(report));
+  assert.deepEqual(finalJson(`noise\n{"findings": []}\n[codex] Turn\n\`\`\`json\n${report}\n\`\`\`\n`), JSON.parse(report));
 });
 
 test('GPT report: an earlier example is not taken for the report', () => {

@@ -55,6 +55,11 @@ function gateInput(flags) {
   };
 }
 
+function experimentalText(reviewer) {
+  const provider = externalProviders().find(({ id, experimental }) => experimental && reviewer === `reviewer-${id}`);
+  return provider ? `⚠ ${reviewer} is experimental: nobody has tried it here with a real account` : null;
+}
+
 /** Why there is no reviewer from another family, provider by provider, and what happens then. */
 function missingText(plan) {
   const why = externalProviders().map((provider) => ({ provider, status: providerStatus(provider) }))
@@ -80,6 +85,7 @@ export const reviewCommands = {
     console.log([
       plan.reviewers.join(','),
       `${why}${plan.author ? '' : authorLines ? '' : '; unknown authorship: record it with trust.mjs authors before reviewing'}`,
+      ...plan.reviewers.map(experimentalText),
       plan.incomplete ? missingText(plan) : null,
       size ? sourceText(size.source) : null,
       flags.pr ? knownFailuresText(events, profile.repo, flags.pr) : null,

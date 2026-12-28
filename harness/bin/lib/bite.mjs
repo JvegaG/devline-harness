@@ -27,8 +27,8 @@ function invertCondition(text, file) {
 const BREAKS = [
   ['exit code', /(?<=\bexitCode = |\bexit\()\d+/, (code) => (code === '0' ? '1' : '0')],
   ['inverted condition', invertCondition],
-  ['igualdad invertida', /===|!==/, (op) => (op === '===' ? '!==' : '===')],
-  ['igualdad invertida', /(?<![=!<>])(?:==|!=)(?!=)/, (op) => (op === '==' ? '!=' : '==')],
+  ['inverted equality', /===|!==/, (op) => (op === '===' ? '!==' : '===')],
+  ['inverted equality', /(?<![=!<>])(?:==|!=)(?!=)/, (op) => (op === '==' ? '!=' : '==')],
   ['and for or', /&&|\|\|/, (op) => (op === '&&' ? '||' : '&&')],
   ['shifted limit', /(?<=[\w)\]] )(?:<=|>=|<|>)(?= [\w(])/, (op) => ({ '<=': '<', '>=': '>', '<': '<=', '>': '>=' })[op]],
   ['opposite value', /\b(?:true|false)\b/, (value) => (value === 'true' ? 'false' : 'true')],

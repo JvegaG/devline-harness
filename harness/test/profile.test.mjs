@@ -56,7 +56,7 @@ test('profile: a malformed one is reported instead of silently losing its rules'
   assert.match(stderr, /broken profile.*\.harness\.json/);
 });
 
-const REPO_RULES = { ticket: { inProgressCmd: 'move {N}' }, acceptance: { startCmd: 'arranca', baseUrl: 'http://localhost:3000' }, docs: { kb: 'mapa.md' }, testPatterns: ['^src/'], stacks: [{ dir: '.', gates: { test: 'npm run fast' } }] };
+const REPO_RULES = { ticket: { inProgressCmd: 'move {N}' }, acceptance: { startCmd: 'start it', baseUrl: 'http://localhost:3000' }, docs: { kb: 'map.md' }, testPatterns: ['^src/'], stacks: [{ dir: '.', gates: { test: 'npm run fast' } }] };
 const used = ({ ticket, acceptance, docs, testPatterns, stacks }) => [ticket.inProgressCmd, acceptance.startCmd, acceptance.baseUrl, docs.kb, testPatterns.includes('^src/'), stacks[0].gates.test];
 
 test('repo rules: none is used until the file is accepted, and then all of them', () => {
@@ -65,7 +65,7 @@ test('repo rules: none is used until the file is accepted, and then all of them'
   assert.deepEqual(used(profile()), [null, null, null, null, false, 'npm run test']);
   assert.match(show().stdout, /NOT used[^]*"inProgressCmd": "move \{N\}"/);
   assert.equal(accept().status, 0);
-  assert.deepEqual(used(profile()), ['move {N}', 'arranca', 'http://localhost:3000', 'mapa.md', true, 'npm run fast']);
+  assert.deepEqual(used(profile()), ['move {N}', 'start it', 'http://localhost:3000', 'map.md', true, 'npm run fast']);
   assert.doesNotMatch(show().stdout, /NOT used/);
 });
 
@@ -124,14 +124,14 @@ test('repo rules: a wrong key or type is rejected, saying which one', () => {
 });
 
 test('repo rules: a link is not valid, and broken JSON does not show its content', () => {
-  const outside = cli.file('fuera.json', 'contenido-ajeno');
+  const outside = cli.file('outside.json', 'foreign-content');
   symlinkSync(outside, join(repo.dir, '.harness.json'));
   assert.match(show().stderr, /not a link/);
   rmSync(join(repo.dir, '.harness.json'));
-  repoFile('contenido-ajeno');
+  repoFile('foreign-content');
   const { stderr } = show();
   assert.match(stderr, /not valid JSON/);
-  assert.doesNotMatch(stderr, /contenido-ajeno/);
+  assert.doesNotMatch(stderr, /foreign-content/);
 });
 
 test('output: a value cannot fake another line or hide text', () => {
@@ -148,7 +148,7 @@ test('output: a value cannot fake another line or hide text', () => {
 });
 
 test('output: the accept command runs nothing even if the folder is named with shell syntax', () => {
-  const dir = join(newDir(), "it's\t$(touch colado)\u202e\\x");
+  const dir = join(newDir(), "it's\t$(touch sneaked)\u202e\\x");
   mkdirSync(dir);
   writeFileSync(join(dir, '.harness.json'), JSON.stringify(REPO_RULES));
   const command = /If they say yes: profile\.mjs (.*)/.exec(show(dir).stdout)[1];
@@ -214,7 +214,7 @@ test('repo rules: without a remote, another repo that takes the same folder does
   create();
   cli.run('profile.mjs', dir, '--trust', /--trust (\w+)/.exec(show(dir).stdout)[1]);
   assert.equal(profile(dir).ticket.inProgressCmd, 'move {N}');
-  renameSync(dir, `${dir}-antes`);
+  renameSync(dir, `${dir}-before`);
   create();
   assert.equal(profile(dir).ticket.inProgressCmd, null);
 });
@@ -240,8 +240,8 @@ test('gates: a made-up package manager does not reach the command', () => {
 });
 
 test('user data: a relative path starts at the home folder, not at the repo', () => {
-  cli.env.HARNESS_DATA_DIR = 'datos';
-  assert.ok(profile().lessons.startsWith(join(cli.home, 'datos')));
+  cli.env.HARNESS_DATA_DIR = 'my-data';
+  assert.ok(profile().lessons.startsWith(join(cli.home, 'my-data')));
 });
 
 const loadedPolicy = () => spawnSync(process.execPath, ['--input-type=module', '-e', `import { POLICY } from ${JSON.stringify(join(BIN, 'lib', 'ledger.mjs'))}; console.log(JSON.stringify(POLICY))`], { env: cli.env, encoding: 'utf8' });
