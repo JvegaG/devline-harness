@@ -244,9 +244,10 @@ test('datos del usuario: una ruta relativa parte de su carpeta personal, no del 
   assert.ok(profile().lessons.startsWith(join(cli.home, 'datos')));
 });
 
+const loadedPolicy = () => spawnSync(process.execPath, ['--input-type=module', '-e', `import { POLICY } from ${JSON.stringify(join(BIN, 'lib', 'ledger.mjs'))}; console.log(JSON.stringify(POLICY))`], { env: cli.env, encoding: 'utf8' });
 const policyAfter = (own) => {
   save('policy.json', typeof own === 'string' ? own : JSON.stringify(own));
-  return spawnSync(process.execPath, ['--input-type=module', '-e', `import { POLICY } from ${JSON.stringify(join(BIN, 'lib', 'ledger.mjs'))}; console.log(JSON.stringify(POLICY))`], { env: cli.env, encoding: 'utf8' });
+  return loadedPolicy();
 };
 
 test('datos del usuario: su policy.json cambia solo lo que dice, también dentro de un nivel', () => {
@@ -272,6 +273,10 @@ test('datos del usuario: una policy.json mal escrita se dice con su archivo y su
 test('HARNESS_POLICY: se comprueba igual que la del usuario', () => {
   cli.env.HARNESS_POLICY = cli.file('otra.json', { alwaysHuman: ['a', 7] });
   assert.match(cli.trust('quota').stderr, /otra\.json.*«alwaysHuman\[1\]» debe ser string/);
+  cli.env.HARNESS_POLICY = cli.file('otra.json', { levels: { N1: { minPrecision: 0.99 } } });
+  const { minPrecision, minLabeled } = JSON.parse(loadedPolicy().stdout).levels.N1;
+  assert.equal(minPrecision, 0.99);
+  assert.ok(minLabeled > 0);
 });
 
 test('show: desde la carpeta de otro repo pide la buena en vez de enseñar otro PR', () => {
