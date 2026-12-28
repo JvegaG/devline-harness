@@ -1,0 +1,50 @@
+# Troubleshooting
+
+[Español](../es/problemas.md) · [Back to the README](../../README.md)
+
+## Installing
+
+| What you see | What to do |
+|---|---|
+| "Claude Code is missing" | Install it and run `install.sh` again |
+| "The clone cannot be ~/.claude" | Clone it into another folder |
+| "22.13 or later is needed" | Update Node |
+| "already existed: saved as …" | You had something with that name. Compare the copy and delete it if you do not need it |
+| "some tests fail" | `cd ~/devline-harness/harness && node --test test/*.test.mjs` shows which |
+
+## The skills do not appear
+
+Close and open `claude`. If they are still missing, check the links: `ls -l ~/.claude/skills`. If you moved the clone, run `install.sh` again.
+
+## A provider is not used
+
+```bash
+node ~/.claude/harness/bin/trust.mjs quota
+```
+
+| It says | Why |
+|---|---|
+| "is not installed on this machine" | The program is not on the `PATH` |
+| "out of quota until …" | It will be used again then. `trust.mjs quota --clear` to try now |
+| "experimental, off" | Add it to `providers.order` |
+| It does not appear | It is in `providers.exclude` |
+
+## The work stops
+
+| What you see | What to do |
+|---|---|
+| It was cut or you closed it | `/forge --resume <run>`. The run is in the name of the file `.harness-out/forge-<run>.json` |
+| It used its 4 rounds | Read what blocks it. Often a criterion is badly written |
+| "the tests already fail … without breaking anything" | The tests were not green, or take longer than the limit. Use a faster command |
+
+## The machine runs out of memory
+
+Each agent and each test suite takes memory. Ask for fewer things at once, and do not run two `/forge` on the same machine if it has little memory.
+
+## The ledger is broken
+
+"line N of the ledger is broken" means that line was cut. Make a copy of `~/.local/share/devline-harness/ledger/events.jsonl` and remove only that line.
+
+## None of this helps
+
+Open an [issue](https://github.com/JvegaG/devline-harness/issues) with the command, the message and your system. Remove keys, paths and the names of private repositories first. If it is a security failure, [report it in private](../../SECURITY.md).

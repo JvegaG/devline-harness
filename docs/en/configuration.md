@@ -1,0 +1,57 @@
+# Configuration
+
+[Español](../es/configuracion.md) · [Back to the README](../../README.md)
+
+## Where everything is
+
+| Folder | What it holds | Can it be deleted? |
+|---|---|---|
+| `~/devline-harness` | The code | It can be cloned again |
+| `~/.local/share/devline-harness/` | Your measurements, lessons, profiles and settings | No: they are only there |
+| `~/.cache/devline-harness/` | Logs, orders, working folders | Yes, with nothing running |
+| `<repo>/.harness-out/` | State and reports of each piece of work | When the work is finished |
+
+`HARNESS_DATA_DIR` changes the second one. The harness never sends any of this anywhere.
+
+## Your settings
+
+`~/.local/share/devline-harness/policy.json` holds only what you change. The rest comes from [`harness/policy.json`](../../harness/policy.json), which explains each value.
+
+```json
+{
+  "forge": { "maxIterations": 3 },
+  "push": { "maxPerPr": 3 },
+  "alwaysHuman": ["src/pricing/**"]
+}
+```
+
+| Value | Default | What it does |
+|---|---|---|
+| `forge.maxIterations` | 4 | Rounds before stopping |
+| `forge.switchStrategyAfter` | 2 | Fixes in a row before changing who does it |
+| `push.maxPerPr` | 2 | Pushes with changes per pull request |
+| `polish.triggerBelow` | 7 | Score below which `/polish` is recommended |
+| `alwaysHuman` | access, payments, migrations, CI, dependencies… | Paths a person always reviews. Yours are added |
+
+A misspelled name stops the command instead of being ignored.
+
+## One repository
+
+The harness detects the language, the commands and the kind of project. For what cannot be detected, create a profile in `~/.local/share/devline-harness/profiles/github.com/<owner>/<repo>.json`:
+
+```json
+{
+  "acceptance": { "startCmd": "npm run dev", "baseUrl": "http://localhost:3000" },
+  "stacks": [{ "dir": ".", "gates": { "test": "npm run test:unit" } }]
+}
+```
+
+[All the keys](../../harness/profiles/README.md).
+
+## Rules that come with the repository
+
+A repository can carry a `.harness.json` with the same keys. Someone else may have written it and it can contain commands, so **nothing in it is used until you see it all and accept it**. You are asked again if it changes. The only exception is a rule that asks for more human review.
+
+## Your team's rules
+
+The harness reads `AGENTS.md` and `CLAUDE.md`, and they win over its defaults: branch names, commit style, where to document.
