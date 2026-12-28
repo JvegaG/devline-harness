@@ -2,6 +2,7 @@ import { closeSync, existsSync, fsyncSync, ftruncateSync, mkdirSync, openSync, r
 import { dirname, join } from 'node:path';
 
 import { DATA_DIR, HARNESS_DIR } from './paths.mjs';
+import { canonicalModel } from './vocabulary.mjs';
 
 export const DAY = 86_400_000;
 export const LEDGER = process.env.HARNESS_LEDGER ?? join(DATA_DIR, 'ledger', 'events.jsonl');
@@ -77,7 +78,8 @@ function parseLine(line, index) {
 export function readEvents() {
   return readLedger().split('\n')
     .map((line, index) => (line ? parseLine(line, index) : null))
-    .filter(Boolean);
+    .filter(Boolean)
+    .map((event) => (event.model ? { ...event, model: canonicalModel(event.model) } : event));
 }
 
 export const samePr = (event, repo, pr) => event.repo === repo && String(event.pr) === String(pr);
