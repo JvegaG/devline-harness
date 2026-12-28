@@ -273,6 +273,10 @@ test('datos del usuario: una policy.json mal escrita se dice con su archivo y su
 test('HARNESS_POLICY: se comprueba igual que la del usuario', () => {
   cli.env.HARNESS_POLICY = cli.file('otra.json', { alwaysHuman: ['a', 7] });
   assert.match(cli.trust('quota').stderr, /otra\.json.*«alwaysHuman\[1\]» debe ser string/);
+  cli.env.HARNESS_POLICY = join(cli.home, 'no-esta.json');
+  const missing = cli.trust('quota');
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /no-esta\.json/);
   cli.env.HARNESS_POLICY = cli.file('otra.json', { levels: { N1: { minPrecision: 0.99 } } });
   const { minPrecision, minLabeled } = JSON.parse(loadedPolicy().stdout).levels.N1;
   assert.equal(minPrecision, 0.99);
@@ -286,8 +290,19 @@ test('show: desde la carpeta de otro repo pide la buena en vez de enseñar otro 
   const [other, namesake] = cli.events().map(({ id }) => id);
   assert.match(trustCli(repo.dir, 'show', other).stderr, /es de otro y esta carpeta es de otro repo/);
   assert.match(trustCli(repo.dir, 'show', other, '--dir', '.').stderr, /es de otro repo/);
-  cli.file('gh.json', { 'pr view 1': { commits: [{ oid: 'b'.repeat(40), committedDate: '2026-12-01T00:00:00Z', messageHeadline: 'x' }] } });
+  cli.file('gh.json', { 'pr view 1': { url: 'https://github.com/ana/nombre-en-github/pull/1', commits: [{ oid: 'b'.repeat(40), committedDate: '2026-12-01T00:00:00Z', messageHeadline: 'x' }] } });
   assert.match(trustCli(repo.dir, 'show', namesake).stderr, /no tiene el commit revisado/);
+});
+
+test('show: un hallazgo guarda de qué repo es, y otro que se llama igual no puede enseñarlo', () => {
+  useRemote('https://github.com/ana/demo.git');
+  const args = ['finding', '--agent', 'reviewer-gpt', '--repo', 'demo', '--lang', 'ts', '--pr', '1', '--model', 'gpt-6.2-astra', '--severity', 'low', '--title', 't'];
+  assert.equal(trustCli(repo.dir, ...args).status, 0);
+  assert.equal(trustCli(newDir(), ...args, '--dir', repo.dir).status, 0);
+  assert.equal(trustCli(newDir(), ...args).status, 0);
+  assert.deepEqual(cli.events().map(({ address }) => address), ['github.com/ana/demo', 'github.com/ana/demo', null]);
+  useRemote('https://github.com/luis/demo.git');
+  assert.match(trustCli(repo.dir, 'show', cli.events()[0].id).stderr, /es de github\.com\/ana\/demo y esta carpeta es de otro repo/);
 });
 
 test('show: enseña el commit que leyó el revisor aunque ya hubiera otro posterior', () => {
@@ -299,7 +314,13 @@ test('show: enseña el commit que leyó el revisor aunque ya hubiera otro poster
     if (call.includes('/contents/')) return Buffer.from(call.includes('ref=aaa') ? 'lo revisado' : 'lo de después').toString('base64');
     return JSON.stringify({ files: [{ filename: 'a.ts', patch: '@@ -1 +1 @@\n-lo revisado\n+lo de después' }] });
   };
-  const shown = showFinding({ finding, dir: '.', tolerance: 5, exec });
+  const show = (address, folder) => showFinding({ finding: { ...finding, address }, folder, dir: '.', tolerance: 5, exec });
+  for (const [address, folder] of [['github.com/luis/demo'], [null, 'github.com/luis/demo']]) assert.throws(() => show(address, folder), /es de github\.com\/luis\/demo y GitHub ha contestado con .*ana\/demo/);
+  assert.match(show(null, 'github.com/ana/demo'), /⚠ el hallazgo no guarda de quién es demo/);
+  assert.match(show('_local/demo-123'), /⚠ no se sabe si este PR es el del hallazgo/);
+  assert.match(show('github.empresa.example/ana/demo'), /⚠ el servidor no coincide/);
+  const shown = show('github.com/ana/demo');
+  assert.doesNotMatch(shown, /⚠/);
   assert.match(shown, /Código al revisar \(aaaaaaa\):\n.*lo revisado/);
   assert.match(shown, /Commit posterior bbbbbbb/);
   assert.match(shown, /PR consultado: https:\/\/github\.com\/ana\/demo\/pull\/1/);
