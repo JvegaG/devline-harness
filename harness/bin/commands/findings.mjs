@@ -1,0 +1,222 @@
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+import { csv, fail, numberOf, oneOf, required, requiredText } from '../lib/args.mjs';
+import { deferralStatus, deferrals, findingsById, fixedInOwnPr, inheritedBy, parseTarget, rejectedFindings } from '../lib/deferral.mjs';
+import { POLICY, append, readEvents, samePr, stableFraction, withLedger } from '../lib/ledger.mjs';
+import { isCommitHash } from '../lib/pull-request.mjs';
+import { reportProblems } from '../lib/review-report.mjs';
+import { showFinding } from '../lib/show.mjs';
+import { modelOf, reviewerOf, severityOf } from '../lib/vocabulary.mjs';
+
+const newId = () => randomUUID().slice(0, 8);
+
+function requireFindings(ids, usage) {
+  if (!ids.length) fail(`uso: ${usage}`);
+  const known = findingsById(readEvents());
+  const missing = ids.filter((id) => !known.has(id));
+  if (missing.length) fail(`no existe el hallazgo ${missing.join(', ')}`);
+}
+
+/** Qué se sabe ya de cada hallazgo: lo que decidió el dueño, lo que vio el sweep y a qué PR se aplazó. */
+function triage(events) {
+  return {
+    decided: new Set(events.filter((e) => (e.type === 'label' && e.by === 'human') || e.type === 'dismiss').map((e) => e.id)),
+    auto: new Map(events.filter((e) => e.type === 'autolabel').map((e) => [e.id, e.result])),
+    deferred: deferrals(events),
+  };
+}
+
+function pendingQueue(events, repo) {
+  const { decided, auto, deferred } = triage(events);
+  const rank = (e) => {
+    if (deferred.has(e.id)) return [2, deferralStatus(deferred.get(e.id))];
+    const result = auto.get(e.id);
+    if (result === 'unaddressed') return [0, 'no atendido'];
+    if (result === 'addressed') return stableFraction(e.id) < POLICY.autoLabel.sampleRate ? [1, 'muestra'] : [3, 'auto ✓'];
+    return [2, 'sin sweep'];
+  };
+  return events
+    .filter((e) => e.type === 'finding' && !decided.has(e.id) && (!repo || e.repo === repo))
+    .map((e) => ({ e, rank: rank(e) }))
+    .sort((a, b) => a.rank[0] - b.rank[0]);
+}
+
+/** El commit entero al que se refiere un prefijo; si vale para dos, contestar por uno cerraría el otro. */
+function candidateSha({ repo, pr, sha }) {
+  const matches = [...new Set(readEvents().filter((e) => e.type === 'escape-candidate' && samePr(e, repo, pr) && e.sha.startsWith(sha)).map((e) => e.sha))];
+  if (matches.length > 1) fail(`${sha} vale para ${matches.length} commits de ${repo}#${pr}: escríbelo entero (${matches.join(', ')})`);
+  return matches[0] ?? sha;
+}
+
+function readReport(path) {
+  let report;
+  try { report = JSON.parse(readFileSync(path, 'utf8')); } catch (error) { fail(`no se puede leer el informe ${path}: ${error.message}`); }
+  const problems = reportProblems(report);
+  if (problems.length) fail(`informe incompleto, no se registra nada:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+  return report;
+}
+
+/** Lo que el revisor dice de los hallazgos anteriores: cierra los arreglados y reabre los que no lo estaban. */
+function previousEvents(previous, events, { repo, pr, sha }) {
+  const known = findingsById(events);
+  const inherited = new Map(inheritedBy(events, repo, pr).map((d) => [d.finding.id, d]));
+  const fixed = fixedInOwnPr(events);
+  const foreign = previous.filter(({ id }) => !known.has(id) || !(samePr(known.get(id), repo, pr) || inherited.has(id) || fixed.has(id)));
+  if (foreign.length) fail(`previous nombra hallazgos que no son de este PR ni aplazados a él: ${foreign.map((p) => p.id).join(', ')}`);
+  const untouched = previous.filter(({ id, fixed: isFixed }) => isFixed && samePr(known.get(id), repo, pr) && known.get(id).sha === sha);
+  if (untouched.length) fail(`previous da por arreglado algo que se encontró en este mismo commit: ${untouched.map((p) => p.id).join(', ')}`);
+  return previous.flatMap(({ id, fixed: isFixed }) => {
+    if (isFixed) return [{ type: 'resolve', id, by: `${repo}#${pr}` }];
+    return fixed.has(id) || inherited.get(id)?.resolvedBy ? [{ type: 'reopen', id }] : [];
+  });
+}
+
+const criteria = ({ ticketCoverage = [] }, met) => ticketCoverage.filter((row) => row.met === met).map((row) => String(row.criterion ?? 'sin nombre'));
+
+/** Comprueba y guarda el informe entero. Va dentro del candado: dos registros a la vez no duplican la revisión. */
+function saveReport({ report, base, lang }) {
+  const events = readEvents();
+  if (events.some((e) => e.type === 'reviewed' && samePr(e, base.repo, base.pr) && e.sha === base.sha && e.model === base.model && e.agents.includes(base.agent) && e.security)) {
+    fail(`${base.model} ya tiene registrada una revisión de ${base.repo}#${base.pr} en ${base.sha.slice(0, 8)}`);
+  }
+
+  const findings = report.findings.map((f) => ({
+    type: 'finding', id: newId(), ...base, lang, severity: f.severity, file: f.file, line: f.line, title: f.title,
+    category: f.category ?? null, area: f.area ?? null, witness: Boolean(f.witness),
+  }));
+  const quality = report.quality.map((q) => ({ type: 'quality', repo: base.repo, pr: base.pr, module: q.module, score: q.final, rater: base.agent, deductions: q.deductions ?? null }));
+  const previous = previousEvents(report.previous ?? [], events, base);
+  const { agent, ...review } = base;
+  append(...findings, ...previous, ...quality, { type: 'reviewed', ...review, lang, agents: [agent], security: true, unmet: criteria(report, false), met: criteria(report, true) });
+  return { findings, quality };
+}
+
+export const findingCommands = {
+  /** Registra de una vez el informe del revisor: hallazgos, notas, seguridad y qué pasó con los anteriores. */
+  record({ flags }) {
+    requiredText(flags, 'report', 'agent', 'repo', 'pr', 'lang', 'model', 'sha');
+    const base = { agent: reviewerOf(flags.agent), repo: flags.repo, pr: flags.pr, sha: flags.sha, model: modelOf(flags.model), sameFamily: Boolean(flags['same-family']) };
+    if (!isCommitHash(base.sha)) fail('--sha debe ser el hash completo del commit revisado (git rev-parse <rama>)');
+    const report = readReport(flags.report);
+    const { findings, quality } = withLedger(() => saveReport({ report, base, lang: flags.lang }));
+
+    for (const f of findings) console.log(`${f.id}  ${f.severity.padEnd(6)} ${f.category === 'security' ? '[seguridad] ' : ''}${f.file}:${f.line}  ${f.title}${f.severity === 'high' && !f.witness ? '  ← escribe el testigo' : ''}`);
+    const badPaths = report.failurePaths.filter((row) => row.ok === false).length;
+    const looseTests = report.tests.filter((row) => row.bites === false).length;
+    console.log(`${findings.length} hallazgo(s), ${report.security.filter((row) => row.applies !== false).length} área(s) de seguridad aplicables, ${badPaths} camino(s) de fallo mal resueltos, ${looseTests} criterio(s) sin prueba que falle.`);
+    const low = quality.filter((q) => q.score < POLICY.polish.triggerBelow);
+    if (low.length) console.log(`Nota < ${POLICY.polish.triggerBelow}: recomendar /polish para ${low.map((q) => `${q.module} (${q.score})`).join(', ')}.`);
+  },
+
+  finding({ flags }) {
+    requiredText(flags, 'agent', 'repo', 'lang', 'severity', 'title');
+    const id = newId();
+    append({ type: 'finding', id, agent: reviewerOf(flags.agent), repo: flags.repo, lang: flags.lang, pr: flags.pr ?? null,
+      model: flags.model === undefined ? null : modelOf(flags.model), sha: flags.sha ?? null,
+      severity: severityOf(flags.severity), file: flags.file ?? null, line: flags.line ? numberOf('--line', flags.line) : null,
+      title: flags.title, category: flags.category ?? null, witness: Boolean(flags.witness), sameFamily: Boolean(flags['same-family']) });
+    console.log(id);
+  },
+
+  label({ positional }) {
+    const [id, label] = positional;
+    if (!id || !['valid', 'false', 'style'].includes(label)) fail('uso: label <id> valid|false|style');
+    requireFindings([id]);
+    append({ type: 'label', id, label, by: 'human' });
+    console.log(`${id} → ${label}`);
+  },
+
+  pending({ flags }) {
+    const queue = pendingQueue(readEvents(), flags.repo);
+    const shown = flags.all ? queue : queue.filter(({ rank }) => rank[0] < 3);
+    if (!shown.length) return console.log('Sin hallazgos pendientes de etiquetar.');
+    const limit = flags.limit ? numberOf('--limit', flags.limit) : shown.length;
+    for (const { e, rank } of shown.slice(0, limit)) {
+      console.log(`${e.id}  [${rank[1]}] ${e.severity.padEnd(6)} ${e.agent.padEnd(16)} ${e.repo}#${e.pr ?? '-'}  ${e.file ?? ''}${e.line ? ':' + e.line : ''}  ${e.title}`);
+    }
+    if (shown.length > limit) console.log(`… y ${shown.length - limit} más.`);
+  },
+
+  show({ positional, flags }) {
+    const finding = findingsById(readEvents()).get(positional[0]);
+    if (!finding) fail('uso: show <id> [--dir <repo>] (hallazgo existente)');
+    const dir = flags.dir ?? `${process.env.HOME}/projects/${finding.repo}`;
+    console.log(showFinding({ finding, dir, tolerance: POLICY.autoLabel.lineTolerance }));
+  },
+
+  dismiss({ positional, flags }) {
+    const events = readEvents();
+    const { decided, auto, deferred } = triage(events);
+    const before = flags.before ? Date.parse(flags.before) : null;
+    if (Number.isNaN(before)) fail(`--before debe ser una fecha (llegó «${flags.before}»)`);
+    const ids = positional.length ? positional : events
+      .filter((e) => e.type === 'finding' && !decided.has(e.id) && !deferred.has(e.id) && before !== null && Date.parse(e.ts) < before)
+      .filter((e) => !flags.unaddressed || auto.get(e.id) === 'unaddressed')
+      .map((e) => e.id);
+    requireFindings(ids, 'dismiss <id…> | dismiss --before <fecha> [--unaddressed]');
+    append(...ids.map((id) => ({ type: 'dismiss', id, reason: flags.reason ?? 'descartado por el dueño sin etiquetar' })));
+    console.log(`${ids.length} hallazgo(s) descartados: no cuentan y no vuelven a la cola.`);
+  },
+
+  defer({ positional, flags }) {
+    requiredText(flags, 'to', 'reason');
+    if (!parseTarget(flags.to)) fail('--to es el PR de GitHub que lo arregla (218, o repo#218 si es de otro repo), o el ticket mientras no haya PR');
+    requireFindings(positional, 'defer <id…> --to <PR|ticket> --reason "<por qué no va aquí>"');
+    const events = readEvents();
+    const known = findingsById(events);
+    const toItself = positional.filter((id) => { const to = parseTarget(flags.to, known.get(id).repo); return samePr(known.get(id), to.repo, to.number); });
+    if (toItself.length) fail(`${toItself.join(', ')} es de ese mismo PR: se arregla aquí o se aplaza a otro`);
+    const falses = rejectedFindings(events);
+    const rejected = positional.filter((id) => falses.has(id));
+    if (rejected.length) fail(`el dueño lo dio por falso o lo descartó, no hay nada que aplazar: ${rejected.join(', ')}`);
+    append(...positional.map((id) => ({ type: 'defer', id, to: flags.to, reason: flags.reason })));
+    console.log(`${positional.length} hallazgo(s) aplazados a #${flags.to}.`);
+  },
+
+  resolve({ positional, flags }) {
+    requiredText(flags, 'pr');
+    if (!parseTarget(flags.pr)) fail('--pr es el PR de GitHub que lo arregla (218 en el repo al que se aplazó, o repo#218)');
+    requireFindings(positional, 'resolve <id…> --pr <PR que lo arregla>');
+    const events = readEvents();
+    const deferred = deferrals(events);
+    const known = findingsById(events);
+    const isOwn = (id) => { const by = parseTarget(flags.pr, known.get(id).repo); return samePr(known.get(id), by.repo, by.number); };
+    const own = positional.filter(isOwn);
+    if (own.length) fail(`${own.join(', ')} es de ese mismo PR: lo cierra quien relee el arreglo (record, con «previous» en el informe)`);
+    const loose = positional.filter((id) => !deferred.has(id));
+    if (loose.length) fail(`no está aplazado: ${loose.join(', ')}`);
+    append(...positional.map((id) => ({ type: 'resolve', id, by: String(flags.pr) })));
+    console.log(`${positional.length} hallazgo(s) quedan arreglados en #${flags.pr}.`);
+  },
+
+  escape({ flags }) {
+    if (flags.reject !== undefined) {
+      requiredText(flags, 'reject', 'repo', 'pr');
+      const rejected = csv(flags.pr).map((pr) => ({ type: 'escape-rejected', repo: flags.repo, pr, sha: candidateSha({ repo: flags.repo, pr, sha: flags.reject }), reason: typeof flags.reason === 'string' ? flags.reason : null }));
+      append(...rejected);
+      return console.log(`${flags.reject.slice(0, 8)} no es un escape de ${flags.repo}#${flags.pr}: no se vuelve a proponer.`);
+    }
+    requiredText(flags, 'agent', 'repo', 'lang', 'severity', 'desc');
+    append({ type: 'escape', agent: reviewerOf(flags.agent), repo: flags.repo, lang: flags.lang, pr: flags.pr ?? null,
+      severity: severityOf(flags.severity), desc: flags.desc, sha: flags.sha && flags.pr ? candidateSha(flags) : flags.sha ?? null, category: flags.category ?? null });
+    console.log('escape registrado');
+  },
+
+  seed({ flags }) {
+    requiredText(flags, 'agent', 'repo', 'lang');
+    required(flags, 'seeded', 'found', 'seeded-high', 'found-high');
+    const count = (key) => numberOf(`--${key}`, flags[key]);
+    if (count('found') > count('seeded') || count('found-high') > count('seeded-high')) fail('no se pueden encontrar más bugs de los que se sembraron');
+    append({ type: 'seed', agent: reviewerOf(flags.agent), repo: flags.repo, lang: flags.lang, run: flags.run ?? null,
+      model: flags.model === undefined ? null : modelOf(flags.model), seeded: count('seeded'), found: count('found'), seededHigh: count('seeded-high'), foundHigh: count('found-high') });
+    console.log('seed registrado');
+  },
+
+  pref({ flags }) {
+    requiredText(flags, 'repo', 'lang', 'item', 'rater', 'choice');
+    oneOf('--rater', flags.rater, ['human', 'judge-opus', 'judge-gpt']);
+    append({ type: 'pref', repo: flags.repo, lang: flags.lang, item: flags.item, rater: flags.rater, choice: oneOf('--choice', flags.choice, ['cand', 'base', 'tie']) });
+    console.log('preferencia registrada');
+  },
+};

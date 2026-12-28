@@ -1,0 +1,152 @@
+{
+  "version": 3.2,
+  "notes": "Política GLOBAL y agnóstica del proyecto. Lo específico de cada repo (rutas sensibles extra, repo siempre humano, comando In Progress, URL de aceptación) va en ~/.local/share/devline-harness/profiles/<repo>.json o en <repo>/.harness.json; profile.mjs lo mezcla con la detección automática. autoMergeEnabled=false: /land solo informa.",
+  "dataWindowDays": 90,
+  "minRepoLabeled": 15,
+  "recallConfidenceZ": 1.2816,
+  "autoLabel": {
+    "sampleRate": 0.2,
+    "lineTolerance": 5
+  },
+  "precision": {
+    "minPerGroup": 5,
+    "notes": "Hallazgos que el dueño debe haber juzgado en cada grupo (atendidos y no atendidos) para dar una cifra de precisión. Sin ellos el informe dice «sin medir»: atendido no significa acertado."
+  },
+  "escapeWindowDays": 7,
+  "escapeMinLines": 3,
+  "mixedAuthorShare": 0.2,
+  "forge": {
+    "maxIterations": 4,
+    "switchStrategyAfter": 2,
+    "notes": "Tope de vueltas de verificación por ticket. Tras switchStrategyAfter correcciones seguidas sin avance se cambia de estrategia; al llegar a maxIterations se para y se avisa al dueño."
+  },
+  "bite": {
+    "max": 8,
+    "timeoutSeconds": 300,
+    "notes": "bite.mjs rompe a propósito hasta max líneas nuevas de producción, de una en una, y mira si las pruebas lo notan."
+  },
+  "polish": {
+    "triggerBelow": 7,
+    "candidates": 2,
+    "maxRounds": 2,
+    "notes": "Se lanza a mano, desde /land (nota < triggerBelow) o desde el informe de /calibrate. 1 GPT + 1 Sonnet; 2ª ronda solo si ninguno gana y la base sigue < triggerBelow."
+  },
+  "quota": {
+    "gptRetryAfterMinutes": 60,
+    "notes": "gpt.sh guarda ~/.cache/devline-harness/gpt-quota.json al quedarse sin cuota (hasta la hora de reinicio que informe Codex o detectedAt + gptRetryAfterMinutes) y lo borra al responder bien. /forge, /land y /polish lo consultan con trust.mjs quota."
+  },
+  "push": {
+    "maxPerPr": 2,
+    "notes": "Cada push a un PR relanza su CI completo y gasta minutos de GitHub Actions. Push 1: lo abre (/forge o /polish). Push 2: lo deja listo para mergear tras /land, con todas las correcciones, la base del PR (su baseRefName) ya traída en local y las puertas en verde sobre ese commit. Nada en medio: ni para respaldar ni tras cada vuelta. Un tercero se pide al dueño con el motivo. No cuenta el push que solo trae la base después de un merge: se hace en el siguiente PR que se va a mergear y solo si lo necesita, no en toda la pila. Si lleva algo más, cuenta. Editar título o cuerpo (gh pr edit) no cuenta."
+  },
+  "land": {
+    "secondReviewerWhen": ["sensitive", "mixedAuthors"],
+    "securityAreas": ["entradas", "permisos", "inyeccion", "secretos", "datos-privados", "red", "archivos", "abuso", "dependencias", "modelos"],
+    "notes": "securityAreas: trust.mjs record rechaza un informe que no responda a todas; qué mirar en cada una está en security.md. El revisor de otra familia que el autor siempre; el segundo solo en estos casos."
+  },
+  "levels": {
+    "N1": {
+      "minLabeled": 50,
+      "minHumanLabeled": 20,
+      "minPrecision": 0.8,
+      "minSeededHigh": 12,
+      "minSevereRecall": 0.85,
+      "minJudgeVotes": 20,
+      "minJudgeAgreement": 0.8,
+      "maxEscapes": 0,
+      "windowDays": 30,
+      "kinds": ["docs", "tests-only", "polish-refactor-tests-intact", "ui-with-screenshots", "lint-fix"],
+      "maxDiffLines": 400,
+      "maxFiles": 15
+    },
+    "N2": {
+      "minLabeled": 120,
+      "minHumanLabeled": 40,
+      "minPrecision": 0.85,
+      "minSeededHigh": 24,
+      "minSevereRecall": 0.9,
+      "minJudgeVotes": 40,
+      "minJudgeAgreement": 0.85,
+      "maxEscapes": 0,
+      "windowDays": 60,
+      "kinds": ["feature", "fix", "refactor"],
+      "maxDiffLines": 800,
+      "maxFiles": 30
+    }
+  },
+  "blockingEscapeSeverities": ["medium", "high"],
+  "escapesNotes": "Un escape medium o high dentro de windowDays deja al agente en N0 (maxEscapes es 0); los low se cuentan y no bloquean.",
+  "alwaysHuman": [
+    "**/auth/**",
+    "**/oauth/**",
+    "**/*auth*.*",
+    "**/*billing*/**",
+    "**/*payment*/**",
+    "**/*paddle*/**",
+    "**/*stripe*/**",
+    "**/migrations/**",
+    "**/*.sql",
+    "**/schema.prisma",
+    ".github/**",
+    ".gitlab-ci.yml",
+    "**/Dockerfile",
+    "**/docker-compose*.yml",
+    "**/compose*.yml",
+    "**/nginx*.conf",
+    "**/*.tf",
+    "**/k8s/**",
+    "**/helm/**",
+    "package.json",
+    "**/package.json",
+    "pnpm-lock.yaml",
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-workspace.yaml",
+    "Cargo.toml",
+    "**/Cargo.toml",
+    "Cargo.lock",
+    "pyproject.toml",
+    "uv.lock",
+    "poetry.lock",
+    "requirements*.txt",
+    "go.mod",
+    "go.sum",
+    "**/.env*",
+    "**/*secret*",
+    "**/*credential*"
+  ],
+  "alwaysHumanExcept": [
+    "**/.env.example",
+    "**/.env.*.example",
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/*_test.*",
+    "**/__tests__/**"
+  ],
+  "sizeExclude": [
+    "**/*.test.*",
+    "**/*.spec.*",
+    "**/*_test.*",
+    "**/__tests__/**",
+    "**/tests/**",
+    "**/test/**",
+    "**/e2e/**",
+    "**/__snapshots__/**",
+    "**/fixtures/**",
+    "**/__fixtures__/**",
+    "**/testdata/**",
+    "**/*.json",
+    "**/*.jsonl",
+    "**/*.txt",
+    "**/*.md",
+    "**/*.snap",
+    "**/*.generated.*",
+    "**/generated/**",
+    "**/*.lock",
+    "**/*-lock.json",
+    "**/*-lock.yaml",
+    "**/go.sum",
+    "**/*.min.js"
+  ],
+  "autoMergeEnabled": false
+}
