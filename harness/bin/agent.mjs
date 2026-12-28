@@ -14,7 +14,7 @@ import { constants, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { UsageError, fail, oneOf } from './lib/args.mjs';
-import { EXIT_CODES, deliveryText, fileLabel, finishDelivery, forgetDelivery, recordAbsence, reportPath, startDelivery } from './lib/delivery.mjs';
+import { EXIT_CODES, deliveryText, fileLabel, finishDelivery, forgetDelivery, recordAbsence, recordProviderPid, reportPath, startDelivery } from './lib/delivery.mjs';
 import { createDisposableCopy } from './lib/disposable-copy.mjs';
 import { runCommand } from './lib/exec.mjs';
 import { CACHE_DIR, HARNESS_DIR } from './lib/paths.mjs';
@@ -41,12 +41,10 @@ function parseCall(argv) {
   return { provider, label, dir: resolve(dir), mode: oneOf('modo', mode, ['write', 'review', 'read']), effort: oneOf('esfuerzo', effort, ['low', 'medium', 'high']), prompt: resolve(prompt) };
 }
 
-/** Sin encargo no se lanza nada: lo entregado antes con esa etiqueta deja de valer. */
-function readPrompt({ prompt, dir, label }) {
+function readPrompt({ prompt }) {
   try {
     return readFileSync(prompt, 'utf8');
   } catch {
-    forgetDelivery(dir, label);
     return fail(`no se puede leer ${prompt}`);
   }
 }
@@ -75,11 +73,12 @@ function forwardSignals(child) {
 }
 
 /** Lo que dice el programa va al log según llega, y a la vez se guarda para leer su respuesta. */
-function run({ cmd, args, stdin, env }, { cwd, log }) {
+function run({ cmd, args, stdin, env }, { cwd, log, onStart }) {
   return new Promise((done) => {
     const input = stdin ? openSync(stdin, 'r') : 'ignore';
     const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: [input, 'pipe', 'pipe'], detached: true });
     if (stdin) closeSync(input);
+    if (child.pid) onStart(child.pid);
     const signals = forwardSignals(child);
     const chunks = [];
     const keep = (chunk) => { chunks.push(chunk); appendFileSync(log, chunk); };
@@ -146,7 +145,7 @@ async function delegate({ provider, label, dir, mode, effort, text }, scratch) {
 
   startDelivery({ provider, dir, label, mode, pid: process.pid });
   const cwd = copy?.dir ?? dir;
-  const { status, interrupted, output } = await run(provider.command({ mode, model, effort, requestFile, dir: cwd }), { cwd, log });
+  const { status, interrupted, output } = await run(provider.command({ mode, model, effort, requestFile, dir: cwd }), { cwd, log, onStart: (pid) => recordProviderPid(dir, label, pid) });
   const delivery = finishDelivery({ provider, dir, label, status, output, tampered: copy?.changes() ?? [] });
   report(delivery, { provider, dir, label });
   return interrupted ? status : EXIT_CODES[delivery.state];
@@ -155,6 +154,8 @@ async function delegate({ provider, label, dir, mode, effort, text }, scratch) {
 async function main(argv) {
   const call = parseCall(argv);
   const { provider, label, dir, mode } = call;
+  // Desde aquí, lo entregado antes con esta etiqueta ya no vale, aunque no se llegue a lanzar nada.
+  forgetDelivery(dir, label);
   const text = readPrompt(call);
   ignoreReports(dir);
 
@@ -165,8 +166,6 @@ async function main(argv) {
     return EXIT_CODES.quota;
   }
 
-  // Desde aquí, lo entregado antes con esta etiqueta ya no vale, aunque ni siquiera se llegue a lanzar.
-  forgetDelivery(dir, label);
   const scratch = mkdtempSync(join(tmpdir(), 'harness-agent-'));
   try {
     return await delegate({ ...call, text }, scratch);

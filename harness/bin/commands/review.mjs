@@ -61,7 +61,7 @@ function missingText(plan) {
     .filter(({ status }) => !status.available)
     .map(({ provider, status }) => `${provider.name}: ${status.reason}`);
   const same = plan.sameFamily ? ' Revisará Claude lo que escribió Claude: Opus con contexto limpio, y record --same-family. El veredicto lo dirá.' : '';
-  return `${why.join('; ') || 'No hay más proveedores configurados'}. Falta un revisor de otra familia.${same}`;
+  return `${why.join('; ') || 'No hay más proveedores configurados'}. ${plan.sameFamily ? 'Falta un revisor de otra familia.' : 'Falta el segundo revisor.'}${same}`;
 }
 
 export const reviewCommands = {

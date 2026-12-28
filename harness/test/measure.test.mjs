@@ -259,6 +259,6 @@ test('report: dice «sin medir» y separa atendidos de juzgados', () => {
 });
 
 test('report: el coste de /polish no se mezcla con el de otros harness', () => {
-  const cost = (harness, claudeTokens) => ({ ts: new Date().toISOString(), type: 'cost', harness, outcome: 'winner', claudeTokens, gptCalls: 2 });
-  assert.match(createCli({ events: [...swept(1).map((e) => ({ ...e, ts: new Date().toISOString() })), cost('polish', 100), cost('forge', 900)] }).trust('report').stdout, /\/polish: 1 run\(s\).*media 100 tokens/);
+  const cost = (harness, claudeTokens, calls) => ({ ts: new Date().toISOString(), type: 'cost', harness, outcome: 'winner', claudeTokens, ...calls });
+  assert.match(createCli({ events: [...swept(1).map((e) => ({ ...e, ts: new Date().toISOString() })), cost('polish', 100, { gptCalls: 2 }), cost('polish', 100, { externalCalls: 4 }), cost('forge', 900, { externalCalls: 90 })] }).trust('report').stdout, /\/polish: 2 run\(s\).*media 100 tokens Claude y 3 llamadas/);
 });

@@ -115,6 +115,13 @@ test('gate: feature necesita N2 y polish necesita jueces calibrados', () => {
   assert.match(evaluateGate({ ...base, kind: 'polish-refactor-tests-intact' }).reasons.join(), /judge-opus/);
 });
 
+test('gate: polish pide además un juez calibrado de otra familia, y basta con uno', () => {
+  const votes = (...raters) => raters.flatMap((rater) => Array.from({ length: 20 }, (_, i) => ({ ts: ts(), type: 'pref', repo: 'r1', lang: 'ts', item: `p-${i}`, rater, choice: 'cand' })));
+  const reasons = (...raters) => evaluateGate({ profile: { repo: 'r1', alwaysHuman: [] }, lang: 'ts', kind: 'polish-refactor-tests-intact', files: ['src/a.ts'], lines: 20, reviewers: ['reviewer-claude'], authorLines: { gpt: 10 }, stats: computeStats(votes('human', ...raters), NOW).stats }).reasons.join();
+  assert.match(reasons('judge-opus'), /ningún juez de otra familia/);
+  assert.doesNotMatch(reasons('judge-opus', 'judge-gpt'), /judge-|ningún juez/);
+});
+
 test('sweep: hunk que toca la línea ±5 = atendido', () => {
   const patch = '@@ -10,4 +10,4 @@\n a\n b\n-const x = 1;\n+const x = 2;';
   assert.deepEqual(changedPositions(patch), [{ line: 12, trivial: false }, { line: 13, trivial: false }]);

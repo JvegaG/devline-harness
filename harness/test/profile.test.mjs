@@ -341,11 +341,16 @@ test('install.sh: sin Claude Code se para, lo explica y no toca nada', () => {
   rmSync(join(cli.home, 'bin', 'claude'));
   const only = join(cli.home, 'solo');
   mkdirSync(only);
-  for (const name of ['bash', 'sh', 'dirname', 'date', 'mkdir', 'ln', 'mktemp', 'rm', 'sed', 'env', 'node', 'git']) symlinkSync(execFileSync('which', [name], { encoding: 'utf8' }).trim(), join(only, name));
+  for (const name of ['bash', 'sh', 'dirname', 'date', 'mkdir', 'ln', 'mktemp', 'rm', 'sed', 'env', 'node', 'git', 'basename', 'mv', 'readlink', 'cat', 'grep', 'chmod', 'python3']) symlinkSync(execFileSync('which', [name], { encoding: 'utf8' }).trim(), join(only, name));
   const alone = spawnSync('bash', [join(BIN, '..', '..', 'install.sh')], { env: { ...cli.env, PATH: only, CLAUDECODE: '' }, encoding: 'utf8' });
   assert.equal(alone.status, 1);
   assert.match(alone.stderr, /Falta Claude Code/);
   assert.equal(existsSync(join(cli.home, '.claude')), false);
+  // Desde un clon sin tests: con ellos, install.sh lanzaría esta misma suite.
+  const clone = join(newDir(), 'clon');
+  cpSync(join(BIN, '..', '..'), clone, { recursive: true, filter: (path) => !/[\\/](\.git|node_modules|test)$/.test(path) });
+  const inSession = spawnSync('bash', [join(clone, 'install.sh')], { env: { ...cli.env, PATH: only, CLAUDECODE: '1' }, encoding: 'utf8' });
+  assert.equal(inSession.status, 0, inSession.stderr);
 });
 
 test('install.sh: si el clon es ~/.claude, lo dice y no toca nada', () => {

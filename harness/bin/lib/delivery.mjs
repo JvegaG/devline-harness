@@ -44,10 +44,13 @@ function judgeWriting({ name, report, changed }) {
  * `tampered` es lo que cambió quien solo tenía que leer: su informe no vale, porque ya no se sabe sobre qué código habla.
  */
 export function judgeDelivery({ provider: { name, tool }, mode, status, quotaError, report, changed = null, tampered = [] }) {
-  if (quotaError) return { state: 'quota', reason: `${name} se quedó sin cuota` };
-  if (status !== 0) return { state: 'failed', reason: `${tool} falló (código ${status})` };
+  // También si falla o se queda sin cuota: repetir la llamada tomaría lo cambiado por el estado de partida.
+  const touched = tampered.length ? `${name} solo tenía que leer y cambió ${tampered.slice(0, 8).join(', ')}` : null;
+  const because = (reason) => [reason, touched].filter(Boolean).join(' · ');
+  if (quotaError) return { state: 'quota', reason: because(`${name} se quedó sin cuota`) };
+  if (status !== 0) return { state: 'failed', reason: because(`${tool} falló (código ${status})`) };
   if (mode === 'write') return judgeWriting({ name, report, changed });
-  if (tampered.length) return { state: 'unconfirmed', reason: `${name} solo tenía que leer y cambió ${tampered.slice(0, 8).join(', ')}` };
+  if (touched) return { state: 'unconfirmed', reason: touched };
   return report ? { state: 'done', reason: null } : { state: 'unconfirmed', reason: `la respuesta de ${name} no termina en JSON: no hubo informe` };
 }
 
@@ -66,6 +69,9 @@ export function startDelivery({ provider, dir, label, mode, pid, now = Date.now(
   rmSync(reportPath(dir, label), { force: true });
   return writeDelivery(dir, label, { provider: provider.id, name: provider.name, label, mode, state: 'running', pid, startedAt: new Date(now).toISOString(), before: mode === 'write' ? snapshot(dir) : null });
 }
+
+/** Si matan a quien lo lanzó, el proveedor puede seguir escribiendo: con su grupo de procesos se sabe. */
+export const recordProviderPid = (dir, label, providerPid) => writeDelivery(dir, label, { ...readDelivery(dir, label), providerPid });
 
 export function finishDelivery({ provider, dir, label, status, output, tampered }) {
   const started = readDelivery(dir, label);
@@ -89,7 +95,8 @@ function isAlive(pid) {
 export function currentDelivery(dir, label, now = Date.now()) {
   const delivery = readDelivery(dir, label);
   if (delivery?.state !== 'running') return delivery;
-  const running = isAlive(delivery.pid) && now - Date.parse(delivery.startedAt) < LONGEST_RUN;
+  const working = isAlive(delivery.pid) || (delivery.providerPid && isAlive(-delivery.providerPid));
+  const running = working && now - Date.parse(delivery.startedAt) < LONGEST_RUN;
   return running ? delivery : { ...delivery, state: 'failed', reason: `la llamada a ${delivery.name} se cortó`, changed: changedSince(dir, delivery.before) };
 }
 

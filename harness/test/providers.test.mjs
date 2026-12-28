@@ -261,3 +261,71 @@ test('hablar de cuotas en un trabajo que sale bien no es quedarse sin cuota; fal
   assert.match(result.stdout, /^SIN CUOTA$/m);
   assert.match(cli.trust('quota').stdout, /^gemini: sin cuota hasta /m);
 });
+
+test('si matan a quien lo lanzó, no se da por cortado a un proveedor que sigue escribiendo', async () => {
+  addProvider('falso', 'cat > /dev/null; echo x > empezado; sleep 30');
+  const child = spawn('bash', [join(BIN, 'agent.sh'), 'falso', 'b1', repo.dir, 'write', 'low', cli.file('encargo.md', 'x')], { env: cli.env, stdio: 'ignore', detached: true });
+  const ended = new Promise((done) => child.on('exit', done));
+  while (!existsSync(join(repo.dir, 'empezado'))) await sleep(50);
+  process.kill(-child.pid, 'SIGKILL');
+  await ended;
+  const state = () => cli.trust('delivery', '--dir', repo.dir, '--label', 'b1').stdout;
+  assert.match(state(), /running/);
+  process.kill(-JSON.parse(readFileSync(join(repo.dir, '.harness-out', 'b1.delivery.json'), 'utf8')).providerPid, 'SIGKILL');
+  await sleep(200);
+  assert.match(state(), /se cortó/);
+});
+
+test('una llamada que no llega a lanzarse tampoco deja viva la entrega anterior', () => {
+  addProvider('falso', `cat > /dev/null; echo x > nuevo.ts; ${answer(DONE)}`);
+  assert.equal(agent('falso').status, 0);
+  writeFileSync(join(providersDir(), '..', 'policy.json'), JSON.stringify({ providers: { exclude: ['gtp'] } }));
+  const rejected = agent('falso');
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /no hay ningún proveedor «gtp»/);
+  assert.equal(existsSync(reportOf()), false);
+});
+
+test('lo que cambia quien solo tenía que leer se dice también si falla o se queda sin cuota', () => {
+  for (const [end, code] of [['exit 1', 7], ['echo "LIMITE: try again in 2 hours"; exit 1', 4]]) {
+    addProvider('falso', `cat > /dev/null; echo ${code} > ${repo.dir}/base.ts; ${end}`);
+    const result = agent('falso', { mode: 'review' });
+    assert.equal(result.status, code);
+    assert.match(result.stdout, /solo tenía que leer y cambió .*base\.ts/);
+  }
+});
+
+test('la copia de un clon superficial compara con la base como el original', () => {
+  for (const file of ['b.ts', 'c.ts']) repo.commit(file);
+  repo.git('push', '-q', 'origin', 'main');
+  repo.git('checkout', '-qb', 'feat/x');
+  repo.commit('d.ts');
+  repo.git('push', '-q', 'origin', 'feat/x');
+  const shallow = join(cli.home, 'superficial');
+  repo.git('clone', '-q', '--depth', '2', '--no-single-branch', '-b', 'feat/x', `file://${repo.git('remote', 'get-url', 'origin').trim()}`, shallow);
+  addProvider('falso', `cat > /dev/null; test "$(git diff --name-only origin/main...HEAD)" = d.ts && git log --oneline > /dev/null || exit 9; ${answer({ findings: [] })}`);
+  const result = cli.run('agent.sh', 'falso', 'b1', shallow, 'review', 'low', cli.file('encargo.md', 'x'));
+  assert.equal(result.status, 0, result.stdout);
+});
+
+test('lo ignorado en info/exclude y el seguimiento de ramas no cuentan como cambio; config.worktree sí', () => {
+  writeFileSync(join(repo.dir, '.git', 'info', 'exclude'), 'dist/');
+  const review = (script) => { addProvider('falso', `cat > /dev/null; ${script}; ${answer({ findings: [] })}`); return agent('falso', { mode: 'review' }).status; };
+  assert.equal(review(`mkdir dist; echo x > dist/a.js; git -C ${repo.dir} config branch.otra.merge refs/heads/otra`), 0);
+  repo.git('config', 'extensions.worktreeConfig', 'true');
+  assert.equal(review(`git -C ${repo.dir} config --worktree core.fsmonitor malo`), 5);
+});
+
+test('el juez principal es el de Claude aunque otro proveedor vaya antes', () => {
+  addProvider('falso', '', { rank: -1 });
+  const { stdout } = cli.trust('verdict', '--dir', repo.dir, '--files', 'src/a.ts', '--lines', '9', '--reviewers', 'reviewer-claude', '--lang', 'ts', '--kind', 'polish-refactor-tests-intact', '--author-lines', 'gpt=9');
+  assert.match(stdout, /judge-opus no llega a N1/);
+  assert.match(stdout, /ningún juez de otra familia llega a N1 en ts \(judge-falso, judge-gpt/);
+});
+
+test('reviewers: si el que falta es el segundo, no dice que falte otra familia', () => {
+  cli.quota('gpt', '2999-01-01T00:00:00Z');
+  const { stdout } = cli.trust('reviewers', '--dir', repo.dir, '--files', 'src/auth/x.ts', '--author-lines', 'gpt=9');
+  assert.match(stdout, /^reviewer-claude\n/);
+  assert.match(stdout, /Falta el segundo revisor\.$/m);
+});

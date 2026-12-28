@@ -1,7 +1,7 @@
 import { matchesGlob } from './glob.mjs';
 import { POLICY, samePr } from './ledger.mjs';
 import { levelOf } from './stats.mjs';
-import { JUDGES, familyOf } from './vocabulary.mjs';
+import { JUDGES, MAIN_JUDGE, familyOf } from './vocabulary.mjs';
 
 export function sensitiveFiles(files, extraGlobs = []) {
   const include = [...POLICY.alwaysHuman, ...extraGlobs];
@@ -149,9 +149,9 @@ function reviewReasons({ reviewed, reviewGap, independence, securityReviewed, op
 /** Decide el juez de Claude y lo confirma uno de otra familia: basta con que uno de los demás esté calibrado. */
 function judgeReasons(stats, lang) {
   const isCalibrated = (judge) => levelOf(stats, judge, '*', lang) >= 1;
-  const [main, ...others] = JUDGES;
+  const others = JUDGES.filter((judge) => judge !== MAIN_JUDGE);
   return [
-    isCalibrated(main) ? null : `${main} no llega a N1 en ${lang}: la nota del refactor no está calibrada`,
+    isCalibrated(MAIN_JUDGE) ? null : `${MAIN_JUDGE} no llega a N1 en ${lang}: la nota del refactor no está calibrada`,
     others.some(isCalibrated) ? null : `ningún juez de otra familia llega a N1 en ${lang} (${others.join(', ')}): nadie calibrado confirma el refactor`,
   ].filter(Boolean);
 }
