@@ -31,6 +31,7 @@ function addProvider(id, script, { file = id, ...extra } = {}) {
     installed: () => ${fields.installed},
     command: ({ mode, model, effort, requestFile, dir }) => ({ cmd: 'bash', args: [${JSON.stringify(join(dir, `${file}.sh`))}, mode, model, effort, dir], stdin: requestFile }),
     quotaError: /^LIMIT.*$/m,
+    ${fields.repoConfig ? `repoConfig: ${fields.repoConfig},` : ''}
   };`);
 }
 
@@ -260,6 +261,7 @@ test('whoever reviews in a copy does not load the agent configuration the repo b
   repo.git('add', '-Af');
   // A submodule is a folder in the copy.
   repo.git('update-index', '--add', '--cacheinfo', `160000,${repo.git('rev-parse', 'HEAD').trim()},lib/.gemini`);
+  mkdirSync(join(repo.dir, 'lib', '.gemini'), { recursive: true });
   repo.git('commit', '-qm', 'configuration');
   const look = `find . -path ./.git -prune -o -type f -print > ${join(cli.home, 'seen.txt')}`;
   for (const [name, order] of [['gemini', 'cat'], ['grok', `cat "$(sed 's/^Read the whole file //; s/ and carry out the order.*//' <<< "\${@: -1}")"`]]) {
@@ -268,16 +270,24 @@ test('whoever reviews in a copy does not load the agent configuration the repo b
     const seen = readFileSync(join(cli.home, 'seen.txt'), 'utf8').trim().split('\n').sort();
     assert.deepEqual(seen.filter((path) => /\/\.|gemini/.test(path)), ['./.env.example', './src/gemini.ts'], name);
     const request = readFileSync(join(cli.home, 'order.txt'), 'utf8');
-    for (const path of config) assert.ok(request.includes(JSON.stringify(path)), `${name}: ${path}`);
+    for (const path of [...config, 'lib/.gemini']) assert.ok(request.includes(JSON.stringify(path)), `${name}: ${path}`);
     assert.doesNotMatch(request, /\.env\.example/);
   }
 });
 
+test("a user's provider can add the paths its program loads", () => {
+  repo.commit('.other/rules.md');
+  addProvider('fake', `cat > /dev/null; test ! -e .other/rules.md || exit 9; ${answer({ findings: [] })}`, { repoConfig: '/^\\.other\\//' });
+  assert.equal(agent('fake', { mode: 'review' }).status, 0);
+});
+
 test('running out of quota is told from other limits and from files that mention it', () => {
   const spent = ['429 RESOURCE_EXHAUSTED', 'rate_limit_exceeded', 'rate_limit_error', 'insufficient_quota', '{"code": 429}', 'HTTP/1.1 429', 'Usage limit hit',
-    'You exceeded your current quota', 'You have exhausted your capacity on this model', 'Quota exceeded for metric', 'out of credits', 'Too Many Requests', 'status: 429'];
+    'You exceeded your current quota', 'You have exhausted your capacity on this model', 'Quota exceeded for metric', 'out of credits', 'Too Many Requests', 'status: 429',
+    "You've hit your limit · resets 5pm", 'You have reached your limit', 'Free tier limit reached', 'credit limit reached'];
   const other = ['memory limit exceeded', 'File size limit exceeded', 'test exceeded the 5000 ms time limit', 'Reached max session turns limit', 'disk quota exceeded',
-    'src/quota.ts(3,1): error TS2322', 'src/rate-limit.ts failed', 'port 4290 in use', 'error 4291', 'prohibited quotation'];
+    'src/quota.ts(3,1): error TS2322', 'src/rate-limit.ts failed', 'port 4290 in use', 'error 4291', 'prohibited quotation',
+    'FAIL src/rate-limit.test.ts > answers when the limit is reached', 'src/rate-limit.ts: maximum depth exceeded', 'buffer capacity exceeded'];
   assert.deepEqual(spent.filter((line) => !QUOTA_SPENT.test(line)), []);
   assert.deepEqual(other.filter((line) => QUOTA_SPENT.test(line)), []);
 });

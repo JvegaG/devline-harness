@@ -14,7 +14,7 @@ One file per provider. The harness loads the ones in this folder and those the u
 | `install` | What to do to install it. |
 | `command({ mode, model, effort, requestFile, dir })` | `{ cmd, args, stdin?, env? }`. `stdin` is the path of a file. The order always goes in a file, because a long one does not fit as an argument. |
 | `quotaError` | Expression that recognises the line it prints when it is out of quota. |
-| `repoConfig` | Optional. Expression with other paths of the repo that the program loads on its own. The copy it reviews in already lacks those of the known agents (`.agents`, `.claude`, `.codex`, `.cursor`, `.gemini`, `.grok`, `.mcp.json` and `.env*`), because anyone could have written them. The repo's instructions (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) stay: they are reviewed like the rest of the change. |
+| `repoConfig` | Optional. Expression with other paths of the repo that the program loads on its own. The copy it reviews in already lacks those of the known agents (`.agents`, `.claude`, `.codex`, `.cursor`, `.gemini`, `.grok`, `.mcp.json` and `.env*` except its examples), because anyone could have written them. The repo's instructions (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) stay: they are reviewed like the rest of the change. |
 | `quotaExitsWithZero` | `true` if it says it is out of quota and still exits with 0. Without this, `quotaError` is only checked when the program fails: work that goes well can mention quotas. |
 | `judge` | Name its votes as a judge are saved under, if it is not the `id`: Claude's are `judge-opus`. |
 | `experimental` | `true` until someone has tried it with a real account. It is not used until the user adds it to `providers.order`, and it is marked when it reviews. |
