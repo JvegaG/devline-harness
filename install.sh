@@ -52,8 +52,8 @@ if (pre.some((h) => (h.hooks ?? []).some((x) => x.command === command))) {
 JS
 
 echo "Dependencias"
-node_major="$(node -p 'process.versions.node.split(".")[0]')"
-[ "$node_major" -ge 20 ] && ok "node $(node -v)" || warn "node $(node -v): hace falta 20 o más"
+# 22.13 trae stripTypeScriptTypes, con el que bite descarta roturas que no compilan.
+node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 13) ? 0 : 1)' && ok "node $(node -v)" || warn "node $(node -v): hace falta 22.13 o más"
 command -v git >/dev/null && ok "git" || warn "falta git"
 command -v python3 >/dev/null && ok "python3 (lo usa el hook)" || warn "falta python3: el hook no podrá congelar los tests"
 command -v gitleaks >/dev/null && ok "gitleaks (segunda mirada a los secretos)" || warn "falta gitleaks: preflight busca secretos solo con sus patrones propios"
