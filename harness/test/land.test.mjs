@@ -104,6 +104,16 @@ test('record: saves findings, scores and security in one go, and the verdict see
   assert.match(reasons(cli), /anyone reads someone else's data/);
 });
 
+test('a report written before the harness was in English can still be recorded', () => {
+  const former = ['entradas', 'permisos', 'inyeccion', 'secretos', 'datos-privados', 'red', 'archivos', 'abuso', 'dependencias', 'modelos'];
+  const security = former.map((area) => ({ area, applies: area === 'red', ok: area !== 'red', evidence: 'x' }));
+  const finding = { severity: 'high', title: 't', file: 'a.ts', line: 1, evidence: 'e', category: 'security', area: 'red' };
+  const cli = createCli();
+  const result = record(cli, reviewReport({ findings: [finding], security }));
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(cli.events().find(({ type }) => type === 'finding').area, 'network');
+});
+
 test('record: an incomplete report leaves nothing half done', () => {
   const cli = cliWith();
   const withoutArea = reviewReport({ findings: [bug] });

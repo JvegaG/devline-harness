@@ -17,7 +17,7 @@ export const deliveryPath = (dir, label) => join(dir, '.harness-out', `${fileLab
 // A malformed pending item is still pending: dropping it would mark the block as finished.
 const listed = (value) => [value ?? []].flat().map((item) => (typeof item === 'string' ? item : JSON.stringify(item))).filter((item) => item.trim());
 
-const FAILED_TESTS = /(?<!\bfixed\s+(?:the\s+)?)\b[1-9]\d*\s+(?:tests?\s+)?(?:failed|failing|failures?|fallan|fallid[ao]s?|en rojo)\b|\bfail(?:ed|ures)?:?\s+[1-9]/i;
+const FAILED_TESTS = /\b[1-9]\d*\s+(?:tests?\s+)?(?:failed|failing|failures?|fallan|fallid[ao]s?|en rojo|(?:are\s+|in\s+)?red)\b|\bfail(?:ed|ures)?:?\s+[1-9]/i;
 // "src/a.ts:12" or the absolute path name the same file git calls "src/a.ts".
 const namesFile = (listedPath, file) => { const path = normalize(listedPath).replace(/:\d+(?::\d+)?$/, ''); return path === normalize(file) || (isAbsolute(path) && path.endsWith(`/${normalize(file)}`)); };
 

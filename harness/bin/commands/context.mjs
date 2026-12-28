@@ -35,6 +35,6 @@ export function changeContext(flags) {
 export function sourceText({ headRefName, local, ahead, diverged }) {
   if (local) return `Measured on the local branch ${headRefName}${ahead ? ` (${ahead} commit(s) not pushed)` : ''}.`;
   return diverged
-    ? `⚠ Measured on GitHub: the local branch ${headRefName} does not contain what is published. Fetch it before continuing.`
+    ? `⚠ Measured on GitHub: the local branch ${headRefName} does not contain what is published. Merge that into it before continuing.`
     : `Measured on GitHub: there is no local branch ${headRefName}.`;
 }

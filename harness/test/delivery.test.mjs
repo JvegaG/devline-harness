@@ -64,7 +64,9 @@ test("write: confirming with pending items, without criteria, without tests or w
   assert.equal(state({ files: ['apps/web/new.ts'] }), 'unconfirmed');
   assert.equal(state({ tests: { command: 'x', result: 'pass 9 · fail 3' } }), 'unconfirmed');
   assert.equal(state({ tests: { command: 'x', result: 'pass 9 · fail 0' } }), 'done');
-  assert.equal(state({ tests: { command: 'x', result: 'fixed the 2 failures; 12 pass' } }), 'done');
+  assert.equal(state({ tests: { command: 'x', result: 'both earlier failures fixed; 12 pass' } }), 'done');
+  // A result that talks about failures is checked by hand even if it says they were fixed.
+  for (const result of ['10 passed, 1 fixed\n2 failed', 'could not get them fixed\n3 failing', 'not fixed 3 failing tests', '2 tests are red', '3 red']) assert.equal(state({ tests: { command: 'x', result } }), 'unconfirmed', result);
   assert.equal(state({ tests: { command: 'x', result: '3 failed, 5 passed' } }), 'unconfirmed');
   assert.equal(state({ tests: { command: 'x', result: '0 failed, 5 passed' } }), 'done');
   assert.equal(state({ tests: undefined }), 'unconfirmed');

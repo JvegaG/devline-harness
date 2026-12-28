@@ -85,7 +85,7 @@ function hasOpenPullRequest({ dir, branch, exec }) {
 
 /** Why the last review does not cover what is going to be merged, or null if it does. */
 export function reviewGap({ dir, source, sha, exec = runCommand }) {
-  if (source.diverged) return `the local branch ${source.headRefName} does not contain what is published on GitHub: fetch it and measure again`;
+  if (source.diverged) return `the local branch ${source.headRefName} does not contain what is published on GitHub: merge that into it and measure again`;
   if (!isCommitHash(sha)) return 'the last review did not record which commit it read (trust.mjs record --sha)';
   const git = gitIn({ dir, exec });
   if (!git.exists(source.head)) return `the commit of the PR is missing locally: git fetch origin pull/<n>/head`;

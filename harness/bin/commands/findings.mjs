@@ -5,7 +5,7 @@ import { csv, fail, numberOf, oneOf, required, requiredText } from '../lib/args.
 import { deferralStatus, deferrals, findingsById, fixedInOwnPr, inheritedBy, parseTarget, rejectedFindings } from '../lib/deferral.mjs';
 import { POLICY, append, readEvents, samePr, stableFraction, withLedger } from '../lib/ledger.mjs';
 import { isCommitHash } from '../lib/pull-request.mjs';
-import { reportProblems } from '../lib/review-report.mjs';
+import { reportProblems, withCurrentAreas } from '../lib/review-report.mjs';
 import { repoIdentity } from '../lib/repo-identity.mjs';
 import { showFinding } from '../lib/show.mjs';
 import { JUDGES, modelOf, reviewerOf, severityOf } from '../lib/vocabulary.mjs';
@@ -52,7 +52,7 @@ function candidateSha({ repo, pr, sha }) {
 
 function readReport(path) {
   let report;
-  try { report = JSON.parse(readFileSync(path, 'utf8')); } catch (error) { fail(`cannot read the report ${path}: ${error.message}`); }
+  try { report = withCurrentAreas(JSON.parse(readFileSync(path, 'utf8'))); } catch (error) { fail(`cannot read the report ${path}: ${error.message}`); }
   const problems = reportProblems(report);
   if (problems.length) fail(`incomplete report, nothing is recorded:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
   return report;
