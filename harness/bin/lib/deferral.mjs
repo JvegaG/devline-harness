@@ -77,7 +77,7 @@ export function knownFailuresText(events, repo, pr) {
   const inherited = inheritedBy(events, repo, pr).filter((d) => !d.resolvedBy);
   const discarded = discardedFindings(events, repo, pr);
   return [
-    ...(own.length ? [`⚠ Se mergea con ${own.length} fallo(s) conocido(s):`] : []),
+    ...(own.length ? [`⚠ Si se mergea, quedan ${own.length} fallo(s) conocido(s):`] : []),
     ...own.map((d) => `  - ${describe(d)} → lo arregla ${targetText(d)}${d.resolvedBy ? ' (arreglo confirmado allí)' : ''}`),
     ...(inherited.length ? [`⚠ Este PR debe arreglar ${inherited.length} fallo(s) aplazado(s), sin confirmar:`] : []),
     ...inherited.map((d) => `  - ${describe(d)} (de ${originText(d)})`),

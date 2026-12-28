@@ -44,7 +44,7 @@ test('verdict: deja de decirlo si se arregla aquí, se aplaza, se descarta o es 
 
 test('verdict y reviewers dicen los fallos aplazados y los heredados', () => {
   const own = cliWith(reviewed({ sha: head }), finding('f1'), { type: 'defer', id: 'f1', to: '8' });
-  assert.match(verdict(own).stdout, /^⚠ Se mergea con 1 fallo\(s\) conocido\(s\):\n.*lo arregla #8/);
+  assert.match(verdict(own).stdout, /^PR 7 NO elegible[\s\S]*\n⚠ Si se mergea, quedan 1 fallo\(s\) conocido\(s\):\n.*lo arregla #8/);
   const inherited = cliWith(finding('f1', { pr: '3' }), { type: 'defer', id: 'f1', to: '7' });
   assert.match(cli(inherited).stdout, /Este PR debe arreglar 1 fallo/);
   assert.match(verdict(inherited).stdout, /Este PR debe arreglar 1 fallo/);
@@ -194,6 +194,7 @@ test('verdict: un grave heredado sin confirmar quita la elegibilidad, y sale tam
   const cli = cliWith(reviewed({ sha: head }), finding('f1', { pr: '3' }), { type: 'defer', id: 'f1', to: '7' });
   assert.match(reasons(cli), /sin arreglar ni aplazar[\s\S]*f1 high.*demo#3/);
   assert.match(JSON.parse(verdict(cli, '--json').stdout).knownFailures.join(), /debe arreglar 1 fallo/);
+  assert.match(verdict(cli).stdout, /^PR \S+ NO elegible[\s\S]*debe arreglar 1 fallo/);
 });
 
 test('record: un heredado que se arregló y vuelve a fallar se reabre', () => {

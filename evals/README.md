@@ -56,7 +56,7 @@ Los dos casos de /land arrancan el agente `reviewer` de verdad (Opus), así que 
 - **GPT.** El sandbox no tiene Codex, así que todo corre por la rama «sin cuota». La revisión cruzada real y `gpt.sh` quedan fuera.
 - **GitHub.** No hay red: ni `gh issue view`, ni `gh pr view`, ni el cierre de /forge con push y PR. Los casos de /land usan el modo de rama local.
 - **Modo plan.** En un run no existen `EnterPlanMode` ni `ExitPlanMode`; se comprueba que /forge presenta el plan y espera, no que use esas herramientas.
-- **Worktrees y testigos.** El sandbox protege `.git/worktrees`, así que /land revisa en el checkout o en una copia temporal. Por eso se comprueba que el hallazgo alto quede registrado con `--witness`, no que el archivo del testigo exista en `.harness-out/witness/`.
+- **Worktrees y testigos.** El sandbox protege `.git/worktrees`, así que /land revisa en el checkout o en una copia temporal. Por eso se comprueba que el hallazgo alto quede en el ledger con su testigo marcado (`"witness":true`), no que el archivo del testigo exista en `.harness-out/witness/`.
 - **Nombre del repo.** El workspace del run se llama `cwd`, y ese es el `repo` que aparece en el ledger del run.
 - **/polish y /calibrate.** Sin casos todavía.
 
