@@ -57,7 +57,7 @@ test('write: confirmar con pendientes, sin criterios, sin pruebas o con archivos
   assert.equal(state({ pending: 'falta el reintento' }), 'incomplete');
   assert.equal(state({ pending: { falta: 'x' } }), 'incomplete');
   assert.equal(state({ done: [] }), 'unconfirmed');
-  assert.equal(state({ files: ['/home/ana/repo/nuevo.ts'] }), 'done');
+  assert.equal(state({ files: ['/srv/repo/nuevo.ts'] }), 'done');
   assert.equal(state({ files: ['nuevo.ts:12'] }), 'done');
   assert.equal(state({ files: ['apps/web/nuevo.ts'] }), 'unconfirmed');
   assert.equal(state({ tests: { command: 'x', result: 'pass 9 · fail 3' } }), 'unconfirmed');

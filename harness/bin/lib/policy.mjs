@@ -26,7 +26,8 @@ function parse(path) {
 function readPolicy() {
   const base = parse(join(HARNESS_DIR, 'policy.json'));
   const path = process.env.HARNESS_POLICY || join(DATA_DIR, 'policy.json');
-  if (!existsSync(path)) return base;
+  // Sin archivo propio basta la base; si alguien pide uno con la variable y falta, faltan sus protecciones.
+  if (!process.env.HARNESS_POLICY && !existsSync(path)) return base;
   const own = parse(path);
   const problems = problemsOf(base, own);
   if (problems.length) throw new Error(`política rota: ${path} (${problems.join('; ')})`);

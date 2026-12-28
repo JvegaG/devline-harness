@@ -273,6 +273,10 @@ test('datos del usuario: una policy.json mal escrita se dice con su archivo y su
 test('HARNESS_POLICY: se comprueba igual que la del usuario', () => {
   cli.env.HARNESS_POLICY = cli.file('otra.json', { alwaysHuman: ['a', 7] });
   assert.match(cli.trust('quota').stderr, /otra\.json.*«alwaysHuman\[1\]» debe ser string/);
+  cli.env.HARNESS_POLICY = join(cli.home, 'no-esta.json');
+  const missing = cli.trust('quota');
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /no-esta\.json/);
   cli.env.HARNESS_POLICY = cli.file('otra.json', { levels: { N1: { minPrecision: 0.99 } } });
   const { minPrecision, minLabeled } = JSON.parse(loadedPolicy().stdout).levels.N1;
   assert.equal(minPrecision, 0.99);
@@ -310,7 +314,8 @@ test('show: enseña el commit que leyó el revisor aunque ya hubiera otro poster
     if (call.includes('/contents/')) return Buffer.from(call.includes('ref=aaa') ? 'lo revisado' : 'lo de después').toString('base64');
     return JSON.stringify({ files: [{ filename: 'a.ts', patch: '@@ -1 +1 @@\n-lo revisado\n+lo de después' }] });
   };
-  const shown = showFinding({ finding, dir: '.', tolerance: 5, exec });
+  assert.throws(() => showFinding({ finding: { ...finding, address: 'github.com/luis/demo' }, dir: '.', tolerance: 5, exec }), /es de github\.com\/luis\/demo y GitHub ha contestado con .*ana\/demo/);
+  const shown = showFinding({ finding: { ...finding, address: 'github.com/ana/demo' }, dir: '.', tolerance: 5, exec });
   assert.match(shown, /Código al revisar \(aaaaaaa\):\n.*lo revisado/);
   assert.match(shown, /Commit posterior bbbbbbb/);
   assert.match(shown, /PR consultado: https:\/\/github\.com\/ana\/demo\/pull\/1/);

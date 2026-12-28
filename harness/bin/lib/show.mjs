@@ -38,8 +38,16 @@ function reviewedAt(commits, { sha, pr, ts }) {
   return at;
 }
 
+/** `gh` puede mirar otro repo que el de la carpeta (`GH_REPO`, un fork): manda el PR que ha contestado. */
+function requireSamePr({ address, id }, url) {
+  if (!address || address.startsWith('_local')) return;
+  const [, owner, repo] = new URL(url).pathname.toLowerCase().split('/');
+  if (!address.endsWith(`/${owner}/${repo}`)) fail(`el hallazgo ${id} es de ${address} y GitHub ha contestado con ${url}: mira GH_REPO y \`gh repo set-default\``);
+}
+
 export function showFinding({ finding, dir, tolerance, exec = runCommand }) {
   const info = JSON.parse(exec('gh', ['pr', 'view', String(finding.pr), '--json', 'commits,url'], dir));
+  requireSamePr(finding, info.url);
   const at = reviewedAt(info.commits, finding);
   const reviewed = info.commits[at];
   const later = info.commits.slice(at + 1);
