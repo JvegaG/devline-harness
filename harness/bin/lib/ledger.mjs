@@ -5,7 +5,19 @@ import { DATA_DIR, HARNESS_DIR } from './paths.mjs';
 
 export const DAY = 86_400_000;
 export const LEDGER = process.env.HARNESS_LEDGER ?? join(DATA_DIR, 'ledger', 'events.jsonl');
-export const POLICY = JSON.parse(readFileSync(process.env.HARNESS_POLICY ?? join(HARNESS_DIR, 'policy.json'), 'utf8'));
+
+const readPolicy = (path) => JSON.parse(readFileSync(path, 'utf8'));
+
+/** El `policy.json` del usuario solo lleva lo que cambia; el resto sigue viniendo del harness. */
+function loadPolicy() {
+  const base = readPolicy(process.env.HARNESS_POLICY ?? join(HARNESS_DIR, 'policy.json'));
+  const path = join(DATA_DIR, 'policy.json');
+  const own = !process.env.HARNESS_POLICY && existsSync(path) ? readPolicy(path) : {};
+  const isGroup = (value) => value && typeof value === 'object' && !Array.isArray(value);
+  return { ...base, ...Object.fromEntries(Object.entries(own).map(([key, value]) => [key, isGroup(value) && isGroup(base[key]) ? { ...base[key], ...value } : value])) };
+}
+
+export const POLICY = loadPolicy();
 
 const LOCK = `${LEDGER}.lock`;
 const LOCK_WAIT = 10_000;

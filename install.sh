@@ -4,11 +4,16 @@
 # Se puede repetir sin riesgo. Uso: bash install.sh
 set -euo pipefail
 
-src="$(cd "$(dirname "$0")" && pwd)"
+src="$(cd "$(dirname "$0")" && pwd -P)"
 dest="$HOME/.claude"
 stamp="$(date +%Y%m%d-%H%M%S)"
 ok() { printf '  ✓ %s\n' "$1"; }
 warn() { printf '  ⚠ %s\n' "$1"; }
+
+if [ "$src" = "$(cd "$dest" 2>/dev/null && pwd -P)" ]; then
+  echo "El clon no puede ser ~/.claude: clónalo en otra carpeta y vuelve a lanzar install.sh desde ahí." >&2
+  exit 1
+fi
 
 link() {
   local from="$1" to="$2"
@@ -24,7 +29,8 @@ for agent in "$src"/agents/*.md; do link "$agent" "$dest/agents/$(basename "$age
 link "$src/harness" "$dest/harness"
 ok "skills, agentes y harness enlazados a $src"
 
-data="${HARNESS_DATA_DIR:-$HOME/.local/share/devline-harness}"
+data="${HARNESS_DATA_DIR:-.local/share/devline-harness}"
+case "$data" in /*) ;; *) data="$HOME/$data" ;; esac
 mkdir -p "$data/ledger" "$data/lessons" "$data/profiles"
 chmod 700 "$data"
 ok "tus mediciones, lecciones y perfiles: $data"
@@ -59,5 +65,6 @@ else
 fi
 
 echo "Tests"
-if (cd "$dest/harness" && node --test test/*.test.mjs >/dev/null 2>&1); then ok "tests del harness en verde"; else warn "fallan tests: cd ~/.claude/harness && node --test test/*.test.mjs"; fi
+scratch="$(mktemp -d)"; trap 'rm -rf "$scratch"' EXIT
+if (cd "$dest/harness" && env -u HARNESS_LEDGER -u HARNESS_POLICY HARNESS_DATA_DIR="$scratch" node --test test/*.test.mjs >/dev/null 2>&1); then ok "tests del harness en verde"; else warn "fallan tests: cd ~/.claude/harness && node --test test/*.test.mjs"; fi
 echo "Listo. Abre claude y usa /forge, /land, /polish o /calibrate."

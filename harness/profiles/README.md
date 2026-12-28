@@ -1,13 +1,14 @@
 # Perfiles por repo (opcionales)
 
-`bin/profile.mjs` detecta solo el stack, las puertas y el tipo de proyecto de cualquier repo. Tus perfiles se guardan en `~/.local/share/devline-harness/profiles/`, fuera de este repo. Un perfil solo hace falta para lo que **no se puede detectar**. Nombre: `<repo-en-GitHub>.json` (o el de la carpeta si no hay remoto). Un `.harness.json` en la raíz del repo hace lo mismo y gana sobre este, con dos límites porque viene con el repo y lo pudo escribir cualquiera: sus órdenes (`inProgressCmd`, `startCmd` y `gates`) no se usan hasta que las ves y las aceptas con `profile.mjs <repo> --trust <huella>`, y no puede quitar un `alwaysHumanRepo` tuyo.
+`bin/profile.mjs` detecta solo el stack, las puertas y el tipo de proyecto de cualquier repo. Tus perfiles se guardan en `~/.local/share/devline-harness/profiles/<dueño>/<repo>.json`, fuera de este repo (sin remoto, `profiles/<carpeta>.json`). Van por dueño para que un repo ajeno que se llame igual no use el tuyo. Un perfil solo hace falta para lo que **no se puede detectar**. Un `.harness.json` en la raíz del repo hace lo mismo y gana sobre este, pero viene con el repo y lo pudo escribir cualquiera: no se usa nada de él hasta que lo ves entero y lo aceptas con `profile.mjs <repo> --trust <huella>`. Solo vale desde el principio lo que añade revisión humana, y nunca puede quitar la que pides tú.
 
-Claves admitidas (todas opcionales; los arrays se suman, los objetos se mezclan):
+Claves admitidas (todas opcionales; los arrays se suman, los objetos se mezclan). Cualquier otra clave o tipo es un error:
 
 ```json
 {
   "alwaysHumanRepo": false,
   "alwaysHuman": ["src/app/router/**"],
+  "testPatterns": ["(^|/)pruebas/"],
   "ticket": { "inProgressCmd": "comando que mueve el ticket N a In Progress (usa {N})", "branchFrom": "main" },
   "acceptance": { "baseUrl": "http://localhost:3000", "startCmd": "pnpm dev", "notes": "qué hay que tener levantado" },
   "docs": { "dir": "docs/", "kb": "mapa de la base de conocimiento: lleva a un módulo con las reglas vigentes" },
@@ -15,4 +16,4 @@ Claves admitidas (todas opcionales; los arrays se suman, los objetos se mezclan)
 }
 ```
 
-Para fijar o corregir puertas de un stack, añade un objeto a `stacks` con el mismo `dir` y las `gates` a sobrescribir. Un perfil que no es JSON válido para el comando, porque ignorarlo quitaría sus reglas sin avisar.
+Para fijar o corregir puertas de un stack, añade un objeto a `stacks` con el mismo `dir` y las `gates` a sobrescribir. Un perfil mal escrito para el comando, porque ignorarlo quitaría sus reglas sin avisar.

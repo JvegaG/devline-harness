@@ -9,7 +9,7 @@
 set -uo pipefail
 label="$1"; mode="$3"; effort="$4"
 workdir=$(cd "$2" && pwd) || exit 1
-prompt_file=$(realpath -m "$5")
+case "$5" in /*) prompt_file="$5" ;; *) prompt_file="$PWD/$5" ;; esac
 here=$(cd "$(dirname "$(realpath "$0")")" && pwd); harness="$here/.."
 case "$mode" in write|review|read) ;; *) echo "gpt.sh: modo «$mode» desconocido (write, review o read)" >&2; exit 1 ;; esac
 [ -r "$prompt_file" ] || { node "$here/lib/gpt-delivery.mjs" forget "$workdir" "$label"; echo "gpt.sh: no se puede leer $prompt_file" >&2; exit 1; }
@@ -43,7 +43,7 @@ without_frontmatter() { awk 'NR==1 && /^---$/ {skip=1; next} skip && /^---$/ {sk
 # Revisar y juzgar con el modelo más capaz; escribir con el rápido. GPT_MODEL lo sobrescribe.
 write_flag=""; model="${GPT_MODEL:-gpt-6.2-astra}"
 if [ "$mode" = "write" ]; then write_flag="--write"; model="${GPT_MODEL:-gpt-6.2-sol}"; fi
-logdir="$HOME/.cache/devline-harness"; mkdir -p "$logdir"
+logdir="$HOME/.cache/devline-harness"; mkdir -p "$logdir" || exit 1
 log="$logdir/gpt-${label//[^A-Za-z0-9_-]/_}.log"
 echo "=== GPT ($model) · $label · $(date '+%F %T') ===" > "$log"
 echo "$log"
