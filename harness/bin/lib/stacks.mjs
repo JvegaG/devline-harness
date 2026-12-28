@@ -1,0 +1,189 @@
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+import { shellQuote } from './visible.mjs';
+
+const SKIP = new Set(['node_modules', '.git', 'dist', 'build', 'target', '.next', '.venv', 'venv', 'vendor', 'coverage', '.turbo']);
+const MANIFESTS = ['package.json', 'Cargo.toml', 'pyproject.toml', 'requirements.txt', 'go.mod', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'composer.json', 'Gemfile'];
+
+const has = (dir, f) => existsSync(join(dir, f));
+const readJson = (p) => { try { return JSON.parse(readFileSync(p, 'utf8')); } catch { return null; } };
+const readText = (p) => { try { return readFileSync(p, 'utf8'); } catch { return ''; } };
+
+function findManifestDirs(root, depth = 3) {
+  const found = [];
+  const walk = (dir, d) => {
+    if (MANIFESTS.some((m) => has(dir, m)) || readdirSafe(dir).some((f) => f.endsWith('.csproj') || f.endsWith('.sln'))) found.push(dir);
+    if (d === 0) return;
+    for (const name of readdirSafe(dir)) {
+      if (SKIP.has(name) || name.startsWith('.')) continue;
+      const p = join(dir, name);
+      if (isDir(p)) walk(p, d - 1);
+    }
+  };
+  walk(root, depth);
+  return found;
+}
+function readdirSafe(d) { try { return readdirSync(d); } catch { return []; } }
+function isDir(p) { try { return statSync(p).isDirectory(); } catch { return false; } }
+
+function nodePm(dir, root) {
+  const pkg = readJson(join(dir, 'package.json')) ?? {};
+  const field = (pkg.packageManager ?? readJson(join(root, 'package.json'))?.packageManager ?? '').split('@')[0];
+  if (['npm', 'pnpm', 'yarn', 'bun'].includes(field)) return field;
+  for (const d of [dir, root]) {
+    if (has(d, 'pnpm-lock.yaml') || has(d, 'pnpm-workspace.yaml')) return 'pnpm';
+    if (has(d, 'bun.lockb') || has(d, 'bun.lock')) return 'bun';
+    if (has(d, 'yarn.lock')) return 'yarn';
+    if (has(d, 'package-lock.json')) return 'npm';
+  }
+  return 'npm';
+}
+
+function nodeStack(dir, root) {
+  const pkg = readJson(join(dir, 'package.json')) ?? {};
+  const scripts = pkg.scripts ?? {};
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  const pm = nodePm(dir, root);
+  const run = (s) => `${pm} run ${s}`;
+  const pick = (...names) => names.find((n) => scripts[n] && !/no test specified/.test(scripts[n]));
+  const rootPkg = readJson(join(root, 'package.json')) ?? {};
+  const ts = has(dir, 'tsconfig.json') || has(root, 'tsconfig.json') || has(root, 'tsconfig.base.json') || Boolean(deps.typescript || rootPkg.devDependencies?.typescript);
+  const typecheck = pick('typecheck', 'type-check', 'check-types', 'tsc', 'check');
+  const e2e = pick('test:e2e', 'e2e', 'test:acceptance');
+  const kind =
+    deps.expo || deps['react-native'] ? 'mobile'
+    : deps['@tauri-apps/api'] || deps['@tauri-apps/cli'] || deps.electron ? 'desktop'
+    : deps['@nestjs/core'] || deps.express || deps.fastify || deps.hono || deps.koa ? 'api'
+    : deps.next || deps.vite || deps.react || deps.vue || deps.svelte || deps['@angular/core'] ? 'web'
+    : pkg.bin ? 'cli' : 'lib';
+  const e2eTool =
+    deps['@playwright/test'] || has(dir, 'playwright.config.ts') || has(join(dir, 'e2e'), 'playwright.config.ts') ? 'playwright'
+    : deps.cypress ? 'cypress'
+    : deps.detox ? 'detox'
+    : deps.supertest ? 'supertest'
+    : null;
+  const lockfiles = ['pnpm-lock.yaml', 'package-lock.json', 'yarn.lock', 'bun.lockb', 'bun.lock'].filter((f) => has(dir, f));
+  return {
+    lang: ts ? 'ts' : 'js', kind, pm,
+    gates: {
+      install: { pnpm: 'pnpm install --frozen-lockfile', yarn: 'yarn install --immutable', bun: 'bun install --frozen-lockfile', npm: 'npm ci' }[pm] ?? `${pm} install`,
+      typecheck: typecheck ? run(typecheck) : ts ? `${pm} exec tsc --noEmit` : null,
+      lint: pick('lint') ? run('lint') : null,
+      test: pick('test', 'test:unit') ? run(pick('test', 'test:unit')) : null,
+      e2e: e2e ? run(e2e) : null,
+      format: pick('format:check', 'prettier:check') ? run(pick('format:check', 'prettier:check')) : null,
+      mutation: deps['@stryker-mutator/core'] ? `${pm} exec stryker run` : null,
+      audit: { pnpm: 'pnpm audit --prod --audit-level high', npm: 'npm audit --omit=dev --audit-level=high' }[pm] ?? null,
+    },
+    e2eTool,
+    warnings: [
+      ...(lockfiles.length > 1 ? [`varios lockfiles (${lockfiles.join(', ')}): se usa ${pm}`] : []),
+      ...(/--fix|--write/.test(scripts.lint ?? '') ? ['el script lint modifica archivos (--fix/--write): como puerta, ejecútalo sin ese flag'] : []),
+    ],
+    workspace: Boolean(pkg.workspaces) || has(dir, 'pnpm-workspace.yaml'),
+  };
+}
+
+function rustStack(dir) {
+  const cargo = readText(join(dir, 'Cargo.toml'));
+  return {
+    lang: 'rs', kind: /tauri/.test(cargo) ? 'desktop' : /\[\[bin\]\]/.test(cargo) || has(dir, 'src/main.rs') ? 'cli' : 'lib', pm: 'cargo',
+    gates: {
+      install: null,
+      typecheck: 'cargo check --all-targets',
+      lint: 'cargo clippy --all-targets -- -D warnings -W clippy::pedantic',
+      test: 'cargo test',
+      e2e: null,
+      format: 'cargo fmt --check',
+      mutation: 'cargo mutants --in-diff <(git diff origin/main)',
+    },
+    e2eTool: null, warnings: [],
+  };
+}
+
+function pythonStack(dir) {
+  const py = readText(join(dir, 'pyproject.toml')) + readText(join(dir, 'requirements.txt'));
+  const pm = has(dir, 'uv.lock') ? 'uv' : has(dir, 'poetry.lock') ? 'poetry' : 'pip';
+  const x = pm === 'pip' ? '' : `${pm} run `;
+  return {
+    lang: 'py', kind: /fastapi|django|flask/.test(py) ? 'api' : 'lib', pm,
+    gates: {
+      install: pm === 'uv' ? 'uv sync' : pm === 'poetry' ? 'poetry install' : null,
+      typecheck: /mypy/.test(py) ? `${x}mypy .` : /pyright/.test(py) ? `${x}pyright` : null,
+      lint: /ruff/.test(py) ? `${x}ruff check .` : null,
+      test: /pytest/.test(py) || has(dir, 'tests') ? `${x}pytest -q` : null,
+      e2e: null,
+      format: /ruff/.test(py) ? `${x}ruff format --check .` : null,
+      mutation: /mutmut/.test(py) ? `${x}mutmut run` : null,
+    },
+    e2eTool: /playwright/.test(py) ? 'playwright' : null, warnings: [],
+  };
+}
+
+function goStack() {
+  return {
+    lang: 'go', kind: 'lib', pm: 'go',
+    gates: { install: null, typecheck: 'go build ./...', lint: 'go vet ./...', test: 'go test ./...', e2e: null, format: 'test -z "$(gofmt -l .)"', mutation: null },
+    e2eTool: null, warnings: [],
+  };
+}
+
+export function otherStack(lang) {
+  return { lang, kind: 'unknown', pm: null, gates: { install: null, typecheck: null, lint: null, test: null, e2e: null, format: null, mutation: null }, e2eTool: null,
+    warnings: [`stack ${lang} sin detección automática: define las puertas en un perfil`] };
+}
+
+function looseStack(root) {
+  const files = readdirSafe(root);
+  const testDir = ['tests', 'test'].find((d) => isDir(join(root, d)));
+  const testFiles = testDir ? readdirSafe(join(root, testDir)) : [];
+  const compose = files.find((f) => /^(docker-)?compose.*\.ya?ml$/.test(f));
+  const shell = files.some((f) => f.endsWith('.sh'));
+  if (!testDir && !compose && !shell) return [];
+  return [{
+    dir: '.', lang: 'infra', kind: 'infra', pm: null,
+    gates: {
+      install: null, typecheck: null,
+      lint: [compose && `docker compose -f ${shellQuote(compose)} config -q`, shell && 'shellcheck $(git ls-files "*.sh")'].filter(Boolean).join(' && ') || null,
+      test: testFiles.some((f) => /\.(c|m)?js$/.test(f)) ? `node --test ${testDir}/` : testFiles.some((f) => f.endsWith('.bats')) ? `bats ${testDir}` : testFiles.some((f) => f.endsWith('.py')) ? `pytest -q ${testDir}` : null,
+      e2e: null, format: null, mutation: null,
+    },
+    e2eTool: null, warnings: ['repo sin manifiesto: puertas inferidas de los archivos sueltos; revísalas o fíjalas en un perfil'],
+  }];
+}
+
+export function detectStacks(root) {
+  const stacks = detectManifests(root);
+  if (!stacks.length) return looseStack(root);
+  const ws = stacks.find((s) => s.dir === '.' && s.workspace);
+  if (!ws) return stacks;
+  const members = stacks.filter((s) => s !== ws && s.pm === ws.pm);
+  ws.members = members.map((m) => `${m.dir} (${m.kind})`);
+  if (members.some((m) => m.kind === 'api') && ws.kind !== 'api') ws.kind = 'monorepo';
+  return stacks.filter((s) => !members.includes(s));
+}
+
+function detectManifests(root) {
+  return findManifestDirs(root).map((dir) => {
+    const s = has(dir, 'package.json') ? nodeStack(dir, root)
+      : has(dir, 'Cargo.toml') ? rustStack(dir)
+      : has(dir, 'pyproject.toml') || has(dir, 'requirements.txt') ? pythonStack(dir)
+      : has(dir, 'go.mod') ? goStack()
+      : otherStack(has(dir, 'pom.xml') || has(dir, 'build.gradle') || has(dir, 'build.gradle.kts') ? 'jvm' : has(dir, 'composer.json') ? 'php' : has(dir, 'Gemfile') ? 'rb' : 'dotnet');
+    return { dir: relative(root, dir) || '.', ...s };
+  });
+}
+
+const TEST_PATTERNS = {
+  ts: ['[.-](spec|test)\\.[cm]?[jt]sx?$', '(^|/)(e2e|__tests__|test|tests)/'], js: ['[.-](spec|test)\\.[cm]?jsx?$', '(^|/)(e2e|__tests__|test|tests)/'],
+  rs: ['(^|/)tests/', '_test\\.rs$'], py: ['(^|/)tests?/', '(^|/)test_[^/]*\\.py$', '_test\\.py$'], go: ['_test\\.go$'],
+  jvm: ['(^|/)src/test/', 'Tests?\\.(java|kt)$'], dotnet: ['\\.Tests?/', 'Tests?\\.cs$'], php: ['(^|/)tests/', 'Tests?\\.php$'],
+  rb: ['(^|/)(spec|test)/', '_(spec|test)\\.rb$'],
+};
+
+/** Sin manifiesto no se sabe el lenguaje, pero puede haber tests: valen los patrones de todos. */
+export function testPatternsOf(stacks) {
+  const known = stacks.flatMap((s) => TEST_PATTERNS[s.lang] ?? []);
+  return [...new Set(known.length ? known : Object.values(TEST_PATTERNS).flat()), '\\.snap$'];
+}
