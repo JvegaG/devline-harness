@@ -20,11 +20,15 @@ const withoutCredentials = (url) => (/^[\w+.-]+:\/\//.test(url) ? url.replace(/^
 
 const HOSTED = /^(?:(?:https?|(?:git\+)?ssh|git):\/\/([\w.-]+)(?::\d+)?\/|(?:[\w.-]+@)?([\w.-]+):(?!\/))((?:[\w.-]+\/)+[\w.-]+?)(?:\.git)?\/*$/i;
 
-/** `github.com/ana/demo`, en minúsculas porque los servidores no las distinguen; sin servidor, la carpeta y una marca de su ruta. */
-function addressOf(remote, repoKey, repo) {
-  const [, web, ssh, path] = HOSTED.exec(remote ?? '') ?? [];
+/** `github.com/ana/demo`, en minúsculas porque los servidores no las distinguen; null si la URL no es de un servidor. */
+export function hostedAddress(url) {
+  const [, web, ssh, path] = HOSTED.exec(url ?? '') ?? [];
   const parts = path ? [web ?? ssh, ...path.split('/')].map((part) => part.toLowerCase()) : [];
-  if (parts.length && !parts.some((part) => /^\.+$/.test(part))) return join(...parts);
+  return parts.length && !parts.some((part) => /^\.+$/.test(part)) ? join(...parts) : null;
+}
+
+/** Un repo sin servidor se distingue por su carpeta y una marca de la ruta. */
+function localAddress(remote, repoKey, repo) {
   // `../demo.git` es un repo distinto según desde dónde se mire.
   const place = remote ? resolve(repoKey, remote) : repoKey;
   return join('_local', `${repo}-${createHash('sha256').update(place).digest('hex').slice(0, 12)}`);
@@ -44,7 +48,7 @@ export function repoIdentity(dir) {
   const remote = url ? withoutCredentials(url) : null;
   // Para GitHub y para el ledger el repo se llama como en el remoto, aunque la carpeta tenga otro nombre.
   const repo = basename((remote ?? repoKey).replace(/\/+$/, ''), remote ? '.git' : '');
-  return { root, repoKey, remote, repo, address: addressOf(remote, repoKey, repo), origin: remote ?? birthOf(repoKey) };
+  return { root, repoKey, remote, repo, address: hostedAddress(remote) ?? localAddress(remote, repoKey, repo), origin: remote ?? birthOf(repoKey) };
 }
 
 /** Perfil o lecciones del usuario para este repo. Dos repos que se llaman igual no comparten los suyos. */

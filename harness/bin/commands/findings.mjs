@@ -103,6 +103,7 @@ function requireSameRepo(finding, dir) {
   const { repo, address } = repoIdentity(dir);
   const same = finding.address ? address === finding.address : repo === finding.repo;
   if (!same) fail(`el hallazgo es de ${finding.address ?? finding.repo} y esta carpeta es de otro repo: show ${finding.id} --dir <carpeta de ${finding.repo}>`);
+  return address;
 }
 
 export const findingCommands = {
@@ -155,8 +156,8 @@ export const findingCommands = {
     const finding = findingsById(readEvents()).get(positional[0]);
     if (!finding) fail('uso: show <id> [--dir <repo>] (hallazgo existente)');
     const dir = flags.dir ?? process.cwd();
-    requireSameRepo(finding, dir);
-    console.log(showFinding({ finding, dir, tolerance: POLICY.autoLabel.lineTolerance }));
+    const folder = requireSameRepo(finding, dir);
+    console.log(showFinding({ finding, dir, folder, tolerance: POLICY.autoLabel.lineTolerance }));
   },
 
   dismiss({ positional, flags }) {

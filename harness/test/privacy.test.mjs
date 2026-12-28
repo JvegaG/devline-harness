@@ -25,7 +25,7 @@ test('privacidad: ningún archivo lleva la ruta personal de nadie', () => {
 });
 
 test('privacidad: la comprobación reconoce rutas de Linux, macOS y Windows', () => {
-  const paths = [['', 'home', 'pepe', 'x'].join('/'), ['', 'Users', 'pepe'].join('/'), ['c:', 'Users', 'pepe'].join('\\'), ['', 'home', 'ángel'].join('/'), ['', 'home', 'pepe', 'x'].join('-')];
+  const paths = [['', 'home', 'pepe', 'x'].join('/'), ['', 'Users', 'pepe'].join('/'), ['c:', 'Users', 'pepe'].join('\\'), ['', 'home', 'ángel'].join('/'), ['', 'home', 'ana', 'x'].join('/'), ['', 'Users', 'me'].join('/'), ['', 'home', 'pepe', 'x'].join('-')];
   for (const path of paths) assert.deepEqual(personalPaths(path), [1], path);
   assert.deepEqual(personalPaths('~/repo $HOME/x /home/<usuario>/x'), []);
 });

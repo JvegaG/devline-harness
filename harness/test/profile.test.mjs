@@ -290,7 +290,7 @@ test('show: desde la carpeta de otro repo pide la buena en vez de enseñar otro 
   const [other, namesake] = cli.events().map(({ id }) => id);
   assert.match(trustCli(repo.dir, 'show', other).stderr, /es de otro y esta carpeta es de otro repo/);
   assert.match(trustCli(repo.dir, 'show', other, '--dir', '.').stderr, /es de otro repo/);
-  cli.file('gh.json', { 'pr view 1': { commits: [{ oid: 'b'.repeat(40), committedDate: '2026-12-01T00:00:00Z', messageHeadline: 'x' }] } });
+  cli.file('gh.json', { 'pr view 1': { url: 'https://github.com/ana/nombre-en-github/pull/1', commits: [{ oid: 'b'.repeat(40), committedDate: '2026-12-01T00:00:00Z', messageHeadline: 'x' }] } });
   assert.match(trustCli(repo.dir, 'show', namesake).stderr, /no tiene el commit revisado/);
 });
 
@@ -314,8 +314,13 @@ test('show: enseña el commit que leyó el revisor aunque ya hubiera otro poster
     if (call.includes('/contents/')) return Buffer.from(call.includes('ref=aaa') ? 'lo revisado' : 'lo de después').toString('base64');
     return JSON.stringify({ files: [{ filename: 'a.ts', patch: '@@ -1 +1 @@\n-lo revisado\n+lo de después' }] });
   };
-  assert.throws(() => showFinding({ finding: { ...finding, address: 'github.com/luis/demo' }, dir: '.', tolerance: 5, exec }), /es de github\.com\/luis\/demo y GitHub ha contestado con .*ana\/demo/);
-  const shown = showFinding({ finding: { ...finding, address: 'github.com/ana/demo' }, dir: '.', tolerance: 5, exec });
+  const show = (address, folder) => showFinding({ finding: { ...finding, address }, folder, dir: '.', tolerance: 5, exec });
+  for (const [address, folder] of [['github.com/luis/demo'], [null, 'github.com/luis/demo']]) assert.throws(() => show(address, folder), /es de github\.com\/luis\/demo y GitHub ha contestado con .*ana\/demo/);
+  assert.match(show(null, 'github.com/ana/demo'), /⚠ el hallazgo no guarda de quién es demo/);
+  assert.match(show('_local/demo-123'), /⚠ no se sabe si este PR es el del hallazgo/);
+  assert.match(show('github.empresa.example/ana/demo'), /⚠ el servidor no coincide/);
+  const shown = show('github.com/ana/demo');
+  assert.doesNotMatch(shown, /⚠/);
   assert.match(shown, /Código al revisar \(aaaaaaa\):\n.*lo revisado/);
   assert.match(shown, /Commit posterior bbbbbbb/);
   assert.match(shown, /PR consultado: https:\/\/github\.com\/ana\/demo\/pull\/1/);
