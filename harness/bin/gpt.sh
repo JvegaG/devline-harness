@@ -9,7 +9,7 @@
 set -uo pipefail
 label="$1"; mode="$3"; effort="$4"
 workdir=$(cd "$2" && pwd) || exit 1
-prompt_file=$(realpath -m "$5")
+case "$5" in /*) prompt_file="$5" ;; *) prompt_file="$PWD/$5" ;; esac
 here=$(cd "$(dirname "$(realpath "$0")")" && pwd); harness="$here/.."
 case "$mode" in write|review|read) ;; *) echo "gpt.sh: modo «$mode» desconocido (write, review o read)" >&2; exit 1 ;; esac
 [ -r "$prompt_file" ] || { node "$here/lib/gpt-delivery.mjs" forget "$workdir" "$label"; echo "gpt.sh: no se puede leer $prompt_file" >&2; exit 1; }
