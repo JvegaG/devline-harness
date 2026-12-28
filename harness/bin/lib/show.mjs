@@ -39,12 +39,12 @@ function reviewedAt(commits, { sha, pr, ts }) {
 }
 
 export function showFinding({ finding, dir, tolerance, exec = runCommand }) {
-  const info = JSON.parse(exec('gh', ['pr', 'view', String(finding.pr), '--json', 'commits'], dir));
+  const info = JSON.parse(exec('gh', ['pr', 'view', String(finding.pr), '--json', 'commits,url'], dir));
   const at = reviewedAt(info.commits, finding);
   const reviewed = info.commits[at];
   const later = info.commits.slice(at + 1);
 
-  const out = [`${finding.id} · ${finding.severity} · ${finding.agent} · ${finding.repo}#${finding.pr}`, `${finding.file}:${finding.line} — ${finding.title}`, ''];
+  const out = [`${finding.id} · ${finding.severity} · ${finding.agent} · ${finding.repo}#${finding.pr}`, `PR consultado: ${info.url}`, `${finding.file}:${finding.line} — ${finding.title}`, ''];
   const lines = finding.file && reviewed ? fileAt(exec, dir, finding.file, reviewed.oid) : null;
   out.push(`Código al revisar (${reviewed?.oid.slice(0, 7) ?? '?'}):`, lines ? excerpt(lines, finding.line) : '  (el archivo no existía o el hallazgo no tiene archivo)', '');
 
