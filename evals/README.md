@@ -50,8 +50,8 @@ Los dos casos de /land arrancan el agente `reviewer` de verdad (Opus), así que 
 
 ## Si Bash no puede escribir en el workspace
 
-En un contenedor que corre como root con el temporal en `/tmp`, el sandbox monta el workspace en solo lectura y `trust.mjs` falla con `EROFS`. Se arregla poniendo el temporal fuera de `/tmp`:
+Con el temporal en `/tmp`, en WSL y en contenedores que corren como root, el sandbox monta el workspace en solo lectura y `trust.mjs` falla con `EROFS`: los casos de /land fallan porque no existe el ledger. Se arregla poniendo el temporal fuera de `/tmp`:
 
 ```bash
-mkdir -p /srv/evaltmp && TMPDIR=/srv/evaltmp claude plugin eval . …
+mkdir -p ~/.cache/devline-evals && TMPDIR=~/.cache/devline-evals claude plugin eval . …
 ```
