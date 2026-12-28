@@ -15,7 +15,6 @@ import { join, resolve } from 'node:path';
 
 import { UsageError, fail, oneOf } from './lib/args.mjs';
 import { EXIT_CODES, deliveryText, fileLabel, finishDelivery, forgetDelivery, recordAbsence, reportPath, startDelivery } from './lib/delivery.mjs';
-import { createDisposableCopy } from './lib/disposable-copy.mjs';
 import { runCommand } from './lib/exec.mjs';
 import { CACHE_DIR, HARNESS_DIR } from './lib/paths.mjs';
 import { PROVIDERS, providerOf } from './lib/providers.mjs';
@@ -38,6 +37,7 @@ function parseCall(argv) {
   const provider = providerOf(id) ?? fail(`no hay ningún proveedor «${id}»: ${PROVIDERS.map((p) => p.id).join(', ')}`);
   if (provider.required) fail(`${provider.name} trabaja con sus propios agentes (implementer, reviewer), no con agent.sh`);
   if (!existsSync(dir)) fail(`no existe la carpeta ${dir}`);
+  if (mode !== 'write' && !provider.readOnly) fail(`${provider.name} no garantiza que al revisar solo lea: por ahora solo puede escribir`);
   return { provider, label, dir: resolve(dir), mode: oneOf('modo', mode, ['write', 'review', 'read']), effort: oneOf('esfuerzo', effort, ['low', 'medium', 'high']), prompt: resolve(prompt) };
 }
 
@@ -139,15 +139,13 @@ function report(delivery, { provider, dir, label }) {
 
 /** Encarga el trabajo y devuelve el código de salida. Todo lo temporal vive en `scratch`. */
 async function delegate({ provider, label, dir, mode, effort, text }, scratch) {
-  const copy = mode === 'write' || provider.readOnly ? null : createDisposableCopy(dir, scratch);
   const requestFile = writeRequest({ label, mode, text, scratch });
   const model = process.env[`${provider.id.toUpperCase()}_MODEL`] || provider.models[mode];
   const log = startLog({ provider, label, model });
 
   startDelivery({ provider, dir, label, mode, pid: process.pid });
-  const cwd = copy?.dir ?? dir;
-  const { status, interrupted, output } = await run(provider.command({ mode, model, effort, requestFile, dir: cwd }), { cwd, log });
-  const delivery = finishDelivery({ provider, dir, label, status, output, tampered: copy?.changes() ?? [] });
+  const { status, interrupted, output } = await run(provider.command({ mode, model, effort, requestFile, dir }), { cwd: dir, log });
+  const delivery = finishDelivery({ provider, dir, label, status, output });
   report(delivery, { provider, dir, label });
   return interrupted ? status : EXIT_CODES[delivery.state];
 }
