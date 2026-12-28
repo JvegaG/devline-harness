@@ -69,7 +69,8 @@ export function startDelivery({ provider, dir, label, mode, pid, now = Date.now(
 
 export function finishDelivery({ provider, dir, label, status, output, tampered }) {
   const started = readDelivery(dir, label);
-  const quotaError = quotaErrorLine(provider, output);
+  // Un trabajo que sale bien puede hablar de cuotas o de un error 429: solo cuenta si falló, o si el programa avisa sin fallar.
+  const quotaError = status !== 0 || provider.quotaExitsWithZero ? quotaErrorLine(provider, output) : null;
   if (quotaError) quotaHit(provider, quotaError);
   else if (status === 0) quotaClear(provider);
   const report = finalJson(output);

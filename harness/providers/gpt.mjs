@@ -30,5 +30,6 @@ export default {
     cmd: process.execPath,
     args: [companion(), 'task', ...(mode === 'write' ? ['--write'] : []), '--fresh', '--model', model, '--effort', effort, '--prompt-file', requestFile],
   }),
+  quotaExitsWithZero: true,
   quotaError: /^\[codex\] Codex error:[^\n]*\b(?:usage limit|rate limit|quota)\b[^\n]*/im,
 };

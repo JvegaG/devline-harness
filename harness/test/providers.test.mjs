@@ -74,7 +74,7 @@ test('sin cuota pasa al siguiente disponible y, si no queda ninguno, a Claude', 
 test('el usuario fija el orden y a quién no usar', () => {
   addProvider('uno', answer(DONE), { rank: 2 });
   addProvider('dos', answer(DONE), { rank: 3 });
-  writeFileSync(join(providersDir(), '..', 'policy.json'), JSON.stringify({ providers: { order: ['dos'], exclude: ['gpt'] } }));
+  writeFileSync(join(providersDir(), '..', 'policy.json'), JSON.stringify({ providers: { order: ['dos'], exclude: ['gpt', 'gemini', 'grok'] } }));
   const { stdout } = cli.trust('quota');
   assert.match(stdout, /^Escribe primero: dos\. Después: uno, claude$/m);
   assert.doesNotMatch(stdout, /gpt/);
@@ -162,7 +162,7 @@ test('una señal corta también lo que lanzó el proveedor, y sale con su códig
 test('un nombre mal escrito en la configuración de proveedores se dice', () => {
   writeFileSync(join(cli.home, 'politica.json'), JSON.stringify({ providers: { exclude: ['gtp'] } }));
   cli.env.HARNESS_POLICY = join(cli.home, 'politica.json');
-  assert.match(cli.trust('quota').stderr, /providers\.exclude: no hay ningún proveedor «gtp» \(hay claude, gpt\)/);
+  assert.match(cli.trust('quota').stderr, /providers\.exclude: no hay ningún proveedor «gtp» \(hay claude, gpt, gemini, grok\)/);
   assert.equal(agent('gpt').status, 1);
 });
 
@@ -181,7 +181,7 @@ test('un proveedor roto o que suplanta a otro para el harness y dice cuál es', 
 });
 
 test('un proveedor que no existe, o Claude, se rechaza sin lanzar nada', () => {
-  assert.match(agent('nadie').stderr, /no hay ningún proveedor «nadie»: claude, gpt/);
+  assert.match(agent('nadie').stderr, /no hay ningún proveedor «nadie»: claude, gpt, gemini, grok/);
   assert.match(agent('claude').stderr, /sus propios agentes/);
   assert.equal(agent('claude').status, 1);
 });
@@ -222,4 +222,42 @@ test('reviewers: sin nadie más, dice por qué falta cada proveedor', () => {
   const { stdout } = cli.trust('reviewers', '--dir', repo.dir, '--files', 'a.ts', '--author-lines', 'claude=9');
   assert.match(stdout, /^reviewer-claude\n/);
   assert.match(stdout, /GPT: sin cuota hasta 2999.*; Falso falso: falso-cli no está instalado.*Revisará Claude lo que escribió Claude/);
+});
+
+/** El programa de un proveedor del harness: anota cómo lo llamaron y responde. */
+function installProgram(name, script) {
+  writeFileSync(join(cli.home, 'bin', name), `#!/usr/bin/env bash\nprintf '%s\\n' "$@" > ${join(cli.home, 'llamada.txt')}\n${script}\n`, { mode: 0o755 });
+  writeFileSync(join(providersDir(), '..', 'policy.json'), JSON.stringify({ providers: { order: [name], exclude: ['gpt'] } }));
+}
+const calledWith = () => readFileSync(join(cli.home, 'llamada.txt'), 'utf8');
+
+test('gemini: recibe el encargo entero por la entrada estándar y se usa el modelo de cada tarea', () => {
+  installProgram('gemini', `cat > nuevo.ts; ${answer(DONE)}`);
+  assert.match(cli.trust('quota').stdout, /^gemini: disponible \(experimental\)$/m);
+  assert.equal(agent('gemini').status, 0);
+  assert.match(repo.read('nuevo.ts'), /haz el bloque[\s\S]*Cómo entregas/);
+  assert.match(calledWith(), /--model\ngemini-3\.8-flash\n--approval-mode\nyolo\n--skip-trust/);
+  installProgram('gemini', `cat > /dev/null; ${answer({ findings: [] })}`);
+  assert.equal(agent('gemini', { mode: 'review' }).status, 0);
+  assert.match(calledWith(), /gemini-3\.1-pro-preview/);
+});
+
+test('grok: lee el encargo del archivo que se le indica, y al revisar lleva además su perfil de solo lectura', () => {
+  installProgram('grok', `for last; do :; done; file=$(sed 's/^Lee entero el archivo //; s/ y haz el encargo.*//' <<< "$last"); cp "$file" nuevo.ts; ${answer(DONE)}`);
+  assert.equal(agent('grok').status, 0);
+  assert.match(repo.read('nuevo.ts'), /haz el bloque[\s\S]*Cómo entregas/);
+  assert.match(calledWith(), /--sandbox\nworkspace\n/);
+  installProgram('grok', answer({ findings: [] }));
+  assert.equal(agent('grok', { mode: 'review' }).status, 0);
+  assert.match(calledWith(), /--model\ngrok-4\.7\n--effort\nlow\n--sandbox\nread-only\n/);
+});
+
+test('hablar de cuotas en un trabajo que sale bien no es quedarse sin cuota; fallar por ella sí', () => {
+  installProgram('gemini', `cat > nuevo.ts; echo "El cliente reintenta con 429 y quota"; ${answer(DONE)}`);
+  assert.equal(agent('gemini').status, 0);
+  installProgram('gemini', 'cat > /dev/null; echo "Error: 429 RESOURCE_EXHAUSTED" >&2; exit 1');
+  const result = agent('gemini');
+  assert.equal(result.status, 4);
+  assert.match(result.stdout, /^SIN CUOTA$/m);
+  assert.match(cli.trust('quota').stdout, /^gemini: sin cuota hasta /m);
 });
