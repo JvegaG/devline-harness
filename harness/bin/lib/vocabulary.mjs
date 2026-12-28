@@ -1,16 +1,15 @@
 import { fail, oneOf } from './args.mjs';
+import { PROVIDERS } from './providers.mjs';
 
 export const SEVERITIES = ['high', 'medium', 'low'];
-export const REVIEWERS = ['reviewer-claude', 'reviewer-gpt'];
-export const JUDGES = ['judge-opus', 'judge-gpt'];
+export const REVIEWERS = PROVIDERS.map(({ id }) => `reviewer-${id}`);
+export const JUDGES = PROVIDERS.map(({ id, judge = id }) => `judge-${judge}`);
 /** `human` es lo que no escribió un modelo: el dueño o un robot como Dependabot. */
-export const FAMILIES = ['gpt', 'claude', 'human'];
+export const FAMILIES = [...PROVIDERS.map(({ id }) => id), 'human'];
 
-const MODEL = /^(claude-(opus|sonnet|haiku|fable)-\d[\w.-]*|gpt-\d[\w.-]*)$/;
-
-export function familyOf(agent) {
-  return /gpt|codex/i.test(agent) ? 'gpt' : 'claude';
-}
+/** Sale del nombre y no del registro: lo que revisó un proveedor que ya no está sigue siendo suyo. `reviewer-claude-sonnet`, de antes, es de Claude. */
+export const familyOf = (reviewer) => /^(?:reviewer-)?([a-z0-9]+)/.exec(reviewer)[1];
+export const isJudge = (agent) => agent.startsWith('judge-');
 
 export const severityOf = (value) => oneOf('--severity', value, SEVERITIES);
 export const reviewerOf = (value) => oneOf('--agent', value, REVIEWERS);
@@ -20,6 +19,6 @@ export const canonicalModel = (model) => (/^claude-/.test(model ?? '') ? model.r
 
 /** Sin la versión, el informe mezclaría dos modelos en una fila. */
 export function modelOf(value) {
-  if (!MODEL.test(value)) fail(`--model debe ser el modelo con su versión, como claude-opus-5-6 o gpt-6.2-astra (llegó «${value}»)`);
+  if (!PROVIDERS.some(({ modelPattern }) => modelPattern.test(value))) fail(`--model debe ser el modelo con su versión, como claude-opus-5-6 o gpt-6.2-astra (llegó «${value}»)`);
   return canonicalModel(value);
 }

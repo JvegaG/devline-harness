@@ -45,10 +45,12 @@ function table(columns, rows) {
 
 function polishText(events, repo) {
   const costs = events.filter((e) => e.type === 'cost' && e.harness === 'polish');
-  const average = (key) => Math.round(costs.reduce((sum, e) => sum + e[key], 0) / costs.length);
+  const average = (valueOf) => Math.round(costs.reduce((sum, e) => sum + valueOf(e), 0) / costs.length);
+  // `gptCalls` es como se guardaba cuando solo había un proveedor más.
+  const calls = ({ externalCalls, gptCalls = 0 }) => externalCalls ?? gptCalls;
   const candidates = polishCandidates(events, repo).slice(0, 10);
   return [
-    ...(costs.length ? [`\n/polish: ${costs.length} run(s), ${costs.filter((e) => e.outcome === 'skip').length} sin candidatos (base suficiente); media ${average('claudeTokens')} tokens Claude y ${average('gptCalls')} llamadas GPT por run.`] : []),
+    ...(costs.length ? [`\n/polish: ${costs.length} run(s), ${costs.filter((e) => e.outcome === 'skip').length} sin candidatos (base suficiente); media ${average((e) => e.claudeTokens)} tokens Claude y ${average(calls)} llamadas a otros proveedores por run.`] : []),
     ...(candidates.length ? [`\nMódulos candidatos a /polish (nota < ${POLICY.polish.triggerBelow}):`] : []),
     ...candidates.map((c) => `- ${c.repo} ${c.module}: nota ${c.score}${c.rater ? ` (de ${c.rater}; notas de raters distintos no son la misma escala)` : ''}, ${c.iterations} correcciones en /forge, ${c.style} hallazgos de estilo`),
   ].join('\n');

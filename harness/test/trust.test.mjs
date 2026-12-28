@@ -6,6 +6,7 @@ import { evaluateGate, measureSize, parseNumstat, authorLinesByFamily, recordedA
 import { matchesGlob } from '../bin/lib/glob.mjs';
 import { POLICY } from '../bin/lib/ledger.mjs';
 import { providerOf } from '../bin/lib/providers.mjs';
+import { familyOf } from '../bin/lib/vocabulary.mjs';
 import { providerStatus, quotaClear, quotaErrorLine, quotaHit, resetFromLog } from '../bin/lib/quota.mjs';
 import { budgetText, iterationBudget, latestQuality, polishCandidates } from '../bin/lib/runs.mjs';
 import { computeStats, levelOf, wilsonLower } from '../bin/lib/stats.mjs';
@@ -220,6 +221,30 @@ test('land: un revisor basta; el segundo solo con rutas sensibles o autores mezc
   const mixed = reviewerPlan({ profile, files: ['src/a.ts'], authorLines: { gpt: 300, claude: 200 } });
   assert.equal(mixed.reviewers.length, 2);
   assert.match(mixed.reasons.join(), /autores mezclados/);
+});
+
+test('land: con tres familias, el segundo revisor sale de la tercera', () => {
+  const profile = { repo: 'r1', alwaysHuman: [] };
+  const plan = (authorLines, external, files = ['src/auth/a.ts']) => reviewerPlan({ profile, files, authorLines, external });
+  assert.deepEqual(plan({ gpt: 9 }, ['gpt', 'gemini']).reviewers, ['reviewer-claude', 'reviewer-gemini']);
+  assert.deepEqual(plan({ claude: 9 }, ['gpt', 'gemini']).reviewers, ['reviewer-gpt', 'reviewer-gemini']);
+  assert.deepEqual(plan({ claude: 9 }, ['gemini', 'gpt'], ['a.ts']).reviewers, ['reviewer-gemini']);
+  assert.deepEqual(plan({ claude: 5, gpt: 5 }, ['gpt', 'gemini'], ['a.ts']).reviewers, ['reviewer-gemini', 'reviewer-claude']);
+});
+
+test('land: sin otra familia revisa Claude lo suyo y se dice; lo de otro lo revisa Claude sin aviso', () => {
+  const plan = (authorLines, external, files = ['a.ts']) => reviewerPlan({ profile: { repo: 'r1', alwaysHuman: [] }, files, authorLines, external });
+  const alone = plan({ claude: 9 }, []);
+  assert.deepEqual([alone.reviewers, alone.sameFamily, alone.incomplete], [['reviewer-claude'], true, true]);
+  const other = plan({ gpt: 9 }, []);
+  assert.deepEqual([other.reviewers, other.sameFamily, other.incomplete], [['reviewer-claude'], false, false]);
+  assert.equal(plan({ gpt: 9 }, [], ['src/auth/a.ts']).incomplete, true);
+  assert.equal(plan({ claude: 5, gpt: 5 }, []).sameFamily, true);
+  assert.equal(plan({ claude: 5, gpt: 5 }, ['gpt']).sameFamily, false);
+});
+
+test('familias: el nombre basta, también con un proveedor que ya no está o un revisor de antes', () => {
+  assert.deepEqual(['reviewer-gemini', 'reviewer-gpt', 'reviewer-claude-sonnet', 'claude'].map(familyOf), ['gemini', 'gpt', 'claude', 'claude']);
 });
 
 test('land: la nota de rúbrica < 7 convierte el módulo en candidato a /polish', () => {

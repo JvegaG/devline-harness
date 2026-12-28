@@ -8,7 +8,7 @@ import { isCommitHash } from '../lib/pull-request.mjs';
 import { reportProblems } from '../lib/review-report.mjs';
 import { repoIdentity } from '../lib/repo-identity.mjs';
 import { showFinding } from '../lib/show.mjs';
-import { modelOf, reviewerOf, severityOf } from '../lib/vocabulary.mjs';
+import { JUDGES, modelOf, reviewerOf, severityOf } from '../lib/vocabulary.mjs';
 
 const newId = () => randomUUID().slice(0, 8);
 
@@ -231,7 +231,7 @@ export const findingCommands = {
 
   pref({ flags }) {
     requiredText(flags, 'repo', 'lang', 'item', 'rater', 'choice');
-    oneOf('--rater', flags.rater, ['human', 'judge-opus', 'judge-gpt']);
+    oneOf('--rater', flags.rater, ['human', ...JUDGES]);
     append({ type: 'pref', repo: flags.repo, lang: flags.lang, item: flags.item, rater: flags.rater, choice: oneOf('--choice', flags.choice, ['cand', 'base', 'tie']) });
     console.log('preferencia registrada');
   },

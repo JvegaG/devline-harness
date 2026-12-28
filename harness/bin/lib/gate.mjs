@@ -96,7 +96,7 @@ function withoutOutsider(pass, families) {
   return pass.declaredSameFamily || families.some((family) => pass.agents.every((agent) => familyOf(agent) === family));
 }
 
-/** Que Claude revise a Claude se admite sin cuota de GPT, pero el dueño tiene que saberlo antes de mergear. */
+/** Que Claude revise a Claude se admite si no hay otro proveedor, pero el dueño tiene que saberlo antes de mergear. */
 export function independenceReason(passes, authorLines) {
   if (!passes.length) return null;
   const main = writingFamilies(authorLines) ?? [];
@@ -146,6 +146,16 @@ function reviewReasons({ reviewed, reviewGap, independence, securityReviewed, op
   ].filter(Boolean);
 }
 
+/** Decide el juez de Claude y lo confirma uno de otra familia: basta con que uno de los demás esté calibrado. */
+function judgeReasons(stats, lang) {
+  const isCalibrated = (judge) => levelOf(stats, judge, '*', lang) >= 1;
+  const [main, ...others] = JUDGES;
+  return [
+    isCalibrated(main) ? null : `${main} no llega a N1 en ${lang}: la nota del refactor no está calibrada`,
+    others.some(isCalibrated) ? null : `ningún juez de otra familia llega a N1 en ${lang} (${others.join(', ')}): nadie calibrado confirma el refactor`,
+  ].filter(Boolean);
+}
+
 export function evaluateGate({
   profile, lang, kind, files, lines, countedFiles = files.length, reviewers, authorLines, stats,
   reviewed = true, reviewGap = null, independence = null, securityReviewed = true, openReason = null, unmet = [], staleAuthors = false, modelOfReviewer,
@@ -174,10 +184,7 @@ export function evaluateGate({
   else reasons.push(...reviewerReasons({ stats, repo, lang, reviewers, authorLines, needed, modelOfReviewer }));
 
   if (kind === 'polish-refactor-tests-intact') {
-    for (const judge of JUDGES) {
-      const level = levelOf(stats, judge, '*', lang);
-      if (level < 1) reasons.push(`${judge} está en N${level} en ${lang}: la nota del refactor no está calibrada`);
-    }
+    reasons.push(...judgeReasons(stats, lang));
   }
 
   const eligible = reasons.length === 0;
@@ -198,17 +205,28 @@ export function verdictText(result, { pr, kind }) {
   return [head, ...result.reasons.map((r) => `- ${r}`), tail].filter(Boolean).join('\n');
 }
 
-export function reviewerPlan({ profile, files, authorLines, gptAvailable = true }) {
-  const when = POLICY.land?.secondReviewerWhen ?? ['sensitive', 'mixedAuthors'];
+/**
+ * Quién revisa. `external` son los proveedores disponibles además de Claude, en orden de preferencia.
+ * Va primero quien no escribió nada: con tres familias, el segundo revisor sale de la tercera.
+ */
+export function reviewerPlan({ profile, files, authorLines, external = ['gpt'] }) {
+  const when = POLICY.land.secondReviewerWhen;
   const families = writingFamilies(authorLines) ?? [];
   const reasons = [];
   if (when.includes('sensitive') && (profile.alwaysHumanRepo || sensitiveFiles(files, profile.alwaysHuman ?? []).length)) reasons.push('rutas sensibles');
   if (when.includes('mixedAuthors') && families.length > 1) reasons.push(`autores mezclados (${families.join(' + ')})`);
-  const author = families.length === 1 ? families[0] : null;
-  const first = author === 'claude' ? 'reviewer-gpt' : 'reviewer-claude';
-  const second = first === 'reviewer-claude' ? 'reviewer-gpt' : 'reviewer-claude';
-  const wanted = reasons.length ? [first, second] : [first];
-  if (gptAvailable) return { reviewers: wanted, author, reasons, sameFamily: false, gptMissing: false };
-  const reviewers = ['reviewer-claude'];
-  return { reviewers, author, reasons, sameFamily: families.includes('claude'), gptMissing: wanted.includes('reviewer-gpt') };
+
+  const wrote = (family) => families.includes(family);
+  const candidates = ['claude', ...external].sort((a, b) => wrote(a) - wrote(b));
+  const wanted = reasons.length ? 2 : 1;
+  const chosen = candidates.slice(0, wanted);
+  // Lo de cada autor lo tiene que mirar alguien de otra familia.
+  const sameFamily = families.some((author) => chosen.every((family) => family === author));
+  return {
+    reviewers: chosen.map((family) => `reviewer-${family}`),
+    author: families.length === 1 ? families[0] : null,
+    reasons,
+    sameFamily,
+    incomplete: sameFamily || chosen.length < wanted,
+  };
 }

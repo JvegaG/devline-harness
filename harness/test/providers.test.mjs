@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 
-import { clean, createCli, createRepo } from './helpers.mjs';
+import { clean, createCli, createRepo, reviewReport } from './helpers.mjs';
 
 const DONE = { status: 'done', files: ['nuevo.ts'], done: ['a'], pending: [], tests: { command: 'node --test', result: '3 en verde' } };
 const answer = (value) => `echo '${JSON.stringify(value)}'`;
@@ -140,4 +140,26 @@ test('quota: dice a quién le falta el programa y que solo queda Claude', () => 
   const { status, stdout } = cli.trust('quota');
   assert.equal(status, 4);
   assert.match(stdout, /^gpt: Codex no está instalado en esta máquina\nSolo Claude/);
+});
+
+test('un proveedor nuevo escribe, revisa y se mide como los demás', () => {
+  addProvider('falso', '', { rank: 2 });
+  const sha = repo.sha();
+  const reviewers = (...extra) => cli.trust('reviewers', '--dir', repo.dir, '--files', 'src/auth/x.ts', ...extra).stdout;
+  assert.match(reviewers('--author-lines', 'claude=9'), /^reviewer-gpt,reviewer-falso\n/);
+  assert.match(reviewers('--author-lines', 'falso=9'), /^reviewer-claude,reviewer-gpt\n/);
+  assert.equal(cli.trust('authors', '--repo', 'demo', '--pr', '7', '--lines', 'falso=9').status, 0);
+  const report = cli.file('informe.json', reviewReport({ findings: [{ severity: 'low', file: 'a.ts', line: 1, title: 't', evidence: 'e' }] }));
+  const recorded = cli.trust('record', '--report', report, '--agent', 'reviewer-falso', '--repo', 'demo', '--pr', '7', '--lang', 'ts', '--model', 'falso-2', '--sha', sha);
+  assert.equal(recorded.status, 0, recorded.stderr);
+  assert.equal(cli.trust('pref', '--repo', 'demo', '--lang', 'ts', '--item', 'r-1', '--rater', 'judge-falso', '--choice', 'cand').status, 0);
+  assert.match(cli.trust('report').stdout, /\| reviewer-falso \| falso-2 ◂ \|/);
+});
+
+test('reviewers: sin nadie más, dice por qué falta cada proveedor', () => {
+  addProvider('falso', '', { installed: false });
+  cli.quota('gpt', '2999-01-01T00:00:00Z');
+  const { stdout } = cli.trust('reviewers', '--dir', repo.dir, '--files', 'a.ts', '--author-lines', 'claude=9');
+  assert.match(stdout, /^reviewer-claude\n/);
+  assert.match(stdout, /GPT: sin cuota hasta 2999.*; Falso falso: falso-cli no está instalado.*Revisará Claude lo que escribió Claude/);
 });
