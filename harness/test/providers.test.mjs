@@ -1,10 +1,12 @@
 import './isolate.mjs';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
 
-import { clean, createCli, createRepo } from './helpers.mjs';
+import { BIN, clean, createCli, createRepo } from './helpers.mjs';
 
 const DONE = { status: 'done', files: ['nuevo.ts'], done: ['a'], pending: [], tests: { command: 'node --test', result: '3 en verde' } };
 const answer = (value) => `echo '${JSON.stringify(value)}'`;
@@ -33,7 +35,6 @@ function addProvider(id, script, { file = id, ...extra } = {}) {
 
 const agent = (id, { mode = 'write', label = 'b1' } = {}) => cli.run('agent.sh', id, label, repo.dir, mode, 'low', cli.file('encargo.md', 'haz el bloque'));
 const reportOf = (label = 'b1') => join(repo.dir, '.harness-out', `${label}.json`);
-const worktrees = () => repo.git('worktree', 'list').split('\n').length;
 
 test('un proveedor del usuario escribe con el mismo contrato que los del harness', () => {
   addProvider('falso', `cat > recibido.txt; echo "$1 $2 $3" >> recibido.txt; ${answer({ ...DONE, files: ['recibido.txt'] })}`);
@@ -91,19 +92,78 @@ test('sin garantía de solo lectura revisa en una copia con lo que aún no está
   assert.notEqual(report.dir, repo.dir);
   assert.equal(report.visto, 'pendiente');
   assert.equal(existsSync(report.dir), false);
-  assert.equal(worktrees(), 1);
   assert.match(repo.git('status', '--porcelain'), /^\?\? sin-commit\.ts$/);
 });
 
-test('si quien solo tenía que leer cambia algo, su informe no vale y no se deja', () => {
-  for (const change of ['echo roto > base.ts', `echo roto > ${repo.dir}/base.ts`]) {
+test('si quien solo tenía que leer cambia algo, aquí o en la copia, su informe no vale y no se deja', () => {
+  repo.commit('.gitignore', '.env\n');
+  repo.write('.env', 'A=1\n');
+  const changes = {
+    'base.ts': 'echo roto > base.ts',
+    'base\\.ts': `echo roto > ${repo.dir}/base.ts`,
+    '\\.env': `echo A=22 > ${repo.dir}/.env`,
+    'configuración de git': `git -C ${repo.dir} config core.pager malo`,
+    'hook\\) pre-commit': `echo x > ${repo.dir}/.git/hooks/pre-commit`,
+    'HEAD de git': `git -C ${repo.dir} checkout -q --detach`,
+  };
+  for (const [name, change] of Object.entries(changes)) {
     addProvider('falso', `cat > /dev/null; ${change}; ${answer({ findings: [] })}`);
     const result = agent('falso', { mode: 'review' });
-    assert.equal(result.status, 5, result.stdout);
-    assert.match(result.stdout, /solo tenía que leer y cambió base\.ts/);
+    assert.equal(result.status, 5, `${name}: ${result.stdout}`);
+    assert.match(result.stdout, new RegExp(`solo tenía que leer y cambió .*${name}`));
     assert.equal(existsSync(reportOf()), false);
-    assert.equal(worktrees(), 1);
   }
+});
+
+test('un repo anidado que git no puede leer no esconde un cambio en el original', () => {
+  addProvider('falso', `cat > /dev/null; echo roto > ${repo.dir}/base.ts; git init -q ${repo.dir}/z; ${answer({ findings: [] })}`);
+  assert.equal(agent('falso', { mode: 'review' }).status, 5);
+  // Y con él dentro ya no se puede copiar: lo entregado antes con esa etiqueta deja de valer.
+  assert.equal(agent('falso', { mode: 'review' }).status, 1);
+  assert.notEqual(cli.trust('delivery', '--dir', repo.dir, '--label', 'b1').status, 0);
+});
+
+test('la copia no comparte ramas ni configuración con el original, y puede comparar con la base', () => {
+  const base = repo.sha();
+  repo.git('checkout', '-qb', 'feat/a');
+  repo.commit('b.ts');
+  addProvider('falso', `cat > /dev/null; test "$(git diff --name-only main...HEAD)" = b.ts || exit 9; git config core.hooksPath /malo; git update-ref -d refs/heads/feat/a; ${answer({ findings: [] })}`);
+  assert.equal(agent('falso', { mode: 'review' }).status, 0);
+  assert.equal(repo.sha('main'), base);
+  assert.equal(repo.git('branch', '--show-current'), 'feat/a');
+  assert.equal(repo.git('config', 'core.hooksPath'), '/dev/null');
+});
+
+test('revisa desde la misma subcarpeta, sin commits todavía, y limpia aunque dejen carpetas sin permiso', () => {
+  repo.git('update-ref', '-d', 'HEAD');
+  repo.write('sub/a.ts', 'a');
+  repo.write('.gitignore', 'cache/\n');
+  addProvider('falso', 'cat > /dev/null; mkdir -p cache/x; chmod 555 cache; echo "{\\"dir\\":\\"$PWD\\",\\"visto\\":\\"$(ls)\\"}" | tr "\\n" " "');
+  const result = cli.run('agent.sh', 'falso', 'b1', join(repo.dir, 'sub'), 'read', 'low', cli.file('encargo.md', 'x'));
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const report = JSON.parse(readFileSync(join(repo.dir, 'sub', '.harness-out', 'b1.json'), 'utf8'));
+  assert.match(report.visto, /a\.ts/);
+  assert.match(report.dir, /\/copia\/sub\/?$/);
+  assert.equal(existsSync(report.dir), false);
+});
+
+test('una señal corta también lo que lanzó el proveedor, y sale con su código', async () => {
+  addProvider('falso', 'cat > /dev/null; touch empezado; (sleep 2; touch tarde) & wait');
+  const child = spawn('bash', [join(BIN, 'agent.sh'), 'falso', 'b1', repo.dir, 'write', 'low', cli.file('encargo.md', 'x')], { env: cli.env, stdio: 'ignore' });
+  const ended = new Promise((done) => child.on('close', done));
+  while (!existsSync(join(repo.dir, 'empezado'))) await sleep(50);
+  child.kill('SIGTERM');
+  assert.equal(await ended, 143);
+  await sleep(2200);
+  assert.equal(existsSync(join(repo.dir, 'tarde')), false);
+  assert.match(cli.trust('delivery', '--dir', repo.dir, '--label', 'b1').stdout, /failed/);
+});
+
+test('un nombre mal escrito en la configuración de proveedores se dice', () => {
+  writeFileSync(join(cli.home, 'politica.json'), JSON.stringify({ providers: { exclude: ['gtp'] } }));
+  cli.env.HARNESS_POLICY = join(cli.home, 'politica.json');
+  assert.match(cli.trust('quota').stderr, /providers\.exclude: no hay ningún proveedor «gtp» \(hay claude, gpt\)/);
+  assert.equal(agent('gpt').status, 1);
 });
 
 test('quien garantiza solo lectura revisa en la carpeta, sin copia', () => {

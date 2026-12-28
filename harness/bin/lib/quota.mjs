@@ -3,7 +3,6 @@ import { dirname, join } from 'node:path';
 
 import { POLICY } from './ledger.mjs';
 import { CACHE_DIR } from './paths.mjs';
-import { PROVIDERS } from './providers.mjs';
 
 const MINUTE = 60_000;
 
@@ -45,11 +44,3 @@ export function providerStatus(provider, now = Date.now()) {
   const { until } = JSON.parse(readFileSync(quotaFile(provider.id), 'utf8'));
   return Date.parse(until) <= now ? { available: true, until: null, reason: null } : { available: false, until, reason: `sin cuota hasta ${until}` };
 }
-
-/** Quien puede trabajar además de Claude, en el orden del usuario y después en el del harness. */
-export function externalProviders({ order, exclude } = POLICY.providers) {
-  const place = ({ id }) => (order.includes(id) ? order.indexOf(id) : order.length);
-  return PROVIDERS.filter((provider) => !provider.required && !exclude.includes(provider.id)).sort((a, b) => place(a) - place(b));
-}
-
-export const availableProviders = (now = Date.now()) => externalProviders().filter((provider) => providerStatus(provider, now).available);

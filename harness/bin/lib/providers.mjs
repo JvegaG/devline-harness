@@ -14,10 +14,10 @@ const FIELDS = {
   install: isText,
   rank: Number.isFinite,
   modelPattern: (value) => value instanceof RegExp,
-  installed: isFunction,
 };
-/** Lo que necesita además quien se lanza como programa; Claude trabaja con sus agentes. */
+/** Lo que necesita además quien se lanza como programa; Claude trabaja con sus agentes, y si no está no hay quien llame a esto. */
 const LAUNCH_FIELDS = {
+  installed: isFunction,
   command: isFunction,
   quotaError: (value) => value instanceof RegExp,
   readOnly: (value) => typeof value === 'boolean',

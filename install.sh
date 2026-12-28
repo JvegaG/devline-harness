@@ -16,7 +16,8 @@ if [ "$src" = "$(cd "$dest" 2>/dev/null && pwd -P)" ]; then
 fi
 
 # Claude orquesta y es el único obligatorio: sin él no hay quien use las skills.
-if ! command -v claude >/dev/null; then
+# Dentro de una sesión suya (CLAUDECODE) el programa puede no estar en el PATH.
+if [ -z "${CLAUDECODE:-}" ] && ! command -v claude >/dev/null; then
   echo "Falta Claude Code, que es quien orquesta: instálalo (https://code.claude.com/docs) y vuelve a lanzar install.sh." >&2
   exit 1
 fi

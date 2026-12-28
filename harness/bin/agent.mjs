@@ -6,7 +6,7 @@
  *   review  revisa un PR; se le añade el encargo completo de agents/reviewer.md
  *   read    solo lectura, con el encargo tal cual
  * Deja el informe en .harness-out/<etiqueta>.json y el estado en .harness-out/<etiqueta>.delivery.json.
- * Sale con 0 solo si terminó; 4 sin cuota o no disponible (dice quién sigue), 5 sin confirmar, 6 a medias, 7 si falló.
+ * Sale con 0 solo si terminó; 4 sin cuota o no disponible (dice quién sigue), 5 sin confirmar, 6 a medias, 7 si falló, 128+n si lo cortó una señal.
  */
 import { spawn } from 'node:child_process';
 import { appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,11 +15,12 @@ import { join, resolve } from 'node:path';
 
 import { UsageError, fail, oneOf } from './lib/args.mjs';
 import { EXIT_CODES, deliveryText, fileLabel, finishDelivery, forgetDelivery, recordAbsence, reportPath, startDelivery } from './lib/delivery.mjs';
+import { createDisposableCopy } from './lib/disposable-copy.mjs';
 import { runCommand } from './lib/exec.mjs';
 import { CACHE_DIR, HARNESS_DIR } from './lib/paths.mjs';
 import { PROVIDERS, providerOf } from './lib/providers.mjs';
-import { availableProviders, externalProviders, providerStatus } from './lib/quota.mjs';
-import { createDisposableCopy } from './lib/disposable-copy.mjs';
+import { availableProviders, externalProviders } from './lib/provider-choice.mjs';
+import { providerStatus } from './lib/quota.mjs';
 
 const USAGE = 'uso: agent.sh <proveedor> <etiqueta> <carpeta> <write|review|read> <low|medium|high> <archivo-encargo>';
 
@@ -60,18 +61,35 @@ function ignoreReports(dir) {
   if (!text.split('\n').includes('.harness-out/')) appendFileSync(exclude, `${text && !text.endsWith('\n') ? '\n' : ''}.harness-out/\n`);
 }
 
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+
+/** Pasa la señal al programa y a todo lo que lanzó; si insisten, lo mata. Así no queda nadie escribiendo detrás. */
+function forwardSignals(child) {
+  let received = null;
+  const forward = (signal) => {
+    try { process.kill(-child.pid, received ? 'SIGKILL' : signal); } catch { /* ya había terminado */ }
+    received ??= signal;
+  };
+  SIGNALS.forEach((signal) => process.on(signal, forward));
+  return { received: () => received, stop: () => SIGNALS.forEach((signal) => process.off(signal, forward)) };
+}
+
 /** Lo que dice el programa va al log según llega, y a la vez se guarda para leer su respuesta. */
 function run({ cmd, args, stdin, env }, { cwd, log }) {
   return new Promise((done) => {
     const input = stdin ? openSync(stdin, 'r') : 'ignore';
-    const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: [input, 'pipe', 'pipe'] });
+    const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: [input, 'pipe', 'pipe'], detached: true });
     if (stdin) closeSync(input);
+    const signals = forwardSignals(child);
     const chunks = [];
     const keep = (chunk) => { chunks.push(chunk); appendFileSync(log, chunk); };
     child.stdout.on('data', keep);
     child.stderr.on('data', keep);
-    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(signal, () => { child.kill(signal); process.exitCode = 128 + constants.signals[signal]; });
-    const end = (status) => done({ status, output: Buffer.concat(chunks).toString('utf8') });
+    const end = (code) => {
+      signals.stop();
+      const signal = signals.received();
+      done({ status: signal ? 128 + constants.signals[signal] : code, interrupted: Boolean(signal), output: Buffer.concat(chunks).toString('utf8') });
+    };
     child.on('error', (error) => { keep(Buffer.from(`${error.message}\n`)); end(127); });
     child.on('close', (code) => end(code ?? 1));
   });
@@ -88,9 +106,55 @@ function unavailableReason(provider) {
   return provider.installed() ? null : providerStatus(provider).reason;
 }
 
+/** Que no se pueda borrar lo temporal no cambia el resultado del encargo. */
+function removeScratch(scratch) {
+  try {
+    // Hay cachés que dejan sus carpetas sin permiso de escritura.
+    runCommand('chmod', ['-R', 'u+rwX', scratch]);
+    rmSync(scratch, { recursive: true, force: true });
+  } catch (error) {
+    console.error(`agent: no se pudo borrar ${scratch} (${error.message.split('\n')[0]})`);
+  }
+}
+
+function writeRequest({ label, mode, text, scratch }) {
+  const file = join(scratch, 'encargo.md');
+  writeFileSync(file, [`[${label}]\n${text}`, ...ADDED[mode]()].join('\n\n'), { mode: 0o600 });
+  return file;
+}
+
+function startLog({ provider, label, model }) {
+  mkdirSync(CACHE_DIR, { recursive: true });
+  const log = join(CACHE_DIR, `${provider.id}-${fileLabel(label)}.log`);
+  writeFileSync(log, `=== ${provider.name} (${model}) · ${label} · ${new Date().toISOString()} ===\n`);
+  console.log(log);
+  return log;
+}
+
+function report(delivery, { provider, dir, label }) {
+  if (delivery.state === 'quota') console.log(`SIN CUOTA\n${nextText(provider)}`);
+  console.log(`${delivery.state}: ${deliveryText(delivery)}`);
+  if (existsSync(reportPath(dir, label))) console.log(reportPath(dir, label));
+}
+
+/** Encarga el trabajo y devuelve el código de salida. Todo lo temporal vive en `scratch`. */
+async function delegate({ provider, label, dir, mode, effort, text }, scratch) {
+  const copy = mode === 'write' || provider.readOnly ? null : createDisposableCopy(dir, scratch);
+  const requestFile = writeRequest({ label, mode, text, scratch });
+  const model = process.env[`${provider.id.toUpperCase()}_MODEL`] || provider.models[mode];
+  const log = startLog({ provider, label, model });
+
+  startDelivery({ provider, dir, label, mode, pid: process.pid });
+  const cwd = copy?.dir ?? dir;
+  const { status, interrupted, output } = await run(provider.command({ mode, model, effort, requestFile, dir: cwd }), { cwd, log });
+  const delivery = finishDelivery({ provider, dir, label, status, output, tampered: copy?.changes() ?? [] });
+  report(delivery, { provider, dir, label });
+  return interrupted ? status : EXIT_CODES[delivery.state];
+}
+
 async function main(argv) {
   const call = parseCall(argv);
-  const { provider, label, dir, mode, effort } = call;
+  const { provider, label, dir, mode } = call;
   const text = readPrompt(call);
   ignoreReports(dir);
 
@@ -101,29 +165,13 @@ async function main(argv) {
     return EXIT_CODES.quota;
   }
 
+  // Desde aquí, lo entregado antes con esta etiqueta ya no vale, aunque ni siquiera se llegue a lanzar.
+  forgetDelivery(dir, label);
   const scratch = mkdtempSync(join(tmpdir(), 'harness-agent-'));
-  const copy = mode === 'write' || provider.readOnly ? null : createDisposableCopy(dir, scratch);
   try {
-    const requestFile = join(scratch, 'encargo.md');
-    writeFileSync(requestFile, [`[${label}]\n${text}`, ...ADDED[mode]()].join('\n\n'), { mode: 0o600 });
-    const model = process.env[`${provider.id.toUpperCase()}_MODEL`] || provider.models[mode];
-    mkdirSync(CACHE_DIR, { recursive: true });
-    const log = join(CACHE_DIR, `${provider.id}-${fileLabel(label)}.log`);
-    writeFileSync(log, `=== ${provider.name} (${model}) · ${label} · ${new Date().toISOString()} ===\n`);
-    console.log(log);
-
-    startDelivery({ provider, dir, label, mode, pid: process.pid });
-    const cwd = copy?.dir ?? dir;
-    const { status, output } = await run(provider.command({ mode, model, effort, requestFile, dir: cwd }), { cwd, log });
-    const delivery = finishDelivery({ provider, dir, label, status, output, tampered: copy?.changes() ?? [] });
-
-    if (delivery.state === 'quota') console.log(`SIN CUOTA\n${nextText(provider)}`);
-    console.log(`${delivery.state}: ${deliveryText(delivery)}`);
-    if (existsSync(reportPath(dir, label))) console.log(reportPath(dir, label));
-    return EXIT_CODES[delivery.state];
+    return await delegate({ ...call, text }, scratch);
   } finally {
-    copy?.remove();
-    rmSync(scratch, { recursive: true, force: true });
+    removeScratch(scratch);
   }
 }
 
