@@ -223,3 +223,27 @@ test('reviewers: sin nadie más, dice por qué falta cada proveedor', () => {
   assert.match(stdout, /^reviewer-claude\n/);
   assert.match(stdout, /GPT: sin cuota hasta 2999.*; Falso falso: falso-cli no está instalado.*Revisará Claude lo que escribió Claude/);
 });
+
+test('si matan a quien lo lanzó, no se da por cortado a un proveedor que sigue escribiendo', async () => {
+  addProvider('falso', 'cat > /dev/null; echo x > empezado; sleep 30');
+  const child = spawn('bash', [join(BIN, 'agent.sh'), 'falso', 'b1', repo.dir, 'write', 'low', cli.file('encargo.md', 'x')], { env: cli.env, stdio: 'ignore', detached: true });
+  const ended = new Promise((done) => child.on('exit', done));
+  while (!existsSync(join(repo.dir, 'empezado'))) await sleep(50);
+  process.kill(-child.pid, 'SIGKILL');
+  await ended;
+  const state = () => cli.trust('delivery', '--dir', repo.dir, '--label', 'b1').stdout;
+  assert.match(state(), /running/);
+  process.kill(-JSON.parse(readFileSync(join(repo.dir, '.harness-out', 'b1.delivery.json'), 'utf8')).providerPid, 'SIGKILL');
+  await sleep(200);
+  assert.match(state(), /se cortó/);
+});
+
+test('una llamada que no llega a lanzarse tampoco deja viva la entrega anterior', () => {
+  addProvider('falso', `cat > /dev/null; echo x > nuevo.ts; ${answer(DONE)}`);
+  assert.equal(agent('falso').status, 0);
+  writeFileSync(join(providersDir(), '..', 'policy.json'), JSON.stringify({ providers: { exclude: ['gtp'] } }));
+  const rejected = agent('falso');
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /no hay ningún proveedor «gtp»/);
+  assert.equal(existsSync(reportOf()), false);
+});

@@ -67,6 +67,9 @@ export function startDelivery({ provider, dir, label, mode, pid, now = Date.now(
   return writeDelivery(dir, label, { provider: provider.id, name: provider.name, label, mode, state: 'running', pid, startedAt: new Date(now).toISOString(), before: mode === 'write' ? snapshot(dir) : null });
 }
 
+/** Si matan a quien lo lanzó, el proveedor puede seguir escribiendo: con su grupo de procesos se sabe. */
+export const recordProviderPid = (dir, label, providerPid) => writeDelivery(dir, label, { ...readDelivery(dir, label), providerPid });
+
 export function finishDelivery({ provider, dir, label, status, output, tampered }) {
   const started = readDelivery(dir, label);
   const quotaError = quotaErrorLine(provider, output);
@@ -88,7 +91,8 @@ function isAlive(pid) {
 export function currentDelivery(dir, label, now = Date.now()) {
   const delivery = readDelivery(dir, label);
   if (delivery?.state !== 'running') return delivery;
-  const running = isAlive(delivery.pid) && now - Date.parse(delivery.startedAt) < LONGEST_RUN;
+  const working = isAlive(delivery.pid) || (delivery.providerPid && isAlive(-delivery.providerPid));
+  const running = working && now - Date.parse(delivery.startedAt) < LONGEST_RUN;
   return running ? delivery : { ...delivery, state: 'failed', reason: `la llamada a ${delivery.name} se cortó`, changed: changedSince(dir, delivery.before) };
 }
 
