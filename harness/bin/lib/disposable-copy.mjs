@@ -7,6 +7,12 @@ import { changedFingerprint, fingerprint } from './fingerprint.mjs';
 import { changedSince, snapshot } from './snapshot.mjs';
 
 /**
+ * Lo que un agente carga por su cuenta al abrir un repo: configuración, skills, plugins, hooks, servidores y variables.
+ * En el código que se revisa lo pudo escribir cualquiera, y daría órdenes a quien revisa.
+ */
+const AGENT_CONFIG = /(?:^|\/)(?:\.(?:agents|claude|codex|cursor|gemini|grok)|\.mcp\.json|\.env(?:\.(?!(?:example|sample|template)$)[^/]*)?)(?:\/|$)/i;
+
+/**
  * Copia para quien revisa sin garantizar que solo lee, con lo mismo que hay en `dir` aunque no esté en un commit.
  * Tiene su propio `.git`: un worktree comparte ramas, configuración y hooks, y desde él se podrían cambiar los del original.
  */
@@ -19,20 +25,22 @@ export function createDisposableCopy(dir, scratch, { repoConfig } = {}) {
 
   const copy = createIsolatedRepo({ dir, root, scratch, git });
   runCommand('git', ['checkout', '-q', '--detach', commit], copy);
-  if (repoConfig) removeTracked(copy, repoConfig);
+  const removed = removeTracked(copy, (path) => AGENT_CONFIG.test(path) || repoConfig?.test(path));
   const start = snapshot(copy);
 
   const before = fingerprint(root);
   return {
     dir: join(copy, git('rev-parse', '--show-prefix')),
+    removed,
     changes: () => [...new Set([...(changedSince(copy, start) ?? ['(git ya no puede leer la copia)']), ...changedFingerprint(before, fingerprint(root))])],
   };
 }
 
-/** Lo que el programa cargaría como configuración suya lo pudo escribir cualquiera. Sigue en el commit, para leerlo. */
-function removeTracked(copy, pattern) {
-  const tracked = runCommand('git', ['ls-files', '-z'], copy).split('\0').filter((path) => pattern.test(path));
-  for (const path of tracked) rmSync(join(copy, path), { force: true });
+/** Los archivos quitados siguen en el commit, para poder leerlos. Un submódulo es una carpeta: de ahí `recursive`. */
+function removeTracked(copy, matches) {
+  const paths = runCommand('git', ['ls-files', '-z'], copy).split('\0').filter((path) => path && matches(path));
+  for (const path of paths) rmSync(join(copy, path), { recursive: true, force: true });
+  return paths;
 }
 
 function createIsolatedRepo({ dir, root, scratch, git }) {

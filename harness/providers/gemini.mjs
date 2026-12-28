@@ -15,8 +15,7 @@ export default {
   install: 'npm install -g @google/gemini-cli',
   installed: () => inPath('gemini'),
   // El encargo entra por la entrada estándar; `-p` se añade detrás y evita el modo interactivo.
-  // Con la carpeta de confianza, arrancaría los servidores y hooks que traiga el código revisado.
-  repoConfig: /(?:^|\/)(?:\.gemini|\.env[^/]*)(?:\/|$)/i,
+  // Solo confía en la carpeta al revisar, porque la copia va sin la configuración que traiga el repo.
   command: ({ mode, model, requestFile }) => ({
     cmd: 'gemini',
     args: ['--model', model, '--approval-mode', 'yolo', ...(mode === 'write' ? [] : ['--skip-trust']), '--output-format', 'text', '-p', 'Haz el encargo anterior.'],

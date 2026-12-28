@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { QUOTA_SPENT } from '../bin/lib/quota-words.mjs';
 import { BIN, clean, createCli, createRepo, reviewReport } from './helpers.mjs';
 
 const DONE = { status: 'done', files: ['nuevo.ts'], done: ['a'], pending: [], tests: { command: 'node --test', result: '3 en verde' } };
@@ -253,14 +254,32 @@ test('gemini y grok revisan en una copia, y si tocan el original se sabe', () =>
   }
 });
 
-test('gemini revisa sin la configuración que traiga el repo, a cualquier profundidad', () => {
-  for (const file of ['.gemini/settings.json', 'web/.gemini/settings.json', '.env', 'web/.env.local', 'src/gemini.ts']) repo.write(file, 'x\n');
+test('quien revisa en una copia no carga la configuración de agentes que traiga el repo, y sabe qué falta', () => {
+  const config = ['.gemini/settings.json', 'web/.gemini/settings.json', '.agents/skills/r/SKILL.md', '.grok/config.toml', '.claude/settings.json', '.cursor/hooks.json', '.mcp.json', '.env', 'web/.env.local'];
+  for (const file of [...config, '.env.example', 'src/gemini.ts']) repo.write(file, 'x\n');
   repo.git('add', '-Af');
-  installProgram('gemini', `cat > /dev/null; find . -path ./.git -prune -o -type f -print > ${join(cli.home, 'visto.txt')}; ${answer({ findings: [] })}`);
-  assert.equal(agent('gemini', { mode: 'review' }).status, 0);
-  const seen = readFileSync(join(cli.home, 'visto.txt'), 'utf8');
-  assert.match(seen, /src\/gemini\.ts/);
-  assert.doesNotMatch(seen, /\.gemini|\.env/);
+  // Un submódulo es una carpeta en la copia.
+  repo.git('update-index', '--add', '--cacheinfo', `160000,${repo.git('rev-parse', 'HEAD').trim()},lib/.gemini`);
+  repo.git('commit', '-qm', 'configuración');
+  const look = `find . -path ./.git -prune -o -type f -print > ${join(cli.home, 'visto.txt')}`;
+  for (const [name, order] of [['gemini', 'cat'], ['grok', `cat "$(sed 's/^Lee entero el archivo //; s/ y haz el encargo.*//' <<< "\${@: -1}")"`]]) {
+    installProgram(name, `${order} > ${join(cli.home, 'encargo.txt')}; ${look}; ${answer({ findings: [] })}`);
+    assert.equal(agent(name, { mode: 'review' }).status, 0, name);
+    const seen = readFileSync(join(cli.home, 'visto.txt'), 'utf8').trim().split('\n').sort();
+    assert.deepEqual(seen.filter((path) => /\/\.|gemini/.test(path)), ['./.env.example', './src/gemini.ts'], name);
+    const request = readFileSync(join(cli.home, 'encargo.txt'), 'utf8');
+    for (const path of config) assert.ok(request.includes(JSON.stringify(path)), `${name}: ${path}`);
+    assert.doesNotMatch(request, /\.env\.example/);
+  }
+});
+
+test('se distingue quedarse sin cuota de otros límites y de los archivos que hablan de ella', () => {
+  const spent = ['429 RESOURCE_EXHAUSTED', 'rate_limit_exceeded', 'rate_limit_error', 'insufficient_quota', '{"code": 429}', 'HTTP/1.1 429', 'Usage limit hit',
+    'You exceeded your current quota', 'You have exhausted your capacity on this model', 'Quota exceeded for metric', 'out of credits', 'Too Many Requests', 'status: 429'];
+  const other = ['memory limit exceeded', 'File size limit exceeded', 'test exceeded the 5000 ms time limit', 'Reached max session turns limit', 'disk quota exceeded',
+    'src/quota.ts(3,1): error TS2322', 'src/rate-limit.ts failed', 'port 4290 in use', 'error 4291', 'prohibited quotation'];
+  assert.deepEqual(spent.filter((line) => !QUOTA_SPENT.test(line)), []);
+  assert.deepEqual(other.filter((line) => QUOTA_SPENT.test(line)), []);
 });
 
 test('un proveedor experimental no trabaja hasta que el usuario lo pone en su orden, y al revisar se avisa', () => {

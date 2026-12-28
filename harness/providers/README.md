@@ -14,7 +14,7 @@ Un archivo por proveedor. El harness carga los de esta carpeta y los que el usua
 | `install` | Qué hacer para instalarlo. |
 | `command({ mode, model, effort, requestFile, dir })` | `{ cmd, args, stdin?, env? }`. `stdin` es la ruta de un archivo. El encargo va siempre en un archivo, porque uno largo no cabe como argumento. |
 | `quotaError` | Expresión que reconoce la línea con la que avisa de que no hay cuota. |
-| `repoConfig` | Expresión con las rutas del repo que el programa carga como configuración suya. Se quitan de la copia en la que revisa, porque las pudo escribir cualquiera. |
+| `repoConfig` | Opcional. Expresión con otras rutas del repo que el programa carga por su cuenta. De la copia en la que revisa ya se quitan las de los agentes conocidos (`.agents`, `.claude`, `.codex`, `.cursor`, `.gemini`, `.grok`, `.mcp.json` y `.env*`), porque las pudo escribir cualquiera. Las instrucciones del repo (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) se quedan: se revisan como el resto del cambio. |
 | `quotaExitsWithZero` | `true` si avisa de la falta de cuota y aun así sale con 0. Sin esto, `quotaError` solo se mira cuando el programa falla: un trabajo que sale bien puede hablar de cuotas. |
 | `judge` | Con qué nombre se guardan sus votos como juez, si no es el `id`: los de Claude son `judge-opus`. |
 | `experimental` | `true` mientras nadie lo haya probado con una cuenta real. No se usa hasta que el usuario lo añade a `providers.order`, y sale marcado cuando revisa. |
