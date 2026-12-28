@@ -75,7 +75,7 @@ export function openPr(repo, { head, base = 'main', number = 7, createdAt = '202
 const AREAS = ['entradas', 'permisos', 'inyeccion', 'secretos', 'datos-privados', 'red', 'archivos', 'abuso', 'dependencias', 'modelos'];
 
 export function reviewReport(extra = {}) {
-  return { findings: [], security: AREAS.map((area) => ({ area, applies: false, ok: true, evidence: 'solo cambia texto' })), failurePaths: [], reuse: [], tests: [], quality: [], ...extra };
+  return { findings: [], security: AREAS.map((area) => ({ area, applies: false, ok: true, evidence: 'solo cambia texto' })), failurePaths: [], reuse: [], tests: [], ticketCoverage: [], quality: [], ...extra };
 }
 
 /** Git y GitHub simulados para `sweep`, con un PR mergeado con squash en el commit «own». */
