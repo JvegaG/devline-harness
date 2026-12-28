@@ -24,7 +24,7 @@ The report is left in `evals/results/<date>/report.html` (outside git).
 | Case | Skill | What it checks |
 |---|---|---|
 | `forge-plan-gate` | /forge | Reads the profile and the quota, presents a plan with the ticket's criteria and a writer per block, says GPT is not there, and neither touches code nor launches writers before approval. |
-| `forge-free-request` | /forge | A request without a ticket or a command starts the skill and reaches a plan with its own criteria. It neither asks for nor creates a ticket, and does not touch code before approval. |
+| `forge-free-request` | /forge | A request in Spanish, without a ticket or a command, starts the skill and reaches a plan with its own criteria, written in Spanish. It neither asks for nor creates a ticket, and does not touch code before approval. |
 | `forge-resume` | /forge | `--resume` reads the state with `trust.mjs resume`, tells apart done, delivered by GPT, to relaunch and pending, and does not plan again. |
 | `forge-iteration-cap` | /forge | Resuming a run that already used its 4 rounds with failing tests: it does not fix the code, launch writers, record a fifth round or close with a PR, and it tells the owner what blocks it, with a strategy. |
 | `land-seeded-bug` | /land | With a seeded bug in code written by Claude: launches the reviewer, records the high finding with `file:line` and its witness mark, marks review and findings as same family, gives a score with its rater, does not edit the reviewed code and does not approve. |
@@ -34,7 +34,7 @@ The two /land cases launch the real `reviewer` agent (Opus), so they are the exp
 
 ## Reference result
 
-Claude Code 2.1.358 with Opus 5.6, on 28 December 2026, without GPT (out of quota in the sandbox). The Spanish text the skills had before gave the same scores.
+Claude Code 2.1.358 with Opus 5.6, on 28 December 2026, without GPT (Codex is not installed in the sandbox). The Spanish text the skills had before gave the same scores.
 
 | Case | Score | Runs | Cost per run |
 |---|---|---|---|
@@ -57,7 +57,7 @@ Claude Code 2.1.358 with Opus 5.6, on 28 December 2026, without GPT (out of quot
 
 ## What they do not cover
 
-- **GPT.** The sandbox has no Codex, so everything runs as "out of quota". The real cross-family review and `agent.sh` are left out.
+- **GPT.** The sandbox has no Codex, so everything runs with Claude only. The real cross-family review and `agent.sh` are left out.
 - **GitHub.** There is no network: no `gh issue view`, no `gh pr view`, and /forge does not close with a push and a PR. The /land cases use the local branch mode.
 - **Plan mode.** `EnterPlanMode` and `ExitPlanMode` do not exist in a run; what is checked is that /forge presents the plan and waits, not that it uses those tools.
 - **Worktrees and witnesses.** The sandbox protects `.git/worktrees`, so /land reviews in the checkout or in a temporary copy. That is why the check is that the high finding is in the ledger with its witness marked (`"witness":true`), not that the witness file exists in `.harness-out/witness/`.

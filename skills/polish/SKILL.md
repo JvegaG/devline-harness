@@ -21,7 +21,7 @@ Rubric: `~/.claude/harness/rubric.md`. Policy: `policy.json` → `polish`. Run =
 - Worktrees outside the folder of your repos: `git worktree add ~/.cache/devline-harness/wt/<repo>-<X> -b polish/<X>-<slug> BASE`. Dependencies only if needed, with the profile's `install`.
 
 ## Candidates (2: 1 from an external provider + 1 from Sonnet)
-- Order: the deductions of the base (`file:line`, dimension, reason) and the AGENTS.md; fix that with the smallest diff and without changing behaviour. An open order ("improve the module") produces large diffs the judge cannot compare.
+- Brief: the deductions of the base (`file:line`, dimension, reason) and the AGENTS.md; fix that with the smallest diff and without changing behaviour. An open brief ("improve the module") produces large diffs the judge cannot compare.
 - Sonnet: `Agent` with `subagent_type: refactorer` in its worktree.
 - External: the first one `trust.mjs quota` names, with `bash ~/.claude/harness/bin/agent.sh <provider> "polish-<X>" <worktree> write medium <prompt.md>` (absolute path). If it exits with 4, try the next provider. With any other code than 0 it did not finish: its candidate is dropped. Without an external candidate, another `refactorer` takes its place. If `git -C <wt> diff --name-only BASE` touches a `testPattern`, it is dropped; this holds for both candidates, because the hook does not see what an external provider does nor what is edited from the terminal. You make the commit of the external candidate.
 
