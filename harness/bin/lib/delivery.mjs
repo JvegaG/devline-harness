@@ -97,7 +97,7 @@ export function currentDelivery(dir, label, now = Date.now()) {
   if (delivery?.state !== 'running') return delivery;
   const working = isAlive(delivery.pid) || (delivery.providerPid && isAlive(-delivery.providerPid));
   const running = working && now - Date.parse(delivery.startedAt) < LONGEST_RUN;
-  return running ? delivery : { ...delivery, state: 'failed', reason: `la llamada a ${delivery.name} se cortó`, changed: changedSince(dir, delivery.before) };
+  return running ? delivery : { ...delivery, state: 'failed', reason: `la llamada a ${delivery.name} se cortó${delivery.mode === 'write' ? '' : '; solo tenía que leer y no se pudo comprobar si cambió algo'}`, changed: changedSince(dir, delivery.before) };
 }
 
 const changedText = (changed) => (changed.length

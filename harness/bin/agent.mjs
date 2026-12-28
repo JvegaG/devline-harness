@@ -78,8 +78,8 @@ function run({ cmd, args, stdin, env }, { cwd, log, onStart }) {
     const input = stdin ? openSync(stdin, 'r') : 'ignore';
     const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: [input, 'pipe', 'pipe'], detached: true });
     if (stdin) closeSync(input);
-    if (child.pid) onStart(child.pid);
     const signals = forwardSignals(child);
+    if (child.pid) onStart(child.pid);
     const chunks = [];
     const keep = (chunk) => { chunks.push(chunk); appendFileSync(log, chunk); };
     child.stdout.on('data', keep);

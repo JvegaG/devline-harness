@@ -12,9 +12,9 @@ const UNPROVEN = { state: 'unconfirmed', reason: 'el estado lo da por hecho, per
 
 const KNOWN = ['done', 'running', 'pending'];
 /** Ante un escritor desconocido se pide su entrega: darlo por hecho sin ella dejaría pasar un bloque a medias. */
-const CLAUDE_NAME = 'claude|opus|sonnet|haiku|fable|implementer|e2e-tester|refactorer';
-const ONLY_CLAUDE = new RegExp(`^(?:${CLAUDE_NAME})(?:[ -]?(?:${CLAUDE_NAME}|[\\d.-]+))*$`, 'i');
-const isExternal = ({ writer }) => Boolean(writer) && !ONLY_CLAUDE.test(writer.trim());
+const CLAUDE_WORDS = new Set(['claude', 'code', 'opus', 'sonnet', 'haiku', 'fable', 'implementer', 'e2e', 'tester', 'refactorer']);
+const isClaudeWord = (word) => CLAUDE_WORDS.has(word) || /^\d+m?$/.test(word);
+const isExternal = ({ writer }) => Boolean(writer) && !writer.toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean).every(isClaudeWord);
 const unknownStatus = ({ id, status }) => ({ id, delivery: { state: 'unconfirmed', reason: `el estado del bloque es «${status}», que no existe (${KNOWN.join(', ')})` } });
 
 /** Un bloque de otro proveedor está hecho solo si lo dijo él. Si no, lo que dejara escrito lo continúa Claude. */

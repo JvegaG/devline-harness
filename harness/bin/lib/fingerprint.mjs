@@ -34,8 +34,11 @@ export function fingerprint(root) {
   const entries = new Map();
   addFiles(entries, root);
   const hooks = new Map();
-  addFiles(hooks, resolve(root, git('rev-parse', '--git-common-dir'), 'hooks'));
+  const shared = resolve(root, git('rev-parse', '--git-common-dir'));
+  addFiles(hooks, join(shared, 'hooks'));
   for (const [path, value] of hooks) entries.set(`(hook) ${path}`, value);
+  // Los comparten todos los worktrees; `config.worktree` es aquí el de la carpeta principal.
+  for (const path of ['config.worktree', 'info/exclude', 'info/attributes']) entries.set(`(git) ${path}`, describe(join(shared, path)));
   entries.set('(HEAD de git)', `${git('rev-parse', 'HEAD')} ${git('symbolic-ref', '-q', 'HEAD')}`);
   entries.set('(configuración de git)', [git('config', '--local', '--list'), git('config', '--worktree', '--list')].join('\n').split('\n').filter((line) => !line.startsWith('branch.')).join('\n'));
   return entries;

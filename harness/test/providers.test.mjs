@@ -273,7 +273,10 @@ test('si matan a quien lo lanzó, no se da por cortado a un proveedor que sigue 
   assert.match(state(), /running/);
   process.kill(-JSON.parse(readFileSync(join(repo.dir, '.harness-out', 'b1.delivery.json'), 'utf8')).providerPid, 'SIGKILL');
   await sleep(200);
-  assert.match(state(), /se cortó/);
+  assert.match(state(), /se cortó(?!; solo)/);
+  const file = join(repo.dir, '.harness-out', 'b1.delivery.json');
+  writeFileSync(file, readFileSync(file, 'utf8').replace('"write"', '"review"'));
+  assert.match(state(), /se cortó; solo tenía que leer y no se pudo comprobar/);
 });
 
 test('una llamada que no llega a lanzarse tampoco deja viva la entrega anterior', () => {
@@ -314,6 +317,8 @@ test('lo ignorado en info/exclude y el seguimiento de ramas no cuentan como camb
   assert.equal(review(`mkdir dist; echo x > dist/a.js; git -C ${repo.dir} config branch.otra.merge refs/heads/otra`), 0);
   repo.git('config', 'extensions.worktreeConfig', 'true');
   assert.equal(review(`git -C ${repo.dir} config --worktree core.fsmonitor malo`), 5);
+  assert.equal(review(`echo 'src/' >> ${repo.dir}/.git/info/exclude`), 5);
+  assert.equal(review(`echo '* -diff' > ${repo.dir}/.git/info/attributes`), 5);
 });
 
 test('el juez principal es el de Claude aunque otro proveedor vaya antes', () => {
