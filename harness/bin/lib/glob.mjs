@@ -28,7 +28,10 @@ export function matchesGlob(glob, path) {
   reach(tokens, states, 0);
   for (const char of path.match(/[^]/g) ?? []) {
     const next = new Set();
-    for (const index of states) if (index < tokens.length) nextOf(tokens[index], index, char).forEach((to) => reach(tokens, next, to));
+    for (const index of states) {
+      if (index === tokens.length) continue;
+      for (const to of nextOf(tokens[index], index, char)) reach(tokens, next, to);
+    }
     states = next;
   }
   return states.has(tokens.length);
