@@ -2,32 +2,57 @@
 
 # devline-harness
 
-Una software factory ligera para [Claude Code](https://code.claude.com/docs). Pides un cambio con tus palabras. Claude lo planifica, reparte el trabajo entre los agentes de código que ya tienes, comprueba el resultado y te trae un pull request revisado. **Tú apruebas el plan y tú decides el merge.**
+Hace que [Claude Code](https://code.claude.com/docs) trabaje con método. Pides un cambio con tus palabras. Claude lo planifica, reparte el trabajo, comprueba el resultado y te trae un pull request revisado. **Tú apruebas el plan y tú decides el merge.**
+
+Con Claude Code solo ya funciona. Si además tienes GPT, reparte el trabajo con él.
 
 ## Qué problema resuelve
 
-Un agente de código trabaja rápido, pero también dice «terminado» cuando no lo está, se pone buena nota a sí mismo y gasta tokens revisando cada paso. Este harness le pone cuatro límites:
+Un agente de código trabaja rápido, pero también dice «terminado» cuando no lo está, y se pone buena nota a sí mismo. Un *harness* es lo que se le pone alrededor para poder fiarse de su trabajo: reglas, comprobaciones y límites. Este pone cuatro:
 
 - **No se escribe código antes de que apruebes el plan.** El plan trae criterios de aceptación numerados, y son el contrato hasta el final.
-- **«Terminado» hay que demostrarlo.** Las comprobaciones pasan, cada criterio tiene su evidencia y se rompen líneas a propósito para ver si las pruebas lo notan.
-- **Quien escribe no revisa.** El revisor es de otra familia de modelos si la tienes, y un Claude con el contexto limpio si no.
-- **Nunca aprueba ni mergea.** Te da hallazgos con evidencia y un veredicto. También mide cuántas veces acierta cada revisor.
+- **«Terminado» hay que demostrarlo.** Pasan las pruebas y las demás comprobaciones de tu repositorio, y cada criterio tiene una prueba u otra demostración. Además, el harness rompe a propósito algunas de las líneas nuevas, mira si las pruebas lo notan y las deja como estaban.
+- **Quien escribe no revisa.** Todos los revisores empiezan de cero, sin la conversación ni la opinión del autor. El revisor es de otra familia de modelos si la tienes. [Qué resuelve eso y qué no](docs/es/land.md#todos-los-revisores-empiezan-de-cero).
+- **El harness nunca aprueba ni mergea.** Te da los problemas encontrados, con evidencia, y te dice si ve el cambio listo. También mide cuántas veces acierta cada revisor.
 
-Es una factory *ligera*: atiende una petición cada vez, sin cola, y una persona decide qué entra.
+Atiende una petición cada vez, sin cola. También gasta más que pedírselo directamente a Claude, porque planifica, prueba y revisa: para un cambio de dos líneas que compruebas de un vistazo, no compensa.
 
 ## Cómo funciona
 
 ```mermaid
-flowchart TD
-  A["Tu petición<br/>o un ticket"] --> B["/forge<br/>plan con criterios"]
-  B --> C{"Apruebas<br/>el plan"}
-  C --> D["Los agentes escriben<br/>por bloques"]
-  D --> E["Una comprobación final"]
-  E -- "falla, hasta 4 vueltas" --> D
-  E --> F["Pull request"]
-  F --> G["/land<br/>revisión y veredicto"]
-  G --> H{"Tú decides<br/>el merge"}
+sequenceDiagram
+  actor T as Tú
+  participant C as Claude
+  participant W as Agentes que escriben
+  participant K as Comprobaciones
+  participant R as Revisor
+  T->>C: Una petición o un ticket
+  C->>T: Plan con criterios numerados
+  T->>C: Lo apruebas
+  C->>W: Una prueba de aceptación por criterio
+  Note over W,K: Tienen que fallar,<br/>y entonces se bloquean
+  C->>W: El código, por bloques de archivos relacionados
+  loop Hasta 4 vueltas. Si la última falla, para y te pregunta
+    W->>K: Trabajo terminado
+    K->>W: Lo que falla, para arreglar solo eso
+  end
+  C->>C: Crea el pull request
+  C->>R: El cambio, los criterios y las reglas de tu repositorio
+  R->>C: Hallazgos con evidencia
+  C->>C: Arregla los serios, y se revisan otra vez
+  C->>T: Veredicto: si está listo y qué queda abierto
+  Note over T: Tú decides el merge
 ```
+
+Las palabras que vas a ver:
+
+| Palabra | Qué significa aquí |
+|---|---|
+| Skill | Instrucciones que Claude Code carga cuando escribes un comando, como `/forge` |
+| Agente | Un Claude, u otro programa como GPT, que hace una parte del trabajo y cuenta el resultado |
+| Comprobaciones | Los comandos de tu propio repositorio: tipos, estilo y pruebas. El harness los encuentra |
+| Hook | Un programa pequeño que Claude Code ejecuta solo en ciertos momentos. Puede impedir una acción |
+| Bloqueada | Nadie puede editar esa prueba sin tu sí: un hook frena a Claude, y otra comprobación nota si la cambió cualquier otro |
 
 ## Instalación
 
@@ -38,11 +63,11 @@ git clone https://github.com/JvegaG/devline-harness ~/devline-harness
 bash ~/devline-harness/install.sh
 ```
 
-El instalador enlaza las skills y los agentes en `~/.claude`, añade dos hooks (uno protege las pruebas y el otro no deja a Claude terminar sin comprobar) y te dice qué falta. Si ya había algo con el mismo nombre, guarda una copia.
+El instalador enlaza las skills y los agentes en `~/.claude`, añade dos hooks (uno protege las pruebas y el otro no deja a Claude terminar sin comprobar) y te dice qué falta. Si ya había algo con el mismo nombre, guarda una copia al lado y te dice cómo se llama. [Cómo desinstalarlo](docs/es/primeros-pasos.md#desinstalar).
 
 ## Tu primera petición
 
-Abre `claude` en tu repositorio y pide lo que necesitas. No hace falta un ticket:
+Abre `claude` en tu repositorio, pide lo que necesitas y di que lo quieres «con el harness». No hace falta un ticket:
 
 ```text
 Necesito que el carrito acepte cupones de descuento en porcentaje, y que no se
@@ -60,7 +85,7 @@ Criterios de aceptación
 ¿Apruebas este plan o cambiarías algo?
 ```
 
-Con un ticket funciona igual: `/forge #212`.
+También puedes usar el comando: `/forge Necesito…`, o `/forge #212` para un issue de GitHub.
 
 ## Las cuatro skills
 
@@ -68,12 +93,12 @@ Con un ticket funciona igual: `/forge #212`.
 |---|---|---|
 | [`/forge`](docs/es/forge.md) | Convierte una petición en un pull request comprobado | En cada trabajo |
 | [`/land`](docs/es/land.md) | Revisa un pull request y da un veredicto | La lanza `/forge`; también sirve para cualquier PR |
-| [`/polish`](docs/es/polish.md) | Mejora código que funciona pero está mal escrito | Tras el merge, si `/land` le puso menos de 7 |
+| [`/polish`](docs/es/polish.md) | Mejora código que funciona pero está mal escrito | Tras el merge, si `/land` le puso al código menos de 7 sobre 10 |
 | [`/calibrate`](docs/es/calibrate.md) | Mide cuánto fiarse de cada revisor | Una vez por semana |
 
 ## Proveedores
 
-Claude es obligatorio y siempre orquesta. Los demás son opcionales: el harness detecta lo que tienes instalado.
+Claude es obligatorio: planifica y reparte el trabajo. Los demás son opcionales, y el harness detecta lo que tienes instalado. Los experimentales no participan hasta que los enciendes en tus ajustes.
 
 | Proveedor | Estado |
 |---|---|
@@ -85,19 +110,18 @@ Claude es obligatorio y siempre orquesta. Los demás son opcionales: el harness 
 ```mermaid
 flowchart TD
   A{"¿Hay otro proveedor<br/>disponible?"}
-  A -- Sí --> B["Escribe la mayoría<br/>de los bloques"]
-  B --> C["Revisa Claude"]
-  A -- "Sí, pero escribió Claude" --> D["Revisa el otro proveedor"]
-  A -- No --> E["Escribe Claude Sonnet"]
-  E --> F["Revisa Claude Opus<br/>con el contexto limpio"]
-  F --> G["El veredicto dice que<br/>son de la misma familia"]
+  A -- Sí --> B{"¿Quién escribió la<br/>mayor parte del código?"}
+  B -- "El otro proveedor" --> C["Revisa Claude"]
+  B -- Claude --> D["Revisa el otro proveedor"]
+  A -- No --> E["Escribe Claude Sonnet y<br/>revisa Claude Opus"]
+  E --> F["El veredicto dice que<br/>son de la misma familia"]
 ```
 
-Quedarse sin cuota no para el trabajo:
+Si otro proveedor se queda sin cuota, el trabajo sigue. Si es Claude, se para, porque es quien dirige: lo hecho queda guardado, y sigues después con `/forge --resume`.
 
 ```mermaid
 flowchart TD
-  A["Un proveedor se queda sin cuota"] --> B["Se anota lo que dejó:<br/>archivos, motivo, hora"]
+  A["GPT u otro proveedor<br/>se queda sin cuota"] --> B["Se anota lo que dejó:<br/>archivos, motivo, hora"]
   B --> C{"¿Hay otro proveedor<br/>disponible?"}
   C -- Sí --> D["Sigue desde ahí"]
   C -- No --> E["Claude sigue desde ahí"]
@@ -110,25 +134,27 @@ flowchart TD
 ## Qué puede hacer en tu máquina
 
 - Ejecuta Claude Code y los demás programas con **tus** cuentas y permisos, y ejecuta las pruebas del repositorio que le indiques. Úsalo en repositorios de confianza o dentro de un sandbox.
-- Crea ramas, commits y pull requests con tu sesión de git. Nunca aprueba ni mergea.
-- Si un repositorio trae sus propias reglas en `.harness.json`, no se usan hasta que las veas y las aceptes.
+- Crea ramas, commits y pull requests con tu sesión de git. Nunca aprueba ni mergea. Eso es una instrucción, no un candado: [qué impide de verdad un programa](docs/es/limites.md).
+- Un repositorio puede traer sus propias reglas en `.harness.json`, como qué comando ejecuta sus pruebas. No se usan hasta que las veas y las aceptes.
 - Tus mediciones y ajustes se quedan en `~/.local/share/devline-harness/`. No hay telemetría. Los agentes sí envían código a sus proveedores.
 
 Más en [SECURITY.md](SECURITY.md) (en inglés).
 
 ## Límites conocidos
 
-- Ningún revisor ha alcanzado todavía un nivel de confianza, así que todo necesita tu revisión. [Por qué](docs/es/medir-la-confianza.md).
-- Se usa a diario en Linux y WSL. En macOS solo se ejecutan las pruebas automáticas. Windows sin WSL no está soportado.
-- `/polish` y `/calibrate` no tienen pruebas de principio a fin; `/forge` y `/land` sí ([evals](docs/es/evals.md)).
-- Varios agentes a la vez necesitan memoria: el límite que usa son 3 o 4 tareas pesadas.
+- El harness mide cuánto fiarse de cada revisor, y ninguno ha pasado todavía el mínimo. Hasta entonces, todo necesita tu revisión. [Por qué](docs/es/medir-la-confianza.md).
+- Se usa a diario en Linux y WSL. En macOS solo se han ejecutado las pruebas del propio harness, no trabajo real. Windows sin WSL no está soportado.
+- `/forge` y `/land` tienen exámenes que comprueban cómo se comporta Claude con ellas ([evals](docs/es/evals.md)). `/polish` y `/calibrate` todavía no.
+- No hemos medido cuánto cuesta un trabajo completo, de la petición al veredicto.
+- Varios agentes a la vez necesitan memoria. No lanza más de 3 o 4 tareas pesadas, como una suite de pruebas completa, al mismo tiempo.
 
 ## Documentación
 
 | Empezar | Usar | Entender |
 |---|---|---|
 | [Primeros pasos](docs/es/primeros-pasos.md) | [Configuración](docs/es/configuracion.md) | [Medir la confianza](docs/es/medir-la-confianza.md) |
-| [Problemas](docs/es/problemas.md) | [Proveedores](docs/es/proveedores.md) | [Evolución](docs/es/evolucion.md) |
+| [Problemas](docs/es/problemas.md) | [Proveedores](docs/es/proveedores.md) | [Qué puede impedir](docs/es/limites.md) |
+| | | [Evolución](docs/es/evolucion.md) |
 | | | [Evals](docs/es/evals.md) |
 | | | [Fuentes](docs/es/fuentes.md) |
 

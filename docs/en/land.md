@@ -7,17 +7,25 @@
 It reviews a pull request, or a local branch, and gives you findings you can verify and a verdict. **It never approves or merges.**
 
 ```mermaid
-flowchart TD
-  A["Pull request"] --> B["Preflight: size,<br/>secrets, duplicates"]
-  B --> C{"Who wrote it?"}
-  C --> D["Reviewer from<br/>another family"]
-  C -- "sensitive paths<br/>or mixed authors" --> E["A second reviewer"]
-  D --> F["Findings, with a<br/>witness if they are bugs"]
-  E --> F
-  F -- "high or medium" --> G["Local fixes and<br/>a second review"]
-  G --> F
-  F -- "nothing serious open" --> H["Verdict"]
-  H --> I{"You decide"}
+sequenceDiagram
+  actor You
+  participant C as Claude
+  participant K as Program
+  participant R as Reviewer
+  C->>K: The pull request
+  K->>C: Size, secrets and repeated code
+  C->>R: Diff, criteria, rules and checked facts
+  Note over R: It does not see the conversation<br/>or the author's opinion
+  R->>C: Findings, with a test that fails if it is a bug
+  C->>K: The complete report
+  K->>C: Rejected if something is missing
+  opt A high or medium finding is open
+    C->>C: Local fixes
+    C->>R: Only what was fixed
+    R->>C: What is solved and what broke
+  end
+  C->>You: Verdict and findings
+  Note over You: You decide the merge
 ```
 
 ## When to use it and when not
@@ -57,7 +65,41 @@ Quality: src scores 6.3, mostly because of these two bugs.
 
 A **witness** is a test that fails because of the bug. It is the difference between "I think this breaks" and "this breaks".
 
-Every reviewer starts from zero: it receives the criteria, the rules and the facts, but not the conversation or the author's opinion. That way it reads what the code does, not what somebody meant to do.
+## Every reviewer starts from zero
+
+It does not matter whether it is GPT, Gemini, Grok or another Claude: it receives the criteria, the rules and the facts, but not the conversation or the author's opinion. That way it reads what the code does, not what somebody meant to do.
+
+| It helps with | It does not solve |
+|---|---|
+| Not inheriting the reasons that convinced the author | The blind spots of the model: if it is the same one, it can miss the same things |
+| Not taking "this is already fine" as a fact | A criterion that was wrong from the start |
+| Asking for proof of what it says | Finding everything. A review lowers the risk, it does not remove it |
+
+That is why the reviewer is also from another family when there is one, bugs need a test that proves them, and you decide the merge.
+
+**The evidence is weak, and it is better to know it.** [One study](https://arxiv.org/abs/2603.12123) with 30 pieces of code and text and 150 planted errors found that starting from zero was better than reviewing twice in the same conversation (a score of 28.6 against 21.7), but not clearly better than reviewing once (27.1). [Another one](https://arxiv.org/abs/2610.01471) by the same author did not find that changing the model gave a better score, although each model found partly different errors. We do it because it costs little, not because it is proven.
+
+## The life of a finding
+
+```mermaid
+stateDiagram-v2
+  state "Reported, with evidence" as Reported
+  state "Open" as Open
+  state "Fixed" as Fixed
+  state "Left for another pull request" as Deferred
+  state "Only told to you" as Told
+  [*] --> Reported
+  Reported --> Told: taste, or it was already there
+  Reported --> Open: a failure of this pull request
+  Open --> Fixed: the second review confirms it
+  Fixed --> Open: a later review finds it again
+  Open --> Deferred: you say yes
+  Deferred --> Fixed: the other pull request solves it
+  Told --> [*]
+  Fixed --> [*]
+```
+
+While a high or medium finding is open, the verdict cannot be favourable.
 
 ## What it does not turn into noise
 

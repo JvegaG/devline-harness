@@ -16,6 +16,7 @@ const GUIDES = {
   configuration: 'configuracion',
   troubleshooting: 'problemas',
   'measuring-trust': 'medir-la-confianza',
+  limits: 'limites',
   evolution: 'evolucion',
   evals: 'evals',
   sources: 'fuentes',

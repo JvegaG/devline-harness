@@ -8,11 +8,11 @@ Claude plans, decides and talks to you. The other providers write and review if 
 
 | You have | Who writes | Who reviews |
 |---|---|---|
-| Only Claude | Sonnet | Opus with a clean context. The verdict says it is the same family |
+| Only Claude | Sonnet | Opus. The verdict says it is the same family |
 | Claude and one more | The other one, and Sonnet where a browser or services are needed | The family that did not write |
 | Claude and two more | The same, in your order | The same. If a second reviewer is needed, it comes from the third family |
 
-Models tend to prefer what they wrote themselves ([sources](sources.md)). That is why the reviewer comes from another family when possible.
+Models tend to prefer what they wrote themselves ([sources](sources.md)). That is why the reviewer comes from another family when possible. Whichever it is, [it starts from zero](land.md#every-reviewer-starts-from-zero).
 
 ## Choose the order
 
