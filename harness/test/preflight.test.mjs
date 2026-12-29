@@ -116,6 +116,32 @@ test('secrets: not shown either when they are in the name of a file', () => {
   assert.match(stdout, /\[hidden\]\/\.env:1/);
 });
 
+const unsearched = /⚠[^\n]*(?:binary|secrets)/i;
+
+test('secrets: warns that nobody searched a file git treats as binary', () => {
+  repo.commit('.gitattributes', '*.dat -diff\n');
+  repo.git('push', '-q', 'origin', 'main');
+  onBranch();
+  repo.commit('src/blob.dat', 'x\n');
+  const { stdout } = preflight();
+  assert.match(stdout, unsearched);
+  assert.match(stdout, /src\/blob\.dat/);
+});
+
+test('secrets: no binary warning when git shows every file', () => {
+  onBranch();
+  repo.commit('src/blob.dat', 'x\n');
+  assert.doesNotMatch(preflight().stdout, unsearched);
+});
+
+test('secrets: finds them in a file whose name has quotes, under its real name', () => {
+  onBranch();
+  repo.commit('src/a"b.ts', `const t = '${fake('ghp', '_', 'a1B2'.repeat(9))}';\n`);
+  const { status, stdout } = preflight();
+  assert.equal(status, 2);
+  assert.match(stdout, /src\/a"b\.ts:1 GitHub token/);
+});
+
 test('reuse: changing a declaration does not hide a new copy in another file', () => {
   repo.commit('src/a.ts', 'export function parse(v) {}\n');
   repo.git('push', '-q', 'origin', 'main');

@@ -1,6 +1,6 @@
 import './isolate.mjs';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, test } from 'node:test';
 import { clean, createCli, createRepo, openPr, reviewReport } from './helpers.mjs';
@@ -272,6 +272,139 @@ test('verdict prints deferred known failures before preExisting rows', () => {
   assert.match(verdict(cli, repo), /known failure[^\n]*\n[^\n]*Deferred failure[\s\S]*Already there before this PR/);
 });
 
+function changedRepo(file, before, after, prepare = () => {}) {
+  const repo = createRepo();
+  repo.commit(file, before);
+  repo.git('push', '-q', 'origin', 'main');
+  repo.git('checkout', '-qb', 'feature');
+  prepare(repo);
+  repo.commit(file, after);
+  return repo;
+}
+const claim = (repo, line, file, dir = repo.dir) => {
+  const cli = createCli();
+  const preExisting = [preExistingRow(line, { file })];
+  const args = ['--dir', dir, '--base', 'origin/main'];
+  return { cli, result: record(cli, { preExisting }, repo.sha(), ...args) };
+};
+const rejectedAsWritten = ({ cli, result }) =>
+  assert.match(rejected(cli, result), /lines this PR wrote/);
+
+test('record rejects a PR line in a file that .gitattributes hides from diffs', () => {
+  const repo = changedRepo('base.ts', 'old\nkept\n', 'new\nkept\n',
+    ({ commit }) => commit('.gitattributes', '*.ts -diff\n'));
+  rejectedAsWritten(claim(repo, 1, 'base.ts'));
+});
+test('record rejects a PR line in a file with a NUL byte', () => {
+  const repo = changedRepo('base.ts', 'a\0b\nold\n', 'a\0b\nnew\n');
+  rejectedAsWritten(claim(repo, 2, 'base.ts'));
+});
+const canCreate = (name) => {
+  try {
+    writeFileSync(join(createRepo().dir, name), '');
+    return true;
+  } catch {
+    return false;
+  }
+};
+for (const [kind, file] of [['a quote', 'a"b.ts'], ['a backslash', 'a\\b.ts'], ['a tab', 'a\tb.ts']]) {
+  test(`record rejects a PR line in a file whose name has ${kind}`, (context) => {
+    if (!canCreate(file)) return context.skip('the file system rejects the name');
+    rejectedAsWritten(claim(changedRepo(file, 'old\n', 'new\n'), 1, file));
+  });
+}
+test('record tells PR lines from untouched ones with diff.interHunkContext set', () => {
+  const repo = changedRepo('base.ts', 'a\nb\nc\nd\ne\n', 'A\nb\nc\nD\ne\n');
+  repo.git('config', 'diff.interHunkContext', '5');
+  rejectedAsWritten(claim(repo, 1, 'base.ts'));
+  rejectedAsWritten(claim(repo, 4, 'base.ts'));
+  success(claim(repo, 2, 'base.ts').result);
+});
+test('record rejects a PR line from a subfolder with diff.relative set', () => {
+  const repo = changedRepo('src/a.ts', 'old\n', 'new\n');
+  repo.git('config', 'diff.relative', 'true');
+  rejectedAsWritten(claim(repo, 1, 'src/a.ts', join(repo.dir, 'src')));
+});
+test('record accepts an old line of a rename-only file with diff.renames off', () => {
+  const repo = fileChanges();
+  repo.git('config', 'diff.renames', 'false');
+  success(claim(repo, 1, 'src/renamed.js').result);
+});
+
+const failingInputs = () => reviewReport().security.map((row) => row.area === 'inputs'
+  ? { ...row, applies: true, ok: false, evidence: 'Input validation is missing' } : row);
+test('a Spanish area in a preExisting security row covers the failing area', () => {
+  const repo = reviewBranch();
+  const security = failingInputs();
+  const uncovered = createCli();
+  rejected(uncovered, record(uncovered, { security }, repo.sha()));
+  const preExisting = [preExistingRow(3, { category: 'security', area: 'entradas' })];
+  success(record(createCli(), { security, preExisting }, repo.sha(), ...gitArgs(repo)));
+});
+test('record and verdict mark preExisting security rows', () => {
+  const repo = reviewBranch();
+  const cli = createCli({ gh: openPr(repo, { head: 'feature' }) });
+  const preExisting = [preExistingRow(3, { category: 'security', severity: 'medium' })];
+  const recorded = success(record(cli, { preExisting }, repo.sha(), ...gitArgs(repo)));
+  for (const printed of [recorded, verdict(cli, repo)]) {
+    assert.match(printed, /\[security\][^\n]*Problem on line 3|Problem on line 3[^\n]*\[security\]/);
+  }
+});
+test('a later commit of another reviewer replaces the preExisting list', () => {
+  const repo = reviewBranch();
+  const first = repo.sha();
+  const second = repo.commit('notes.md');
+  const cli = createCli({ gh: openPr(repo, { head: 'feature' }) });
+  const preExisting = [preExistingRow(3, { severity: 'medium' })];
+  success(record(cli, { preExisting }, first, ...gitArgs(repo)));
+  success(record(cli, { preExisting: [] }, second, ...gitArgs(repo),
+    '--agent', 'reviewer-claude', '--model', 'claude-opus-5-6'));
+  assert.deepEqual(JSON.parse(verdict(cli, repo, '--json')).preExisting, []);
+  assert.doesNotMatch(verdict(cli, repo), /Problem on line 3/);
+});
+
+for (const category of ['Style', 'estilo', 'nonsense']) {
+  test(`record rejects the unknown category ${category} and names the valid ones`, () => {
+    const cli = createCli();
+    const report = { findings: [finding(1), finding(2, { category })] };
+    const notice = rejected(cli, record(cli, report, createRepo().sha()));
+    for (const valid of [/\bbug\b/, /\bsecurity\b/, /\bstyle\b/]) assert.match(notice, valid);
+  });
+}
+test('record accepts a finding without a category', () => {
+  const cli = createCli();
+  success(record(cli, { findings: [finding(1, { category: undefined })] }, createRepo().sha()));
+  assert.equal(cli.events().filter(({ type }) => type === 'finding').length, 1);
+});
+const hostileTitle = 'Bad title\n\u001b[31mred';
+const escapedTitle = /Bad title\\u\{a\}\\u\{1b\}\[31mred/;
+test('the style error escapes the title on one line', () => {
+  const cli = createCli();
+  const report = { findings: [finding(1, { category: 'style', severity: 'high', title: hostileTitle })] };
+  const notice = rejected(cli, record(cli, report, createRepo().sha()));
+  assert.match(notice, escapedTitle);
+  assert.doesNotMatch(notice, /\u001b/);
+});
+test('verdict and pending escape finding titles', () => {
+  const repo = reviewBranch();
+  const cli = createCli({ gh: openPr(repo, { head: 'feature' }) });
+  const findings = [finding(1, { severity: 'medium', title: hostileTitle })];
+  success(record(cli, { findings }, repo.sha()));
+  for (const printed of [verdict(cli, repo), success(cli.trust('pending'))]) {
+    assert.match(printed, escapedTitle);
+    assert.doesNotMatch(printed, /\u001b/);
+  }
+});
+test('style findings stay out of pending and of the trust report', () => {
+  const cli = createCli();
+  const kinds = ['bug', 'style', 'style', 'style', 'bug'];
+  const report = { findings: kinds.map((category, i) => finding(i + 1, { category })) };
+  success(record(cli, report, createRepo().sha()));
+  const pending = success(cli.trust('pending'));
+  assert.deepEqual([1, 2, 3, 4, 5].filter((line) => pending.includes(`Problem on line ${line}`)), [1, 5]);
+  assert.match(success(cli.trust('report')), /\| reviewer-gpt \|[^\n]*\| \* \| ts \| 2 \|/);
+});
+
 const rules = (repo, cli = createCli(), ...args) => cli.trust('review-rules', '--dir', repo.dir, ...args);
 const warning = /(?:warn|⚠)[^\n]*REVIEW\.md|(?:PR|branch)[^\n]*(?:changes?|adds?|modifies?)[^\n]*REVIEW\.md|REVIEW\.md[^\n]*(?:changed|added|modified|differs)[^\n]*(?:PR|branch)/i;
 const absent = /no REVIEW\.md|REVIEW\.md[^\n]*(?:not found|does not exist|missing)/i;
@@ -382,6 +515,66 @@ test('review-rules rejects more than 30000 bytes', () => {
   const result = rules(repo);
   assert.equal(result.status, 1, output(result));
   assert.match(output(result), /REVIEW\.md[^\n]*bytes/);
+});
+
+function ruledRepo(rule = 'Main rule\n') {
+  const repo = createRepo();
+  repo.commit('REVIEW.md', rule);
+  repo.git('push', '-q', 'origin', 'main');
+  return repo;
+}
+const impostorCommit = (repo) => {
+  repo.git('checkout', '-qb', 'impostor');
+  return repo.commit('REVIEW.md', 'Impostor rule\n');
+};
+for (const [kind, create] of [['tag', 'tag'], ['local branch', 'branch']]) {
+  test(`review-rules: a ${kind} called origin/main does not replace the remote branch`, () => {
+    const repo = ruledRepo();
+    repo.git('remote', 'set-head', 'origin', '-d');
+    repo.git(create, 'origin/main', impostorCommit(repo));
+    assert.match(success(rules(repo)), /^  \| Main rule$/m);
+  });
+}
+test('review-rules: a tag called main does not replace the local branch', () => {
+  const repo = ruledRepo();
+  repo.git('remote', 'remove', 'origin');
+  repo.git('tag', 'main', impostorCommit(repo));
+  assert.match(success(rules(repo)), /^  \| Main rule$/m);
+});
+test('review-rules --main refuses a tag', () => {
+  const repo = ruledRepo();
+  repo.git('tag', 'release', impostorCommit(repo));
+  const result = rules(repo, createCli(), '--main', 'release');
+  assert.equal(result.status, 1, output(result));
+  assert.match(output(result), /release/);
+  assert.doesNotMatch(output(result), /Impostor rule/);
+});
+test('review-rules works the same from a subfolder', () => {
+  const repo = ruledRepo();
+  repo.git('checkout', '-qb', 'feature');
+  repo.commit('REVIEW.md', 'PR rule\n');
+  repo.commit('src/a.ts');
+  const cli = createCli();
+  const fromRoot = rules(repo, cli);
+  const fromSubfolder = cli.trust('review-rules', '--dir', join(repo.dir, 'src'));
+  assert.equal(success(fromSubfolder), success(fromRoot));
+  assert.equal(fromSubfolder.stderr, fromRoot.stderr);
+  assert.match(output(fromSubfolder), warning);
+});
+test('review-rules prints CRLF and tabs without escapes', () => {
+  const printed = success(rules(ruledRepo('First rule\r\n\tSecond rule\r\n')));
+  assert.match(printed, /^  \| First rule$/m);
+  assert.match(printed, /^  \| \s*Second rule$/m);
+  assert.doesNotMatch(printed, /\\u\{(?:d|9)\}|\r/);
+});
+test('review-rules states the style cap on its first line', () => {
+  const repo = ruledRepo();
+  const firstLine = (cli) => success(rules(repo, cli)).split('\n')[0];
+  assert.match(firstLine(createCli()), /\b5\b/);
+  const cli = createCli();
+  cli.file('.local/share/devline-harness/policy.json', { land: { maxStyleFindings: 2 } });
+  assert.match(firstLine(cli), /\b2\b/);
+  assert.doesNotMatch(firstLine(cli), /\b5\b/);
 });
 
 test('policy rejects a negative style cap', () => {
