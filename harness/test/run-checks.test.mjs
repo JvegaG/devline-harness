@@ -396,3 +396,16 @@ test('stop hook: every run of the session is watched and named', () => {
   blocks(result);
   assert.match(result.stderr, /T-2/);
 });
+
+test('stop hook: with a broken policy it says so and does not block', () => {
+  frozen();
+  writeFileSync(join(cli.home, '.local', 'share', 'devline-harness', 'policy.json'), '{');
+  const result = stop();
+  assert.equal(result.status, 0);
+  assert.match(result.stderr, /stop-check: broken policy/);
+});
+
+test('without an open run, checks and pause say how to start one', () => {
+  project();
+  for (const args of [['checks'], ['pause', '--reason', 'x']]) refused(trust(...args), /open --run <run>.*--manual/);
+});

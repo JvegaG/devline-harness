@@ -7,6 +7,7 @@ import { runCommand } from '../lib/exec.mjs';
 import { changedAcceptance, freezeFiles, git, gitPaths, inside, missingChecks, readJson, registerRun, runLocation, writeJson } from '../lib/run-record.mjs';
 import { snapshot } from '../lib/snapshot.mjs';
 
+const NO_RUN = 'There is no open run here. Start it with open --run <run>; if its code already exists, add --manual "<how each criterion is checked>"';
 const now = () => new Date().toISOString();
 const head = (dir) => git(dir, 'rev-parse', 'HEAD').trim();
 const treeOf = (dir) => snapshot(dir) ?? fail(`Cannot snapshot ${dir}`);
@@ -140,8 +141,8 @@ export const runCheckCommands = Object.fromEntries(Object.entries(actions).map((
   const location = runLocation(flags.dir);
   const record = readJson(location.file);
   if (!record && name !== 'open') {
-    if (name === 'close' || name === 'checks') return reject('There is no open run');
-    fail('There is no open run');
+    if (name === 'close' || name === 'checks') return reject(NO_RUN);
+    fail(NO_RUN);
   }
   action({ ...location, flags, record, save: (fields) => writeJson(location.file, { ...record, ...fields }) });
 }]));
