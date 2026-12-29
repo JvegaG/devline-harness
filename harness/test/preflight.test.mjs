@@ -142,6 +142,16 @@ test('secrets: finds them in a file whose name has quotes, under its real name',
   assert.match(stdout, /src\/a"b\.ts:1 GitHub token/);
 });
 
+test('secrets: a tag called origin/main does not hide what came before it', () => {
+  onBranch();
+  repo.commit('src/a.ts', `const key = '${fake('AKIA', 'ABCDEFGH12345678')}';\n`);
+  repo.git('tag', 'origin/main');
+  repo.commit('src/b.ts', 'const b = 1;\n');
+  const { status, stdout } = cli.trust('preflight', '--dir', repo.dir, '--base', 'origin/main');
+  assert.equal(status, 2);
+  assert.match(stdout, /src\/a\.ts:1 /);
+});
+
 test('reuse: changing a declaration does not hide a new copy in another file', () => {
   repo.commit('src/a.ts', 'export function parse(v) {}\n');
   repo.git('push', '-q', 'origin', 'main');
