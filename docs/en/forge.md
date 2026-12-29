@@ -33,6 +33,7 @@ stateDiagram-v2
   Manual --> PR: everything passes, and it says what you have to check
   Manual --> Stopped: 4 rounds used
   Stopped --> Frozen: you decide how to go on
+  Stopped --> Manual: the same, if there were no frozen tests
   PR --> [*]
 ```
 

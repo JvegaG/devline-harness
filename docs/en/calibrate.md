@@ -19,7 +19,9 @@ sequenceDiagram
   You->>L: Whether the reviewer was right
   You->>C: seed
   C->>R: A branch with known bugs, planted on purpose
-  R->>L: How many it found
+  R->>C: Its findings, without knowing what was planted
+  C->>You: Which ones match the planted bugs
+  C->>L: How many it found
   You->>C: report
   L->>You: Level N0, N1 or N2, and what is missing for the next one
 ```
