@@ -39,5 +39,5 @@ export function publishedBy({ dir, base, exec }) {
 }
 
 export function diffAgainst({ dir, base, exec, head = 'HEAD', paths = [] }) {
-  return changedLines(exec('git', ['-c', 'core.quotePath=false', 'diff', ...PATCH, `${base}...${head}`, ...(paths.length ? ['--', ...paths] : [])], dir));
+  return changedLines(exec('git', ['-c', 'core.quotePath=false', 'diff', '-M', ...PATCH, `${base}...${head}`, ...(paths.length ? ['--', ...paths] : [])], dir));
 }

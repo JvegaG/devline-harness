@@ -15,6 +15,14 @@ function rowProblems(finding, name) {
   ];
 }
 
+function preExistingProblems(rows = []) {
+  return rows.flatMap((row, index) => [
+    ...rowProblems(row, `preExisting[${index}]`),
+    isText(row.why) ? null : `preExisting[${index}]: "why" is missing: why it is not from this PR, nor made worse by it`,
+    row.category === STYLE ? `preExisting[${index}]: old code is not reviewed for ${STYLE}` : null,
+  ]);
+}
+
 /** The limit is only for taste: a real failure is always reported, so it cannot travel as style nor be left out for it. */
 function styleProblems(findings) {
   const style = findings.filter(({ category }) => category === STYLE);
@@ -78,7 +86,7 @@ export function reportProblems(report) {
   if (shape.length) return shape;
   return [
     ...report.findings.flatMap((row, index) => rowProblems(row, `findings[${index}]`)),
-    ...(report.preExisting ?? []).flatMap((row, index) => rowProblems(row, `preExisting[${index}]`)),
+    ...preExistingProblems(report.preExisting),
     ...styleProblems(report.findings),
     ...securityProblems(report.security),
     ...verdictProblems('failurePaths', report.failurePaths, 'ok'),

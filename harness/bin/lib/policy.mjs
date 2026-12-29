@@ -9,6 +9,7 @@ const kindOf = (value) => (Array.isArray(value) ? 'list' : value === null ? 'nul
 /** What the user changes must exist in the policy and have the same type: a misspelled threshold would stop being enforced. */
 function problemsOf(base, own, path = '') {
   if (kindOf(base) !== kindOf(own)) return [`"${path || 'policy.json'}" must be ${kindOf(base)}`];
+  if (own < 0) return [`"${path}" cannot be negative`];
   // Lists in the policy hold texts: an item of another type is reported with its position.
   if (kindOf(base) === 'list') return own.flatMap((item, index) => problemsOf('', item, `${path}[${index}]`));
   if (kindOf(base) !== 'object') return [];
