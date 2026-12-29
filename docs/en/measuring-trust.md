@@ -62,7 +62,7 @@ The flat line is the minimum for N1. Finding every bug passes it from 10 planted
 
 "Eligible" is only what the verdict says. The harness does not merge at any level. Sensitive paths, such as access or payments, always need a person.
 
-The levels are per reviewer, model and language. A new model starts at N0.
+Comments of taste (`style`) do not count: they are neither right nor wrong. The levels are per reviewer, model and language. A new model starts at N0.
 
 ## What is missing today
 

@@ -108,8 +108,8 @@ Una revisión con veinte detalles tapa el que importa. Y aquí cada detalle tien
 | Qué encuentra | Qué pasa |
 |---|---|
 | Un fallo real, grande o pequeño | Siempre se informa, sin límite |
-| Una cuestión de gusto, como un nombre mejor | 5 como máximo, y no provocan otra revisión |
-| Un fallo que ya estaba ahí | Va en una lista aparte y no cuenta contra el pull request. Git comprueba que esa línea no es suya |
+| Una cuestión de gusto, como un nombre mejor | 5 como máximo ([puedes cambiarlo](configuracion.md)), y no provocan otra revisión |
+| Un fallo que ya estaba ahí | Va en una lista aparte y no cuenta contra el pull request. Git comprueba que esa línea no es suya, y el revisor tiene que decir por qué el cambio no lo empeora |
 
 ## Tus propias reglas de revisión
 
