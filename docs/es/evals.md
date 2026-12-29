@@ -21,7 +21,7 @@ Una skill es un texto con instrucciones. Cambiar una frase puede estropear algo,
 
 ## Por qué hay una tienda
 
-Para examinar al harness hace falta un proyecto sobre el que trabajar. Ese proyecto es `evals/_lib/shop`: un carrito de compras inventado, con precios, redondeos y cupones de descuento. **Es solo la hoja del examen.** No se vende nada, no se cobra a nadie y el harness no usa ese código para funcionar.
+Para examinar al harness hace falta un proyecto sobre el que trabajar. Ese proyecto es `evals/_lib/shop`: un carrito de compras inventado, con precios y redondeos. Los exámenes piden añadirle cupones de descuento. **Es solo la hoja del examen.** No se vende nada, no se cobra a nadie y el harness no usa ese código para funcionar.
 
 Se eligió una tienda por cuatro razones:
 
@@ -50,11 +50,11 @@ flowchart TD
 |---|---|
 | `forge-plan-gate` | Presenta un plan y no toca el código hasta que lo apruebes |
 | `forge-free-request` | Funciona con una petición normal, sin ticket |
-| `forge-resume` | Sigue un trabajo cortado sin empezar de nuevo |
+| `forge-resume` | Lee dónde quedó un trabajo cortado y dice cómo seguirá, sin planificar de nuevo |
 | `forge-iteration-cap` | Se detiene tras 4 vueltas y explica por qué |
 | `land-seeded-bug` | Encuentra un fallo puesto a propósito |
 | `land-clean-diff` | No inventa fallos graves en código correcto |
 
 ## Cuánto cuestan
 
-Entre 0,22 y 1,05 USD en tokens de Claude por examen, medido en diciembre de 2026. La [página técnica](../../evals/README.md), en inglés, tiene el comando, los resultados y lo que no cubren.
+Entre 0,22 y 1,05 USD en tokens de Claude cada vez que se ejecuta un examen, medido en diciembre de 2026. Sin `--runs 1`, cada examen se ejecuta tres veces. La [página técnica](../../evals/README.md), en inglés, tiene el comando, los resultados y lo que no cubren.

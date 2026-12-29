@@ -21,7 +21,7 @@ A skill is a text with instructions. Changing one sentence can break something, 
 
 ## Why there is a shop
 
-To examine the harness it needs a project to work on. That project is `evals/_lib/shop`: an invented shopping cart with prices, rounding and discount coupons. **It is only the exam paper.** Nothing is sold, nobody is charged, and the harness does not use that code to work.
+To examine the harness it needs a project to work on. That project is `evals/_lib/shop`: an invented shopping cart with prices and rounding. The exams ask to add discount coupons to it. **It is only the exam paper.** Nothing is sold, nobody is charged, and the harness does not use that code to work.
 
 A shop was chosen for four reasons:
 
@@ -50,11 +50,11 @@ flowchart TD
 |---|---|
 | `forge-plan-gate` | It presents a plan and does not touch the code until you approve it |
 | `forge-free-request` | It works with a normal request, without a ticket |
-| `forge-resume` | It continues work that was cut, without starting again |
+| `forge-resume` | It reads where the work was cut and says how it will continue, without planning again |
 | `forge-iteration-cap` | It stops after 4 rounds and explains why |
 | `land-seeded-bug` | It finds a bug that was planted on purpose |
 | `land-clean-diff` | It does not invent serious bugs in correct code |
 
 ## What they cost
 
-Between 0.22 and 1.05 USD in Claude tokens for each exam, measured in December 2026. The [technical page](../../evals/README.md) has the command, the results and what they do not cover.
+Between 0.22 and 1.05 USD in Claude tokens each time an exam runs, measured in December 2026. Without `--runs 1`, each exam runs three times. The [technical page](../../evals/README.md) has the command, the results and what they do not cover.
