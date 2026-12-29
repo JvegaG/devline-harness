@@ -38,11 +38,6 @@ function hooks(file, settings) {
 }
 
 function guards(file, settings, choice) {
-  if (choice === undefined) {
-    for (const [group, rules] of Object.entries(GROUPS)) console.log(`${group}\n${rules.map((rule) => `  ${rule}`).join('\n')}`);
-    console.log('Choose groups with install.sh --guards merge,secrets,discard (omit any group you do not want).');
-    return;
-  }
   const groups = csv(choice);
   for (const group of groups) if (choice !== '--remove' && !Object.hasOwn(GROUPS, group)) fail(`Unknown guard group: ${group}`);
   const history = readJson(GUARDS, {});
@@ -69,7 +64,12 @@ function main([action, path, choice, ...extra]) {
   const file = lstatSync(path, { throwIfNoEntry: false }) ? realpathSync(path) : resolve(path);
   const settings = readJson(file, {});
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) fail(`Invalid settings: ${file}`);
-  if (action === 'hooks') hooks(file, settings); else guards(file, settings, choice);
+  if (action === 'hooks') hooks(file, settings);
+  else if (choice !== undefined) guards(file, settings, choice);
+  else {
+    for (const [group, rules] of Object.entries(GROUPS)) console.log(`${group}\n${rules.map((rule) => `  ${rule}`).join('\n')}`);
+    console.log('Choose groups with install.sh --guards merge,secrets,discard (omit any group you do not want).');
+  }
 }
 
 if (isMain(import.meta.url)) {
