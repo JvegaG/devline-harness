@@ -44,7 +44,7 @@ export function publishedBy({ dir, base, exec }) {
   const commits = git('log', '-p', '--remerge-diff', '--format=%x00%H', ...PATCH, range).split('\0').slice(1);
   const changes = commits.map((text) => ({ ...changedLines(text), commit: text.slice(0, 8) }));
   const added = changes.flatMap(({ added: rows, commit }) => rows.map((row) => ({ ...row, commit })));
-  const files = git('log', '-m', '--name-only', '--diff-filter=d', '--format=', '-z', range).split('\0').map((file) => file.trim()).filter(Boolean);
+  const files = git('log', '-m', '--name-only', '--diff-filter=d', '--format=', '-z', range).split('\0').map((file) => file.replace(/^\n+/, '')).filter(Boolean);
   return { added, files: [...new Set(files)], unread: [...new Set(changes.flatMap(({ unread }) => unread))] };
 }
 

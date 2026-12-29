@@ -30,7 +30,10 @@ function readPolicy() {
   // Without a file of its own the base is enough; if someone asks for one with the variable and it is missing, so are its protections.
   if (!process.env.HARNESS_POLICY && !existsSync(path)) return base;
   const own = parse(path);
-  const problems = problemsOf(base, own);
+  const problems = [
+    ...problemsOf(base, own),
+    ...(own.land?.maxStyleFindings > base.land.maxStyleFindings ? [`"land.maxStyleFindings" can only be lowered from ${base.land.maxStyleFindings}`] : []),
+  ];
   if (problems.length) throw new Error(`broken policy: ${path} (${problems.join('; ')})`);
   return deepMerge(base, own);
 }

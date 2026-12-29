@@ -53,6 +53,21 @@ test('finding takes a style note only as low', () => {
   assert.equal(cli.events().length, 1);
 });
 
+test('saved high style findings appear in pending and count in report', () => {
+  const events = ['high', 'low'].map((severity) => ({
+    type: 'finding', id: severity, agent: 'reviewer-gpt', repo: 'r', pr: '1', lang: 'ts',
+    category: 'style', severity, title: `Saved ${severity} style finding`, ts: new Date().toISOString(),
+  }));
+  const cli = createCli({ events });
+  const pending = cli.trust('pending');
+  assert.equal(pending.status, 0, pending.stderr);
+  assert.match(pending.stdout, /Saved high style finding/);
+  assert.doesNotMatch(pending.stdout, /Saved low style finding/);
+  const report = cli.trust('report');
+  assert.equal(report.status, 0, report.stderr);
+  assert.match(report.stdout, /\| reviewer-gpt \|[^\n]*\| \* \| ts \| 1 \|/);
+});
+
 test('each command says which value is missing', () => {
   const cli = createCli();
   const missing = { record: 'report', reviewed: 'agents', authors: 'repo', quality: 'repo', defer: 'to', resolve: 'pr', escape: 'agent', seed: 'agent', pref: 'item', verdict: 'dir', pushes: 'dir', sweep: 'dir', size: 'dir', preflight: 'dir', delivery: 'label', resume: 'run', iter: 'cause', iterations: 'run', cost: 'harness' };
