@@ -1,25 +1,25 @@
-# Rúbrica de calidad (revisor de /land y juez de /polish)
+# Quality rubric (reviewer in /land and judge in /polish)
 
-Puntúa cada dimensión de 0 a 10 y da la nota final como media ponderada (redondeada a 1 decimal).
-Cita `archivo:línea` para cada descuento. No sabes qué agente escribió cada candidato; adivinarlo sesga la nota.
+Score each dimension from 0 to 10 and give the final score as a weighted average (rounded to 1 decimal).
+Cite `file:line` for every deduction. You do not know which agent wrote each candidate; guessing biases the score.
 
-| Dimensión | Peso | 10 significa | Descuentos típicos |
+| Dimension | Weight | 10 means | Typical deductions |
 |---|---|---|---|
-| Correctitud preservada | 3 | Mismo comportamiento; nada de lógica nueva escondida | Cambia semántica, borra ramas, silencia errores |
-| Diseño (SOLID, cohesión, acoplamiento) | 2 | Cada unidad tiene una razón para cambiar; un caso nuevo se añade sin reescribir los anteriores; dependencias hacia capas inferiores; aguanta más volumen | Clases dios, ramas por tipo que crecen con cada caso, contratos con métodos que nadie usa, una consulta por elemento, dependencias que cruzan capas o módulos en contra de la arquitectura del repo |
-| Legibilidad | 2 | Nombres que explican; funciones cortas; una idea por bloque | Abreviaturas, funciones largas, anidación profunda, idioma poco idiomático para el lenguaje |
-| Duplicación (DRY) | 1 | Reutiliza lo que el repo ya tenía; cada valor en un solo sitio; se extrae cuando comparten la razón para cambiar | Función, constante o tipo que ya existía; copia con un detalle cambiado; abstracción prematura |
-| Convenciones del repo | 1 | Cumple lo escrito en las instrucciones del repo (AGENTS.md, CLAUDE.md, guías de estilo, ADRs) | Viola una regla escrita |
-| Comentarios | 0.5 | Solo decisiones o algoritmos complejos | Comentarios que narran el código |
-| Tamaño del cambio | 0.5 | Diff mínimo para el objetivo | Cambios cosméticos masivos sin motivo |
+| Correctness preserved | 3 | Same behaviour; no new logic hidden inside | Changes semantics, drops branches, silences errors |
+| Design (SOLID, cohesion, coupling) | 2 | Each unit has one reason to change; a new case is added without rewriting the earlier ones; dependencies point to lower layers; it holds more volume | God classes, branches by type that grow with every case, contracts with methods nobody uses, one query per item, dependencies that cross layers or modules against the repo's architecture |
+| Readability | 2 | Names that explain; short functions; one idea per block | Abbreviations, long functions, deep nesting, style that is not idiomatic for the language |
+| Duplication (DRY) | 1 | Reuses what the repo already had; each value in a single place; extracted when they share the reason to change | A function, constant or type that already existed; a copy with one detail changed; premature abstraction |
+| Repo conventions | 1 | Follows what the repo's instructions say (AGENTS.md, CLAUDE.md, style guides, ADRs) | Breaks a written rule |
+| Comments | 0.5 | Only decisions or complex algorithms | Comments that narrate the code |
+| Size of the change | 0.5 | Smallest diff for the goal | Massive cosmetic changes without a reason |
 
-Formato de salida (JSON, nada más, porque lo lee un script):
+Output format (JSON and nothing else, because a script reads it):
 
 ```json
 {"candidate":"A","scores":{"correctness":9,"design":8,"readability":8,"dry":9,"conventions":10,"comments":10,"size":9},"final":8.7,"deductions":[{"file":"src/x.ts","line":12,"dim":"design","why":"..."}],"verdict":"keep|improve|discard"}
 ```
 
-Escala de interpretación (la misma que usa el dueño al puntuar a ciegas para el kappa):
-- 0–6 malo · 7–8 aceptable · 9–10 bueno. Por debajo de 7, /land recomienda /polish para ese módulo.
+How to read the scale (the owner uses the same one when scoring blind for the kappa):
+- 0–6 bad · 7–8 acceptable · 9–10 good. Below 7, /land recommends /polish for that module.
 
-Comparación por pares (/polish, paso 3): con dos versiones A y B del mismo código, aplica la misma rúbrica a las dos y devuelve `{"winner":"A|B|tie","score":<nota del candidato indicado>,"deductions":[…]}`. `tie` cuando la diferencia ponderada sea < 0,3 o solo de gusto.
+Pairwise comparison (/polish, step 3): with two versions A and B of the same code, apply the same rubric to both and return `{"winner":"A|B|tie","score":<score of the candidate asked for>,"deductions":[…]}`. `tie` when the weighted difference is < 0.3 or only a matter of taste.

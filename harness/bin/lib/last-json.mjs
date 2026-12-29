@@ -1,9 +1,9 @@
 const NOISE = /^\s*(```.*)?\s*$/;
 
 /**
- * Objeto JSON con el que termina un log. Un proveedor que solo puede leer no escribe archivos, así que
- * entrega su informe como respuesta final. Si detrás hay más texto no es su informe, sino un ejemplo
- * o un intento anterior: se devuelve null en vez de darlo por bueno.
+ * The JSON object a log ends with. A provider that can only read does not write files, so it
+ * delivers its report as its final answer. If more text follows, it is not its report but an example
+ * or an earlier attempt: null is returned instead of accepting it.
  */
 export function finalJson(text) {
   const lines = text.split('\n');
@@ -11,7 +11,7 @@ export function finalJson(text) {
   let longest = null;
   for (let start = lines.length - 1; start >= 0; start--) {
     if (!lines[start].trimStart().startsWith('{')) continue;
-    try { longest = JSON.parse(lines.slice(start).join('\n')); } catch { /* aún no es un objeto completo */ }
+    try { longest = JSON.parse(lines.slice(start).join('\n')); } catch { /* not a complete object yet */ }
   }
   return longest;
 }

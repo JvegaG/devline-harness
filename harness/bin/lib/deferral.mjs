@@ -4,7 +4,7 @@ import { SEVERITIES } from './vocabulary.mjs';
 const PR_IN_SUBJECT = /\(#(\d+)\)$/;
 const TARGET = /^(?:([\w.-]+)#)?(\d+)$/;
 
-/** «218» es del repo del hallazgo; «tienda-web#12», de otro. */
+/** "218" is in the finding's repo; "shop-web#12", in another one. */
 export function parseTarget(value, repo) {
   const match = TARGET.exec(String(value));
   return match ? { repo: match[1] ?? repo, number: match[2] } : null;
@@ -15,20 +15,20 @@ export const findingsById = (events) => new Map(events.filter((e) => e.type === 
 const isTarget = (target, repo, number) => target.repo === repo && target.number === String(number);
 const bySeverity = (a, b) => SEVERITIES.indexOf(a.finding.severity) - SEVERITIES.indexOf(b.finding.severity);
 
-/** La última etiqueta del dueño para cada hallazgo. */
+/** The owner's last label for each finding. */
 export function humanLabels(events) {
   return new Map(events.filter((e) => e.type === 'label' && e.by === 'human').map((e) => [e.id, e.label]));
 }
 
-/** Falsos según la última etiqueta del dueño, o descartados: un descarte no lo deshace una etiqueta, igual que en stats. */
+/** False according to the owner's last label, or dismissed: a label does not undo a dismissal, same as in stats. */
 export function rejectedFindings(events) {
   const falses = [...humanLabels(events)].filter(([, label]) => label === 'false').map(([id]) => id);
   return new Set([...falses, ...events.filter((e) => e.type === 'dismiss').map((e) => e.id)]);
 }
 
 /**
- * Último estado de cada hallazgo aplazado. Aplazarlo tras resolverlo lo abre de nuevo, y si el dueño lo da por falso
- * o lo descarta deja de haber nada que arreglar.
+ * Last state of each deferred finding. Deferring it after resolving it opens it again, and if the owner calls it false
+ * or dismisses it there is nothing left to fix.
  */
 export function deferrals(events) {
   const findings = findingsById(events);
@@ -47,12 +47,12 @@ export function openDeferrals(events) {
   return [...deferrals(events).values()].filter((d) => !d.resolvedBy).sort(bySeverity);
 }
 
-/** Lo que se dijo que arreglaría este PR, esté ya confirmado o no. */
+/** What this PR was said to fix, confirmed or not. */
 export function inheritedBy(events, repo, pr) {
   return [...deferrals(events).values()].filter((d) => !samePr(d.finding, repo, pr) && isTarget(d.to, repo, pr)).sort(bySeverity);
 }
 
-/** ¿Es el PR donde se dijo que se arreglaría un fallo de este? Entonces los revisores ya lo habían visto. */
+/** Is this the PR where a failure of the other one was going to be fixed? Then the reviewers had already seen it. */
 export function isPlannedFix(states, { repo, pr, subject }) {
   const fix = PR_IN_SUBJECT.exec(subject)?.[1];
   return [...states.values()]
@@ -63,12 +63,12 @@ export function isPlannedFix(states, { repo, pr, subject }) {
 const place = (file, line) => `${file ?? ''}${line ? `:${line}` : ''}`;
 const describe = ({ finding: f }) => `${f.id} ${f.severity} ${place(f.file, f.line)} ${f.title}`;
 const targetText = ({ finding, to, resolvedBy }, target = resolvedBy ?? to) => `${target.repo === finding.repo ? '' : target.repo}#${target.number}`;
-export const deferralStatus = (d) => `${d.resolvedBy ? 'arreglado en' : 'aplazado a'} ${targetText(d)}`;
+export const deferralStatus = (d) => `${d.resolvedBy ? 'fixed in' : 'deferred to'} ${targetText(d)}`;
 const originText = ({ finding }) => `${finding.repo}#${finding.pr}`;
 
 /**
- * Lo primero del veredicto. Los propios salen aunque el otro PR ya los arregle: ese arreglo no está en lo que se mergea
- * aquí. Los heredados, solo hasta que se confirman.
+ * The known failures of the verdict. The PR's own appear even if the other PR already fixes them: that fix is not in what is
+ * merged here. Inherited ones, only until they are confirmed.
  */
 export function knownFailuresText(events, repo, pr) {
   const all = [...deferrals(events).values()].sort(bySeverity);
@@ -77,16 +77,16 @@ export function knownFailuresText(events, repo, pr) {
   const inherited = inheritedBy(events, repo, pr).filter((d) => !d.resolvedBy);
   const discarded = discardedFindings(events, repo, pr);
   return [
-    ...(own.length ? [`⚠ Si se mergea, quedan ${own.length} fallo(s) conocido(s):`] : []),
-    ...own.map((d) => `  - ${describe(d)} → lo arregla ${targetText(d)}${d.resolvedBy ? ' (arreglo confirmado allí)' : ''}`),
-    ...(inherited.length ? [`⚠ Este PR debe arreglar ${inherited.length} fallo(s) aplazado(s), sin confirmar:`] : []),
-    ...inherited.map((d) => `  - ${describe(d)} (de ${originText(d)})`),
-    ...(discarded.length ? [`⚠ ${discarded.length} hallazgo(s) graves o medios descartados sin arreglar; si no los descartó usted, revíselos:`] : []),
+    ...(own.length ? [`⚠ If merged, ${own.length} known failure(s) remain:`] : []),
+    ...own.map((d) => `  - ${describe(d)} → fixed by ${targetText(d)}${d.resolvedBy ? ' (fix confirmed there)' : ''}`),
+    ...(inherited.length ? [`⚠ This PR must fix ${inherited.length} deferred failure(s), not confirmed yet:`] : []),
+    ...inherited.map((d) => `  - ${describe(d)} (from ${originText(d)})`),
+    ...(discarded.length ? [`⚠ ${discarded.length} high or medium finding(s) dismissed without a fix; if you did not dismiss them, check them:`] : []),
     ...discarded.map((finding) => `  - ${describe({ finding })}`),
   ].join('\n');
 }
 
-/** Descartar no exige razón y lo puede escribir un agente: el dueño tiene que verlo antes de mergear. */
+/** Dismissing needs no reason and an agent can write it: the owner has to see it before merging. */
 function discardedFindings(events, repo, pr) {
   const labels = humanLabels(events);
   const fixed = fixedInOwnPr(events);
@@ -97,7 +97,7 @@ function discardedFindings(events, repo, pr) {
   return [...own, ...inherited].filter(({ id, severity }) => MATTERS.has(severity) && dismissed.has(id) && !['false', 'style'].includes(labels.get(id)));
 }
 
-/** Arreglados en el propio PR, según el revisor que releyó el arreglo. Aplazarlo después lo abre de nuevo. */
+/** Fixed in the PR itself, according to the reviewer that read the fix. Deferring it later opens it again. */
 export function fixedInOwnPr(events) {
   const findings = findingsById(events);
   const fixed = new Set();
@@ -114,7 +114,7 @@ export function fixedInOwnPr(events) {
 
 const MATTERS = new Set(['high', 'medium']);
 
-/** Lo grave de este PR que nadie arregló, aplazó ni descartó, y lo que otro PR le dejó y sigue sin confirmar. */
+/** The serious findings of this PR that nobody fixed, deferred or dismissed, and what another PR left to it and is still unconfirmed. */
 export function openFindings(events, repo, pr) {
   const fixed = fixedInOwnPr(events);
   const deferred = deferrals(events);
@@ -129,16 +129,16 @@ export function openFindings(events, repo, pr) {
 
 export function openFindingsReason(findings) {
   if (!findings.length) return null;
-  return `${findings.length} hallazgo(s) graves o medios sin arreglar ni aplazar:\n${findings.map((f) => `    ${describe({ finding: f })} (${f.repo}#${f.pr})`).join('\n')}`;
+  return `${findings.length} high or medium finding(s) neither fixed nor deferred:\n${findings.map((f) => `    ${describe({ finding: f })} (${f.repo}#${f.pr})`).join('\n')}`;
 }
 
 const OVERDUE = {
-  closed: (d) => `⚠ ${targetText(d)} ya está cerrado y nadie confirmó que arregle ${describe(d)} (de ${originText(d)}).`,
-  open: (d) => `Aplazado a ${targetText(d)}: ${describe(d)} (de ${originText(d)}).`,
-  unknown: (d) => `⚠ No se pudo comprobar en GitHub si ${targetText(d)} sigue abierto; tenía que arreglar ${describe(d)} (de ${originText(d)}).`,
+  closed: (d) => `⚠ ${targetText(d)} is already closed and nobody confirmed that it fixes ${describe(d)} (from ${originText(d)}).`,
+  open: (d) => `Deferred to ${targetText(d)}: ${describe(d)} (from ${originText(d)}).`,
+  unknown: (d) => `⚠ Could not check on GitHub whether ${targetText(d)} is still open; it had to fix ${describe(d)} (from ${originText(d)}).`,
 };
 
-/** `stateOf` pregunta por el PR o el ticket: el destino puede no haber pasado nunca por /land. */
+/** `stateOf` asks for the PR or the ticket: the target may never have gone through /land. */
 export function overdueText(events, repo, stateOf) {
   return openDeferrals(events)
     .filter((d) => d.finding.repo === repo || d.to.repo === repo)

@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /**
- * En un merge con conflicto, gitleaks deja en la ruta el prefijo `b/` de git; sin conflicto no, y `b/` es una carpeta de verdad.
- * Si existen los dos archivos no hay forma de saber cuál es: se dicen ambos.
+ * In a merge with conflicts, gitleaks leaves git's `b/` prefix in the path; without conflicts it does not, and `b/` is a real folder.
+ * If both files exist there is no way to know which one it is: both are reported.
  */
 function pathsOf({ File, Commit }, { dir, exec }) {
   const exists = (object) => { try { exec('git', ['cat-file', '-e', object], dir); return true; } catch { return false; } };
@@ -13,12 +13,12 @@ function pathsOf({ File, Commit }, { dir, exec }) {
   return found.length ? found : [File];
 }
 
-/** Segunda mirada con un catálogo que mantienen otros. `null` si no está instalado: entonces se dice. */
+/** A second look with a catalogue that others maintain. `null` if it is not installed: the report says so. */
 export function gitleaksFindings({ dir, base, exec }) {
   const scratch = mkdtempSync(join(tmpdir(), 'harness-gitleaks-'));
   const report = join(scratch, 'report.json');
   try {
-    // `--remerge-diff`: sin él, git no enseña lo que se escribió al resolver un merge.
+    // `--remerge-diff`: without it, git does not show what was written while resolving a merge.
     exec('gitleaks', ['git', '--no-banner', '--redact', '--exit-code', '0', '--report-format', 'json', '--report-path', report, `--log-opts=--remerge-diff ${base}..HEAD`, '.'], dir);
     const rows = existsSync(report) ? JSON.parse(readFileSync(report, 'utf8')) ?? [] : [];
     return rows.flatMap((row) => pathsOf(row, { dir, exec }).map((file) => ({ file, line: row.StartLine, kind: `${row.RuleID} (gitleaks)`, commit: row.Commit.slice(0, 8) })));

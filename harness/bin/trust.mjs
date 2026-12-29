@@ -13,7 +13,7 @@ function errorText(error) {
 }
 
 if (!Object.hasOwn(commands, name ?? '')) {
-  console.log(`uso: trust.mjs <${Object.keys(commands).join('|')}> [flags]`);
+  console.log(`usage: trust.mjs <${Object.keys(commands).join('|')}> [flags]`);
   process.exit(name ? 1 : 0);
 }
 try {

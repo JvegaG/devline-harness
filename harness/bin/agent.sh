@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepara Node y llama a agent.mjs, que explica los argumentos y los códigos de salida.
+# Sets up Node and calls agent.mjs, which explains the arguments and the exit codes.
 set -uo pipefail
 here=$(cd "$(dirname "$(realpath "$0")")" && pwd)
 export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"

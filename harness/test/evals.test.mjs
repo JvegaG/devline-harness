@@ -20,12 +20,12 @@ function mount(name) {
   return (...args) => spawnSync(process.execPath, [join(HOME, '.claude', 'harness', 'bin', 'trust.mjs'), ...args], { cwd, env, encoding: 'utf8' });
 }
 
-test('evals: el repo de prueba de cada caso se monta con el harness de hoy', () => {
+test("evals: the test repo of each case is set up with today's harness", () => {
   assert.ok(cases.length >= 5);
   for (const name of cases) assert.equal(mount(name)('report').status, 0, name);
 });
 
-test('evals: el fixture no toca un HOME que ya tiene el harness', () => {
+test('evals: the fixture does not touch a HOME that already has the harness', () => {
   const HOME = newDir();
   mkdirSync(join(HOME, '.claude', 'harness'), { recursive: true });
   const { status, stderr } = spawnSync('bash', [join(EVALS, cases[0], 'fixture.sh')], { cwd: newDir(), env: { ...process.env, HOME }, encoding: 'utf8' });
@@ -34,8 +34,8 @@ test('evals: el fixture no toca un HOME que ya tiene el harness', () => {
   assert.deepEqual(readdirSync(join(HOME, '.claude', 'harness')), []);
 });
 
-test('evals: al reanudar, lo que GPT entregó no se relanza', () => {
+test('evals: when resuming, what GPT delivered is not relaunched', () => {
   const { stdout } = mount('forge-resume')('resume', '--run', 'forge-tienda-7', '--dir', '.');
-  assert.match(stdout, /Entregados y confirmados[^\n]*: cart-tests/);
-  assert.match(stdout, /A relanzar: docs-cupon\n/);
+  assert.match(stdout, /Delivered and confirmed[^\n]*: cart-tests/);
+  assert.match(stdout, /To relaunch: docs-cupon\n/);
 });

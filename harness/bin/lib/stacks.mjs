@@ -78,8 +78,8 @@ function nodeStack(dir, root) {
     },
     e2eTool,
     warnings: [
-      ...(lockfiles.length > 1 ? [`varios lockfiles (${lockfiles.join(', ')}): se usa ${pm}`] : []),
-      ...(/--fix|--write/.test(scripts.lint ?? '') ? ['el script lint modifica archivos (--fix/--write): como puerta, ejecútalo sin ese flag'] : []),
+      ...(lockfiles.length > 1 ? [`several lockfiles (${lockfiles.join(', ')}): using ${pm}`] : []),
+      ...(/--fix|--write/.test(scripts.lint ?? '') ? ['the lint script changes files (--fix/--write): as a gate, run it without that flag'] : []),
     ],
     workspace: Boolean(pkg.workspaces) || has(dir, 'pnpm-workspace.yaml'),
   };
@@ -131,7 +131,7 @@ function goStack() {
 
 export function otherStack(lang) {
   return { lang, kind: 'unknown', pm: null, gates: { install: null, typecheck: null, lint: null, test: null, e2e: null, format: null, mutation: null }, e2eTool: null,
-    warnings: [`stack ${lang} sin detección automática: define las puertas en un perfil`] };
+    warnings: [`no automatic detection for the ${lang} stack: define its gates in a profile`] };
 }
 
 function looseStack(root) {
@@ -149,7 +149,7 @@ function looseStack(root) {
       test: testFiles.some((f) => /\.(c|m)?js$/.test(f)) ? `node --test ${testDir}/` : testFiles.some((f) => f.endsWith('.bats')) ? `bats ${testDir}` : testFiles.some((f) => f.endsWith('.py')) ? `pytest -q ${testDir}` : null,
       e2e: null, format: null, mutation: null,
     },
-    e2eTool: null, warnings: ['repo sin manifiesto: puertas inferidas de los archivos sueltos; revísalas o fíjalas en un perfil'],
+    e2eTool: null, warnings: ['repo without a manifest: gates inferred from loose files; check them or set them in a profile'],
   }];
 }
 
@@ -182,7 +182,7 @@ const TEST_PATTERNS = {
   rb: ['(^|/)(spec|test)/', '_(spec|test)\\.rb$'],
 };
 
-/** Sin manifiesto no se sabe el lenguaje, pero puede haber tests: valen los patrones de todos. */
+/** Without a manifest the language is unknown, but there can be tests: the patterns of all of them apply. */
 export function testPatternsOf(stacks) {
   const known = stacks.flatMap((s) => TEST_PATTERNS[s.lang] ?? []);
   return [...new Set(known.length ? known : Object.values(TEST_PATTERNS).flat()), '\\.snap$'];

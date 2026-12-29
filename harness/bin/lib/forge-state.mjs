@@ -8,18 +8,18 @@ export function loadForgeState(dir, run) {
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
 }
 
-const UNPROVEN = { state: 'unconfirmed', reason: 'el estado lo da por hecho, pero no consta que su autor lo entregara' };
+const UNPROVEN = { state: 'unconfirmed', reason: 'the state says it is done, but there is no record that its author delivered it' };
 
 const KNOWN = ['done', 'running', 'pending'];
-/** Ante un escritor desconocido se pide su entrega: darlo por hecho sin ella dejaría pasar un bloque a medias. */
+/** For an unknown writer we ask for its delivery: taking it as done without one would let half-finished work through. */
 const CLAUDE_WORDS = new Set(['claude', 'code', 'opus', 'sonnet', 'haiku', 'fable', 'implementer', 'e2e', 'tester', 'refactorer']);
 const isClaudeWord = (word) => CLAUDE_WORDS.has(word) || /^\d+m?$/.test(word);
 const wordsOf = (writer) => writer.toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean);
 const isClaude = (words) => words.every(isClaudeWord) && words.some((word) => CLAUDE_WORDS.has(word));
 const isExternal = ({ writer }) => Boolean(writer) && !isClaude(wordsOf(writer));
-const unknownStatus = ({ id, status }) => ({ id, delivery: { state: 'unconfirmed', reason: `el estado del bloque es «${status}», que no existe (${KNOWN.join(', ')})` } });
+const unknownStatus = ({ id, status }) => ({ id, delivery: { state: 'unconfirmed', reason: `the state of the block is "${status}", which does not exist (${KNOWN.join(', ')})` } });
 
-/** Un bloque de otro proveedor está hecho solo si lo dijo él. Si no, lo que dejara escrito lo continúa Claude. */
+/** Another provider's block is done only if that provider said so. If not, Claude continues whatever it left written. */
 export function resumePlan(state, deliveryOf) {
   const blocks = state.blocks ?? [];
   const deliveryOfBlock = (b) => (isExternal(b) && b.label ? deliveryOf(b.label) : null);

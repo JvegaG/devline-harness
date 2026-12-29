@@ -10,10 +10,10 @@ const temporary = [];
 export const newDir = () => { const path = mkdtempSync(join(realpathSync(tmpdir()), 'harness-test-')); temporary.push(path); return path; };
 export const clean = () => temporary.splice(0).forEach((path) => rmSync(path, { recursive: true, force: true }));
 
-/** Repo git de verdad, con su remoto, para no simular lo que git hace. */
+/** A real git repo, with its remote, so that what git does is not simulated. */
 export function createRepo({ name = 'demo', main = 'main' } = {}) {
   const root = newDir();
-  const dir = join(root, 'trabajo');
+  const dir = join(root, 'work');
   const origin = join(root, `${name}.git`);
   mkdirSync(dir);
   const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -28,7 +28,7 @@ export function createRepo({ name = 'demo', main = 'main' } = {}) {
   return { dir, git, write, commit, sha: (ref = 'HEAD') => git('rev-parse', ref), read: (file) => readFileSync(join(dir, file), 'utf8') };
 }
 
-/** `trust.mjs` tal como se usa, con su ledger propio y un `gh` y un Codex de mentira. */
+/** `trust.mjs` as it is used, with its own ledger and a fake `gh` and Codex. */
 export function createCli({ events = [], gh = {} } = {}) {
   const home = newDir();
   const ledger = join(home, 'events.jsonl');
@@ -38,24 +38,24 @@ export function createCli({ events = [], gh = {} } = {}) {
   writeFileSync(join(scripts, 'codex-companion.mjs'), '');
   if (events.length) writeFileSync(ledger, `${events.map((e) => JSON.stringify(e)).join('\n')}\n`);
   writeFileSync(join(home, 'gh.json'), JSON.stringify(gh));
-  // Responde con la primera clave contenida en la orden; sin respuesta falla, como un `gh` sin red.
+  // Answers with the first key contained in the command; without an answer it fails, like a `gh` without network.
   writeFileSync(join(bin, 'gh'), `#!/usr/bin/env node
 const { readFileSync, appendFileSync } = require('node:fs');
 const call = process.argv.slice(2).join(' ');
 appendFileSync(${JSON.stringify(join(home, 'gh.log'))}, call + '\\n');
 const answers = JSON.parse(readFileSync(${JSON.stringify(join(home, 'gh.json'))}, 'utf8'));
 const key = Object.keys(answers).find((k) => call.includes(k));
-if (key === undefined) { console.error('gh: sin respuesta para ' + call); process.exit(1); }
+if (key === undefined) { console.error('gh: no answer for ' + call); process.exit(1); }
 process.stdout.write(typeof answers[key] === 'string' ? answers[key] : JSON.stringify(answers[key]));
 `);
   chmodSync(join(bin, 'gh'), 0o755);
-  // El CI y quien contribuye no tienen por qué tener Claude Code: aquí solo hace falta que esté.
+  // The CI and contributors may not have Claude Code: here it only has to be present.
   writeFileSync(join(bin, 'claude'), '#!/bin/sh\n', { mode: 0o755 });
-  // Quien lanza las pruebas puede tener otros proveedores instalados: aquí solo cuentan los que cada prueba monta.
+  // Whoever runs the tests may have other providers installed: here only those each test sets up count.
   const data = join(home, '.local', 'share', 'devline-harness');
   mkdirSync(data, { recursive: true });
   writeFileSync(join(data, 'policy.json'), JSON.stringify({ providers: { exclude: ['gemini', 'grok'] } }));
-  const env = { ...process.env, HOME: home, NVM_DIR: join(home, 'sin-nvm'), PATH: `${bin}:${process.env.PATH}`, HARNESS_LEDGER: ledger, HARNESS_CODEX_DIR: join(home, 'codex') };
+  const env = { ...process.env, HOME: home, NVM_DIR: join(home, 'no-nvm'), PATH: `${bin}:${process.env.PATH}`, HARNESS_LEDGER: ledger, HARNESS_CODEX_DIR: join(home, 'codex') };
   delete env.HARNESS_DATA_DIR;
   const call = (cmd, args, options) => spawnSync(cmd, args, { env, encoding: 'utf8', ...options });
   return {
@@ -70,7 +70,7 @@ process.stdout.write(typeof answers[key] === 'string' ? answers[key] : JSON.stri
   };
 }
 
-/** Lo que `gh` contestaría de un PR abierto desde `head`. */
+/** What `gh` would answer about a PR opened from `head`. */
 export function openPr(repo, { head, base = 'main', number = 7, createdAt = '2026-12-20T10:00:00Z', headOid }) {
   return {
     [`pr view ${number}`]: { number, headRefName: head, headRefOid: headOid ?? repo.sha(head), baseRefName: base, baseRefOid: repo.sha(`origin/${base}`), headRepository: { name: 'demo' }, headRepositoryOwner: { login: 'ana' }, isCrossRepository: false, changedFiles: 1, createdAt },
@@ -79,19 +79,19 @@ export function openPr(repo, { head, base = 'main', number = 7, createdAt = '202
   };
 }
 
-const AREAS = ['entradas', 'permisos', 'inyeccion', 'secretos', 'datos-privados', 'red', 'archivos', 'abuso', 'dependencias', 'modelos'];
+const AREAS = ['inputs', 'permissions', 'injection', 'secrets', 'private-data', 'network', 'files', 'abuse', 'dependencies', 'models'];
 
 export function reviewReport(extra = {}) {
-  return { findings: [], security: AREAS.map((area) => ({ area, applies: false, ok: true, evidence: 'solo cambia texto' })), failurePaths: [], reuse: [], tests: [], ticketCoverage: [], quality: [], ...extra };
+  return { findings: [], security: AREAS.map((area) => ({ area, applies: false, ok: true, evidence: 'only text changes' })), failurePaths: [], reuse: [], tests: [], ticketCoverage: [], quality: [], ...extra };
 }
 
-/** Git y GitHub simulados para `sweep`, con un PR mergeado con squash en el commit «own». */
+/** Simulated git and GitHub for `sweep`, with a PR merged with squash in the commit "own". */
 export function sweepExec({ log = '', author = 'own', corrected = 3, commitParents = 1, prInfo, commits = [], prs = ['7', '8'], parents = 'base', patch = '@@ -10,3 +10,3 @@\n a\n-b\n+c\n d', calls = [] } = {}) {
   return (cmd, args) => {
     const call = `${cmd} ${args.join(' ')}`;
     calls.push(call);
     if (call.startsWith('gh repo')) return 'main\n';
-    if (call.includes('git/ref/heads/main')) return 'punta\n';
+    if (call.includes('git/ref/heads/main')) return 'tip\n';
     if (args[0] === 'cat-file') return '';
     if (call.startsWith('gh pr list')) return JSON.stringify(prs.map((number) => ({ number: Number(number), state: 'MERGED', mergedAt: '2026-12-02T00:00:00Z', mergeCommit: { oid: 'own' } })));
     if (call.startsWith('gh pr view')) return JSON.stringify(prInfo && call.includes('mergeCommit') ? prInfo : { commits });

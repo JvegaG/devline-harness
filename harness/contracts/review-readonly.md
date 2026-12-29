@@ -1,3 +1,3 @@
-# En este modo
+# In this mode
 
-Solo puedes leer: no escribas testigos. En cada hallazgo `high` pon en `evidence` la entrada exacta, el recorrido por el código y el resultado, para que otro escriba el test, y deja `witness` en null. Tu respuesta final es el JSON y nada detrás.
+You can only read: do not write witnesses. In each `high` finding put in `evidence` the exact input, the path through the code and the result, so that someone else can write the test, and leave `witness` as null. Your final answer is the JSON and nothing after it.

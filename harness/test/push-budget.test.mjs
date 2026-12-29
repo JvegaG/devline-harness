@@ -8,19 +8,19 @@ import { finalJson } from '../bin/lib/last-json.mjs';
 import { branchActivity, countPushes, pendingPush, pushBudget, pushHistory, readPullRequest } from '../bin/lib/pull-request.mjs';
 import { clean, createRepo, openPr } from './helpers.mjs';
 
-test('verdict: lo que falta por revisar quita la elegibilidad', () => {
+test('verdict: what is left to review makes the PR not eligible', () => {
   const input = { profile: { repo: 'r' }, lang: 'ts', kind: 'docs', files: ['a.ts'], lines: 1, reviewers: ['reviewer-gpt'], authorLines: { claude: 1 }, stats: [] };
-  assert.ok(evaluateGate({ ...input, reviewGap: '2 commit(s) posteriores' }).reasons.includes('2 commit(s) posteriores'));
+  assert.ok(evaluateGate({ ...input, reviewGap: '2 later commit(s)' }).reasons.includes('2 later commit(s)'));
   assert.deepEqual(evaluateGate({ ...input, reviewed: false, reviewGap: 'x' }).reasons.filter((r) => r === 'x'), []);
 });
 
-test('push: abrir el PR es el primero; cuentan los posteriores, también los forzados y los del mismo segundo', () => {
+test('push: opening the PR is the first; later ones count, also forced ones and those in the same second', () => {
   const at = (type, time) => ({ type, at: `2026-12-20T${time}Z` });
   const source = { createdAt: '2026-12-20T10:00:00Z', headRefName: 'a', headRepository: { name: 'r' }, headRepositoryOwner: { login: 'ana' }, baseRefName: 'main', baseRefOid: 'x' };
   const exec = (cmd, args) => {
-    if (args.some((arg) => arg.includes('/activity?'))) return exec.activity.map((e) => `${e.type} ${e.at} antes despues`).join('\n');
+    if (args.some((arg) => arg.includes('/activity?'))) return exec.activity.map((e) => `${e.type} ${e.at} before after`).join('\n');
     if (cmd === 'gh') return args.includes('list') ? '[]' : 'x';
-    if (args.includes('antes^{commit}')) throw new Error('no existe en local');
+    if (args.includes('before^{commit}')) throw new Error('does not exist locally');
     return '';
   };
   const count = (...activity) => { exec.activity = activity; return countPushes(pushHistory({ dir: '.', source, exec })).pushes; };
@@ -30,46 +30,46 @@ test('push: abrir el PR es el primero; cuentan los posteriores, también los for
   assert.equal(count(at('push', '10:00:00')), 2);
 });
 
-test('push: se cuentan en el repo de la rama, con todas las páginas', () => {
+test('push: counted in the repo of the branch, with all the pages', () => {
   const calls = [];
   const exec = (cmd, args) => { calls.push([cmd, ...args]); return 'push 2026-12-20T11:00:00Z a b\nforce_push 2026-12-20T12:00:00Z b c\n'; };
-  const source = { headRefName: 'fix/a b', headRepository: { name: 'copia' }, headRepositoryOwner: { login: 'alice' } };
+  const source = { headRefName: 'fix/a b', headRepository: { name: 'copy' }, headRepositoryOwner: { login: 'alice' } };
   assert.deepEqual(branchActivity({ dir: '.', source, exec }).map((a) => a.type), ['push', 'force_push']);
   assert.ok(calls[0].includes('--paginate'));
-  assert.ok(calls[0].some((arg) => arg.startsWith('repos/alice/copia/activity?') && arg.endsWith('refs%2Fheads%2Ffix%2Fa%20b')));
-  assert.throws(() => branchActivity({ dir: '.', source: { ...source, headRepository: null }, exec }), /ya no existe/);
+  assert.ok(calls[0].some((arg) => arg.startsWith('repos/alice/copy/activity?') && arg.endsWith('refs%2Fheads%2Ffix%2Fa%20b')));
+  assert.throws(() => branchActivity({ dir: '.', source: { ...source, headRepository: null }, exec }), /no longer exists/);
 });
 
-test('push: avisa de cuál es el último, se para en el tope y no inventa lo que falta por subir', () => {
+test('push: says which one is the last, stops at the limit and does not make up what is left to push', () => {
   const budget = (pushes, pending, ahead = 0) => pushBudget({ pushes, pending, source: { ahead, baseRefName: 'main' }, max: 2 });
-  assert.match(budget(1, 'changes', 3).text, /push 1 de 2 · 3 commit\(s\) locales sin subir\. Queda uno/);
+  assert.match(budget(1, 'changes', 3).text, /push 1 of 2 · 3 local commit\(s\) not pushed\. One left/);
   assert.equal(budget(1, 'changes', 3).exhausted, false);
   assert.equal(budget(2, 'none').exhausted, true);
-  assert.match(budget(5, 'changes', 1).text, /se pide antes al dueño con el motivo/);
-  assert.match(budget(1, 'unknown').text, /sin rama local al día/);
+  assert.match(budget(5, 'changes', 1).text, /ask the owner before another push with changes, and say why/);
+  assert.match(budget(1, 'unknown').text, /no up-to-date local branch/);
   assert.equal(budget(2, 'base', 1).exhausted, false);
-  assert.match(budget(2, 'base', 1).text, /solo traen main\. No gasta push/);
+  assert.match(budget(2, 'base', 1).text, /only bring main\. It does not use up a push/);
 });
 
-test('informe de GPT: vale el objeto con el que termina la respuesta, con o sin bloque de código', () => {
+test('GPT report: the object the answer ends with counts, with or without a code block', () => {
   const report = '{\n  "findings": [\n    {"title": "x"},\n    {"title": "y"}\n  ],\n  "ready": false\n}';
-  assert.deepEqual(finalJson(`ruido\n{"findings": []}\n[codex] Turn\n\`\`\`json\n${report}\n\`\`\`\n`), JSON.parse(report));
+  assert.deepEqual(finalJson(`noise\n{"findings": []}\n[codex] Turn\n\`\`\`json\n${report}\n\`\`\`\n`), JSON.parse(report));
 });
 
-test('informe de GPT: un ejemplo anterior no se toma por informe', () => {
+test('GPT report: an earlier example is not taken for the report', () => {
   assert.equal(finalJson('{"findings": []}\nreview aborted'), null);
-  assert.equal(finalJson('sin informe\n{ roto }'), null);
+  assert.equal(finalJson('no report\n{ broken }'), null);
   assert.equal(finalJson(''), null);
 });
 
-test('push: solo traer la base no gasta; aprovechar el merge para cambiar algo, sí', () => {
+test('push: only bringing the base does not use one up; using the merge to change something does', () => {
   const repo = createRepo();
-  repo.commit('shared.ts', 'uno\nfinal\n');
+  repo.commit('shared.ts', 'one\nend\n');
   repo.git('push', '-q', 'origin', 'main');
   repo.git('checkout', '-qb', 'feat/a');
-  const published = repo.commit('shared.ts', 'mio\nfinal\n');
+  const published = repo.commit('shared.ts', 'mine\nend\n');
   repo.git('checkout', '-q', 'main');
-  repo.commit('shared.ts', 'suyo\nfinal\n');
+  repo.commit('shared.ts', 'theirs\nend\n');
   repo.git('push', '-q', 'origin', 'main');
   repo.git('checkout', '-q', 'feat/a');
   const answers = openPr(repo, { head: 'feat/a', headOid: published });
@@ -81,20 +81,20 @@ test('push: solo traer la base no gasta; aprovechar el merge para cambiar algo, 
   const pendingAfterMerge = (prepare) => {
     repo.git('reset', '-q', '--hard', published);
     assert.throws(() => repo.git('merge', '-q', 'main'));
-    repo.write('shared.ts', 'los dos\nfinal\n');
+    repo.write('shared.ts', 'both\nend\n');
     prepare();
     repo.git('add', '-A');
     repo.git('commit', '-qm', 'merge main');
     return pendingPush({ dir: repo.dir, source: readPullRequest({ dir: repo.dir, pr: 7, exec }), exec });
   };
   assert.equal(pendingAfterMerge(() => {}), 'base');
-  assert.equal(pendingAfterMerge(() => repo.write('shared.ts', 'cero\nlos dos\nfinal\n')), 'base');
-  assert.equal(pendingAfterMerge(() => repo.write('shared.ts', 'los dos\nfinal\ncolado\n')), 'changes');
-  assert.equal(pendingAfterMerge(() => repo.write('base.ts', 'cambio colado\n')), 'changes');
+  assert.equal(pendingAfterMerge(() => repo.write('shared.ts', 'zero\nboth\nend\n')), 'base');
+  assert.equal(pendingAfterMerge(() => repo.write('shared.ts', 'both\nend\nsneaked\n')), 'changes');
+  assert.equal(pendingAfterMerge(() => repo.write('base.ts', 'change sneaked\n')), 'changes');
 
-  // Un push forzado que tira un commit publicado y trae la base no es «solo la base».
+  // A forced push that drops a published commit and brings the base is not "only the base".
   repo.git('reset', '-q', '--hard', published);
-  const dropped = repo.commit('extra.ts', 'publicado\n');
+  const dropped = repo.commit('extra.ts', 'published\n');
   repo.git('reset', '-q', '--hard', published);
   repo.git('merge', '-q', '-X', 'ours', '-m', 'merge main', 'main');
   const source = { ...readPullRequest({ dir: repo.dir, pr: 7, exec }), createdAt: '2026-12-01T00:00:00Z' };

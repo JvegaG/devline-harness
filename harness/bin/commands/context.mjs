@@ -9,19 +9,19 @@ export function parseAuthorLines(value) {
   if (!value || value === true) return null;
   return Object.fromEntries(csv(value).map((pair) => {
     const [family, lines] = pair.split('=');
-    if (!FAMILIES.includes(family)) fail(`familia «${family}» desconocida: usa ${FAMILIES.join(', ')} (Sonnet y Opus son claude)`);
-    return [family, numberOf(`líneas de ${family}`, lines)];
+    if (!FAMILIES.includes(family)) fail(`unknown family "${family}": use ${FAMILIES.join(', ')} (Sonnet and Opus are claude)`);
+    return [family, numberOf(`lines of ${family}`, lines)];
   }));
 }
 
 function measuredPr({ dir, pr }) {
   const source = readPullRequest({ dir, pr });
   const files = changedFiles({ dir, source });
-  // Sacar un archivo de una ruta sensible también la toca: para la política cuentan los dos nombres.
+  // Moving a file out of a sensitive path touches it too: both names count for the policy.
   return { source, paths: files.flatMap((f) => (f.from ? [f.path, f.from] : [f.path])), ...measureSize(files) };
 }
 
-/** Lo que `reviewers` y `verdict` necesitan saber del cambio, venga de un PR o de --files. */
+/** What `reviewers` and `verdict` need to know about the change, whether it comes from a PR or from --files. */
 export function changeContext(flags) {
   required(flags, 'dir');
   const size = flags.pr && !flags.files ? measuredPr(flags) : null;
@@ -33,8 +33,8 @@ export function changeContext(flags) {
 }
 
 export function sourceText({ headRefName, local, ahead, diverged }) {
-  if (local) return `Medido en la rama local ${headRefName}${ahead ? ` (${ahead} commit(s) sin subir)` : ''}.`;
+  if (local) return `Measured on the local branch ${headRefName}${ahead ? ` (${ahead} commit(s) not pushed)` : ''}.`;
   return diverged
-    ? `⚠ Medido en GitHub: la rama local ${headRefName} no contiene lo publicado. Tráelo antes de seguir.`
-    : `Medido en GitHub: no hay rama local ${headRefName}.`;
+    ? `⚠ Measured on GitHub: the local branch ${headRefName} does not contain what is published. Merge that into it before continuing.`
+    : `Measured on GitHub: there is no local branch ${headRefName}.`;
 }

@@ -7,21 +7,21 @@ import { changedFingerprint, fingerprint } from './fingerprint.mjs';
 import { changedSince, snapshot } from './snapshot.mjs';
 
 /**
- * Lo que un agente carga por su cuenta al abrir un repo: configuración, skills, plugins, hooks, servidores y variables.
- * En el código que se revisa lo pudo escribir cualquiera, y daría órdenes a quien revisa.
+ * What an agent loads on its own when it opens a repo: configuration, skills, plugins, hooks, servers and variables.
+ * In the code under review anyone could have written it, and it would give orders to the reviewer.
  */
 const AGENT_CONFIG = /(?:^|\/)(?:\.(?:agents|claude|codex|cursor|gemini|grok)|\.mcp\.json|\.env(?:\.(?!(?:example|sample|template)$)[^/]*)?)(?:\/|$)/i;
 
 /**
- * Copia para quien revisa sin garantizar que solo lee, con lo mismo que hay en `dir` aunque no esté en un commit.
- * Tiene su propio `.git`: un worktree comparte ramas, configuración y hooks, y desde él se podrían cambiar los del original.
+ * A copy for a reviewer that cannot guarantee it only reads, with the same content as `dir` even if it is not in a commit.
+ * It has its own `.git`: a worktree shares branches, configuration and hooks, so the original's could be changed from it.
  */
 export function createDisposableCopy(dir, scratch, { repoConfig } = {}) {
-  const tree = snapshot(dir) ?? fail(`git no puede leer ${dir}: quien no garantiza solo lectura no puede revisar ahí`);
+  const tree = snapshot(dir) ?? fail(`git cannot read ${dir}: a provider without guaranteed read-only access cannot review there`);
   const git = (...args) => runCommand('git', args, dir).trim();
   const root = git('rev-parse', '--show-toplevel');
   const author = ['-c', 'user.name=harness', '-c', 'user.email=harness@example.invalid', '-c', 'commit.gpgsign=false'];
-  const commit = git(...author, 'commit-tree', tree, ...headOf(git), '-m', 'copia para revisar');
+  const commit = git(...author, 'commit-tree', tree, ...headOf(git), '-m', 'copy to review');
 
   const copy = createIsolatedRepo({ dir, root, scratch, git });
   runCommand('git', ['checkout', '-q', '--detach', commit], copy);
@@ -32,11 +32,11 @@ export function createDisposableCopy(dir, scratch, { repoConfig } = {}) {
   return {
     dir: join(copy, git('rev-parse', '--show-prefix')),
     removed,
-    changes: () => [...new Set([...(changedSince(copy, start) ?? ['(git ya no puede leer la copia)']), ...changedFingerprint(before, fingerprint(root))])],
+    changes: () => [...new Set([...(changedSince(copy, start) ?? ['(git can no longer read the copy)']), ...changedFingerprint(before, fingerprint(root))])],
   };
 }
 
-/** Los archivos quitados siguen en el commit, para poder leerlos. Un submódulo es una carpeta: de ahí `recursive`. */
+/** The removed files are still in the commit, so they can be read. A submodule is a folder: hence `recursive`. */
 function removeTracked(copy, matches) {
   const paths = runCommand('git', ['ls-files', '-z'], copy).split('\0').filter((path) => path && matches(path));
   for (const path of paths) rmSync(join(copy, path), { recursive: true, force: true });
@@ -44,15 +44,15 @@ function removeTracked(copy, matches) {
 }
 
 function createIsolatedRepo({ dir, root, scratch, git }) {
-  const copy = join(scratch, 'copia');
+  const copy = join(scratch, 'copy');
   mkdirSync(copy);
   const inCopy = (...args) => runCommand('git', args, copy);
   const ofOriginal = (path) => resolve(dir, git('rev-parse', '--git-path', path));
-  inCopy('init', '-q', '--template=', '-b', 'copia-para-revisar', `--object-format=${git('rev-parse', '--show-object-format')}`);
-  // Los objetos se leen del original sin copiarlos; lo nuevo se escribe solo en la copia.
+  inCopy('init', '-q', '--template=', '-b', 'copy-to-review', `--object-format=${git('rev-parse', '--show-object-format')}`);
+  // Objects are read from the original without copying them; new ones are written only in the copy.
   for (const folder of ['objects/info', 'info']) mkdirSync(join(copy, '.git', folder), { recursive: true });
   writeFileSync(join(copy, '.git', 'objects', 'info', 'alternates'), `${ofOriginal('objects')}\n`);
-  // Sin `shallow`, un clon superficial no puede comparar con la base; sin `info/exclude`, lo ignorado ahí contaría como cambio.
+  // Without `shallow`, a shallow clone cannot compare with the base; without `info/exclude`, what is ignored there would count as a change.
   for (const path of ['shallow', 'info/exclude']) if (existsSync(ofOriginal(path))) copyFileSync(ofOriginal(path), join(copy, '.git', path));
   inCopy('fetch', '-q', root, '+refs/*:refs/*');
   appendFileSync(join(copy, '.git', 'info', 'exclude'), '\n.harness-out/\n');

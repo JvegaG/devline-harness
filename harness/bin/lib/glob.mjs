@@ -1,6 +1,6 @@
 const TOKENS = /\*\*\/|\*\*|\*|[^]/g;
 
-/** Cruzar carpetas son dos pasos: entrar en alguna carpeta, o saltárselo, y seguir dentro hasta una barra. */
+/** Crossing folders takes two steps: enter some folder, or skip it, and continue inside up to a slash. */
 const tokensOf = (glob) => glob.match(TOKENS)?.flatMap((token) => (token === '**/' ? ['folders', 'inside'] : token)) ?? [];
 
 function reach(tokens, states, index) {
@@ -19,8 +19,8 @@ function nextOf(token, index, char) {
 }
 
 /**
- * Compara una ruta con un glob (`*`, `**`) probando todos los caminos a la vez. No usa expresiones regulares porque
- * un repo ajeno puede traer sus globs, y uno preparado dejaría colgada la revisión.
+ * Matches a path against a glob (`*`, `**`) trying every way at once. It does not use regular expressions because
+ * a third-party repo can bring its own globs, and a crafted one would hang the review.
  */
 export function matchesGlob(glob, path) {
   const tokens = tokensOf(glob);

@@ -1,22 +1,22 @@
-# Harness de agentes — piezas compartidas (agnóstico del proyecto)
+# Agent harness: shared parts (project-agnostic)
 
-Sirve igual para cualquier repo: web, API, móvil, escritorio, CLI, librería, infra, monorepo, en TS/JS, Rust, Python, Go… y para proyectos nuevos sin tests.
+It works the same for any repo: web, API, mobile, desktop, CLI, library, infra, monorepo, in TS/JS, Rust, Python, Go… and for new projects without tests.
 
-- `bin/profile.mjs [dir]` — primer paso de /forge, /polish, /land y /calibrate. Detecta stacks, gestor de paquetes, puertas (typecheck, lint, test, e2e, format, mutación), tipo de proyecto y archivos de instrucciones; mezcla tu perfil del repo y `<repo>/.harness.json` si existen. Un `.harness.json` no se usa hasta que lo aceptas.
-- `policy.json` — umbrales de confianza, rutas sensibles, topes de vueltas (`forge`) y de push (`push`), áreas de seguridad obligatorias (`land`), disparadores de /polish (`polish`), mínimo juzgado para dar una precisión (`precision`). Todo global; lo de cada repo va en su perfil.
-- `principles.md` — bases de diseño: reutilizar antes de crear, SOLID, que aguante crecer. `security.md` — las diez áreas que /land recorre siempre. `rubric.md` — cómo se puntúa. `contracts/` — cómo entrega un proveedor externo. `agent.sh` los añade a cada encargo, así que no hay que pegarlos.
-- `providers/` — un archivo por proveedor: cómo se detecta, qué modelo usa, cómo se lanza y cómo avisa de que no tiene cuota. Añadir uno es añadir un archivo (`providers/README.md`).
-- `bin/agent.sh <proveedor>` — le encarga escribir (`write`), revisar un PR (`review`) o solo leer (`read`). Sale con 0 únicamente si confirmó que terminó; si no, dice por qué, qué archivos dejó, qué falta y quién puede seguir. El estado queda en `.harness-out/<etiqueta>.delivery.json` y la falta de cuota en `~/.cache/devline-harness/quota-<proveedor>.json`.
-- `bin/trust.mjs` — todos los comandos (sin argumentos los lista). La lógica está en `bin/lib/` y los comandos en `bin/commands/`:
-  - `forge.mjs`: `preflight` (tamaño, secretos y duplicados antes de publicar), `iter` (vuelta N de M), `delivery` y `resume` (qué se terminó de verdad), `quota` (a quién se le puede encargar trabajo).
-  - `review.mjs`: `reviewers`, `authors`, `verdict` (qué queda abierto, quién revisó a quién, seguridad, tamaño y nivel), `pushes`.
-  - `findings.mjs`: `record` (el informe entero del revisor, o nada si está incompleto), `defer`/`resolve` (se arregla en otro PR), `label`, `dismiss`, `pending`, `show`, `escape`.
-  - `measure.mjs`: `sweep` (cierre tras el merge) y `report` (cuánto fiarse de cada modelo).
-- `bin/bite.mjs` — ¿las pruebas notan que el código se rompe? Rompe líneas nuevas de una en una y las ejecuta. Lee TS, JS, Python, Rust, Go, Java, Kotlin, C#, Ruby y PHP (no shell ni SQL), y no instala nada. Si se corta a medias, la siguiente ejecución restaura el archivo.
-- `bin/protect-tests.sh` — hook que congela tests de cualquier lenguaje mientras exista `harness-polish.lock`.
+- `bin/profile.mjs [dir]`: first step of /forge, /polish, /land and /calibrate. Detects stacks, package manager, gates (typecheck, lint, test, e2e, format, mutation), kind of project and instruction files; merges your profile of the repo and `<repo>/.harness.json` if they exist. A `.harness.json` is not used until you accept it.
+- `policy.json`: trust thresholds, sensitive paths, limits on rounds (`forge`) and pushes (`push`), required security areas (`land`), what triggers /polish (`polish`), how much must be judged before giving a precision (`precision`). All of it is global; what belongs to one repo goes in its profile.
+- `principles.md`: design principles, such as reusing before creating, SOLID and room to grow. `security.md`: the ten areas /land always goes through. `rubric.md`: how scores are given. `contracts/`: how an external provider delivers. `agent.sh` adds them to every order, so there is no need to paste them.
+- `providers/`: one file per provider, with how it is detected, which model it uses, how it is launched and how it says it is out of quota. Adding one means adding a file (`providers/README.md`).
+- `bin/agent.sh <provider>`: asks it to write (`write`), review a PR (`review`) or only read (`read`). Exits with 0 only if it confirmed that it finished; otherwise it says why, which files it left, what is missing and who can continue. The state stays in `.harness-out/<label>.delivery.json` and the lack of quota in `~/.cache/devline-harness/quota-<provider>.json`.
+- `bin/trust.mjs`: all the commands (it lists them when called without arguments). The logic is in `bin/lib/` and the commands in `bin/commands/`:
+  - `forge.mjs`: `preflight` (size, secrets and duplicates before publishing), `iter` (round N of M), `delivery` and `resume` (what was really finished), `quota` (who can be given work).
+  - `review.mjs`: `reviewers`, `authors`, `verdict` (what is still open, who reviewed whom, security, size and level), `pushes`.
+  - `findings.mjs`: `record` (the reviewer's whole report, or nothing if it is incomplete), `defer`/`resolve` (fixed in another PR), `label`, `dismiss`, `pending`, `show`, `escape`.
+  - `measure.mjs`: `sweep` (closing after the merge) and `report` (how far to trust each model).
+- `bin/bite.mjs`: do the tests notice when the code breaks? It breaks new lines one at a time and runs them. It reads TS, JS, Python, Rust, Go, Java, Kotlin, C#, Ruby and PHP (not shell or SQL), and installs nothing. If it is cut halfway, the next run restores the file.
+- `bin/protect-tests.sh`: hook that freezes the tests of any language while `harness-polish.lock` exists.
 
-Reglas que vienen del entorno del dueño y no del harness (aplícalas solo si el repo o su AGENTS.md las piden): mover el ticket a In Progress, dónde se documenta, convención de ramas y commits, pnpm, puertos.
+Rules that come from the owner's environment and not from the harness (apply them only if the repo or its AGENTS.md asks for them): moving the ticket to In Progress, where to document, branch and commit conventions, pnpm, ports.
 
-Pruebas del propio harness: `cd harness && node --test test/*.test.mjs`. Después de cada merge: `trust.mjs sweep --dir <repo>`.
+Tests of the harness itself: `cd harness && node --test test/*.test.mjs`. After each merge: `trust.mjs sweep --dir <repo>`.
 
-Tus datos no están en este repo: mediciones (`ledger/`), lecciones (`lessons/<servidor>/<dueño>/<repo>.md`), perfiles (`profiles/<servidor>/<dueño>/<repo>.json`), cambios a la política (`policy.json`, solo con lo que cambies; las listas se suman a las del harness) y archivos aceptados (`trusted/`) viven en `~/.local/share/devline-harness/`. `HARNESS_DATA_DIR` cambia esa carpeta. Lo que se puede borrar (logs, encargos, worktrees) está en `~/.cache/devline-harness/`.
+Your data is not in this repo: measurements (`ledger/`), lessons (`lessons/<server>/<owner>/<repo>.md`), profiles (`profiles/<server>/<owner>/<repo>.json`), policy changes (`policy.json`, only with what you change; lists are added to the harness's) and accepted files (`trusted/`) live in `~/.local/share/devline-harness/`. `HARNESS_DATA_DIR` changes that folder. What can be deleted (logs, orders, worktrees) is in `~/.cache/devline-harness/`.

@@ -19,7 +19,7 @@ export function measureSize(files) {
 const total = (byFamily) => Object.values(byFamily).reduce((sum, lines) => sum + lines, 0);
 const mapValues = (object, compute) => Object.fromEntries(Object.entries(object).map(([key, value]) => [key, compute(value)]));
 
-/** Un PR de solo docs, datos o tests no tiene producción, pero sí autor: entonces cuentan todas sus líneas. */
+/** A PR with only docs, data or tests has no production code, but it has an author: then all its lines count. */
 export function authorLinesByFamily(numstatByFamily, testPatterns = []) {
   const tests = testPatterns.map((p) => new RegExp(p));
   const production = mapValues(numstatByFamily, (files) => measureSize(files.filter((f) => !tests.some((re) => re.test(f.path)))).lines);
@@ -30,7 +30,7 @@ export function recordedAuthorLines(events, repo, pr) {
   return events.filter((e) => e.type === 'authors' && samePr(e, repo, pr)).at(-1)?.lines ?? null;
 }
 
-/** Tras una segunda pasada hay correcciones que la autoría registrada antes no puede incluir. */
+/** After a second pass there are fixes that the authorship recorded earlier cannot include. */
 export function hasStaleAuthors(events, repo, pr) {
   const own = events.filter((e) => ['authors', 'reviewed'].includes(e.type) && samePr(e, repo, pr));
   const last = own.findLast((e) => e.type === 'reviewed' && e.sha);
@@ -38,7 +38,7 @@ export function hasStaleAuthors(events, repo, pr) {
   return before >= 0 && own.findLastIndex((e) => e.type === 'authors') < before;
 }
 
-// Salida de `git diff --numstat -z`: sin -z, un renombre y un nombre con «=>» o comillas no se distinguen.
+// Output of `git diff --numstat -z`: without -z, a rename and a name with "=>" or quotes look the same.
 export function parseNumstat(text) {
   const fields = text.replace(/^\n/, '').split('\0');
   const files = [];
@@ -66,7 +66,7 @@ export function writingFamilies(authorLines) {
     .map(([family]) => family);
 }
 
-/** Si alguien entregó el informe completo, solo cuentan esos: quien no lo entregó no aporta independencia ni nivel. */
+/** If someone delivered the full report, only they count: whoever did not deliver it adds neither independence nor level. */
 function summarizePass(sha, reviews) {
   const complete = reviews.filter((e) => e.security);
   const counted = complete.length ? complete : reviews;
@@ -82,7 +82,7 @@ function summarizePass(sha, reviews) {
   };
 }
 
-/** Quién revisó cada commit: con dos revisores, o si uno repite, varias anotaciones forman una sola pasada. */
+/** Who reviewed each commit: with two reviewers, or if one repeats, several records form a single pass. */
 export function reviewPasses(events, repo, pr) {
   const passes = [];
   for (const e of events.filter((x) => x.type === 'reviewed' && samePr(x, repo, pr))) {
@@ -96,35 +96,35 @@ function withoutOutsider(pass, families) {
   return pass.declaredSameFamily || families.some((family) => pass.agents.every((agent) => familyOf(agent) === family));
 }
 
-/** Que Claude revise a Claude se admite si no hay otro proveedor, pero el dueño tiene que saberlo antes de mergear. */
+/** Claude reviewing Claude is accepted when there is no other provider, but the owner has to know it before merging. */
 export function independenceReason(passes, authorLines) {
   if (!passes.length) return null;
   const main = writingFamilies(authorLines) ?? [];
-  // Una corrección suele ser de pocas líneas: en las pasadas siguientes cuenta cualquiera que haya escrito algo.
+  // A fix is usually a few lines: in later passes, anyone who wrote something counts.
   const anyone = Object.entries(authorLines ?? {}).filter(([, lines]) => lines).map(([family]) => family);
   const same = passes.map((pass, index) => withoutOutsider(pass, index ? anyone : main));
   if (!same.at(-1)) return null;
-  const who = passes.at(-1).models.join(' y ') || passes.at(-1).agents.join(' y ');
+  const who = passes.at(-1).models.join(' and ') || passes.at(-1).agents.join(' and ');
   return same.every(Boolean)
-    ? `revisión de la misma familia: el código y su revisión (${who}) son de la misma casa`
-    : `la primera revisión fue independiente, pero las correcciones las releyó una familia que también escribió en el PR (${who})`;
+    ? `same-family review: the code and its review (${who}) come from the same company`
+    : `the first review was independent, but the fixes were read by a family that also wrote in the PR (${who})`;
 }
 
 function reviewerReasons({ stats, repo, lang, reviewers, authorLines, needed, modelOfReviewer }) {
   const levelOfAgent = (agent) => levelOf(stats, agent, repo, lang, modelOfReviewer?.(agent));
   const families = writingFamilies(authorLines);
-  if (!families) return ['autoría desconocida: no se sabe si quien revisó es otro que quien escribió (trust.mjs authors)'];
+  if (!families) return ['unknown authorship: there is no telling whether the reviewer is someone other than the writer (trust.mjs authors)'];
   return families.flatMap((family) => {
     const others = reviewers.filter((agent) => familyOf(agent) !== family);
-    if (!others.length) return [`ningún revisor de otra familia que ${family} (escribió parte del PR)`];
+    if (!others.length) return [`no reviewer from a family other than ${family} (which wrote part of the PR)`];
     if (others.some((agent) => levelOfAgent(agent) >= needed)) return [];
-    return [`lo escrito por ${family} no tiene revisor en N${needed}: ${others.map((a) => `${a} N${levelOfAgent(a)}`).join(', ')}`];
+    return [`what ${family} wrote has no reviewer at N${needed}: ${others.map((a) => `${a} N${levelOfAgent(a)}`).join(', ')}`];
   });
 }
 
 const criterionKey = (text) => (/^\s*(c\d+)\b/i.exec(text)?.[1] ?? text.trim()).toLowerCase();
 
-/** Un criterio sin cumplir sigue abierto hasta que una pasada posterior lo da por cumplido; no mencionarlo no lo cierra. */
+/** An unmet criterion stays open until a later pass says it is met; not mentioning it does not close it. */
 export function openCriteria(passes) {
   const open = new Map();
   for (const { met = [], unmet = [] } of passes) {
@@ -135,24 +135,24 @@ export function openCriteria(passes) {
 }
 
 function reviewReasons({ reviewed, reviewGap, independence, securityReviewed, openReason, unmet, staleAuthors }) {
-  if (!reviewed) return ['sin revisión registrada: falta pasar /land (trust.mjs record)', openReason].filter(Boolean);
+  if (!reviewed) return ['no recorded review: /land is still to be run (trust.mjs record)', openReason].filter(Boolean);
   return [
     openReason,
-    unmet.length ? `criterio(s) de aceptación sin cumplir, según /land: ${unmet.join('; ')}` : null,
-    staleAuthors ? 'hubo correcciones después de la primera revisión y la autoría es anterior: no se sabe quién las escribió (repite trust.mjs authors)' : null,
+    unmet.length ? `unmet acceptance criteria, according to /land: ${unmet.join('; ')}` : null,
+    staleAuthors ? 'there were fixes after the first review and the authorship is older: there is no telling who wrote them (run trust.mjs authors again)' : null,
     independence,
-    securityReviewed ? null : 'la última revisión no recorrió las áreas de seguridad (trust.mjs record las exige)',
+    securityReviewed ? null : 'the last review did not go through the security areas (trust.mjs record requires them)',
     reviewGap,
   ].filter(Boolean);
 }
 
-/** Decide el juez de Claude y lo confirma uno de otra familia: basta con que uno de los demás esté calibrado. */
+/** Claude's judge decides and one from another family confirms: it is enough for one of the others to be calibrated. */
 function judgeReasons(stats, lang) {
   const isCalibrated = (judge) => levelOf(stats, judge, '*', lang) >= 1;
   const others = JUDGES.filter((judge) => judge !== MAIN_JUDGE);
   return [
-    isCalibrated(MAIN_JUDGE) ? null : `${MAIN_JUDGE} no llega a N1 en ${lang}: la nota del refactor no está calibrada`,
-    others.some(isCalibrated) ? null : `ningún juez de otra familia llega a N1 en ${lang} (${others.join(', ')}): nadie calibrado confirma el refactor`,
+    isCalibrated(MAIN_JUDGE) ? null : `${MAIN_JUDGE} is below N1 in ${lang}: the refactor score is not calibrated`,
+    others.some(isCalibrated) ? null : `no judge from another family reaches N1 in ${lang} (${others.join(', ')}): nobody calibrated confirms the refactor`,
   ].filter(Boolean);
 }
 
@@ -163,24 +163,24 @@ export function evaluateGate({
   const repo = profile.repo;
   const reasons = [];
   reasons.push(...reviewReasons({ reviewed, reviewGap, independence, securityReviewed, openReason, unmet, staleAuthors }));
-  if (profile.alwaysHumanRepo) reasons.push(`repo ${repo} siempre humano (perfil)`);
+  if (profile.alwaysHumanRepo) reasons.push(`repo ${repo} is always human (profile)`);
 
   const sensitive = sensitiveFiles(files, profile.alwaysHuman ?? []);
-  if (sensitive.length) reasons.push(`rutas sensibles: ${sensitive.join(', ')}`);
+  if (sensitive.length) reasons.push(`sensitive paths: ${sensitive.join(', ')}`);
 
   const required = requiredLevelFor(kind);
-  if (!required) reasons.push(`tipo "${kind}" no lo admite ningún nivel`);
+  if (!required) reasons.push(`no level accepts the kind "${kind}"`);
   const rule = POLICY.levels[required ?? 'N1'];
   const ceiling = POLICY.levels.N2;
   if (lines > ceiling.maxDiffLines || countedFiles > ceiling.maxFiles) {
-    reasons.push(`supera el techo duro (${lines} líneas reales, ${countedFiles} archivos; máximo ${ceiling.maxDiffLines}/${ceiling.maxFiles}): partirlo en un stack de PRs por coherencia lógica`);
+    reasons.push(`over the hard ceiling (${lines} real lines, ${countedFiles} files; at most ${ceiling.maxDiffLines}/${ceiling.maxFiles}): split it into a logical stack of PRs`);
   } else {
-    if (lines > rule.maxDiffLines) reasons.push(`diff de ${lines} líneas reales > ${rule.maxDiffLines} (${required ?? 'N1'})`);
-    if (countedFiles > rule.maxFiles) reasons.push(`${countedFiles} archivos > ${rule.maxFiles} (${required ?? 'N1'})`);
+    if (lines > rule.maxDiffLines) reasons.push(`diff of ${lines} real lines > ${rule.maxDiffLines} (${required ?? 'N1'})`);
+    if (countedFiles > rule.maxFiles) reasons.push(`${countedFiles} files > ${rule.maxFiles} (${required ?? 'N1'})`);
   }
 
   const needed = Number((required ?? 'N1').slice(1));
-  if (!reviewers.length) reasons.push('sin revisor de otra familia que el autor');
+  if (!reviewers.length) reasons.push('no reviewer from a family other than the author');
   else reasons.push(...reviewerReasons({ stats, repo, lang, reviewers, authorLines, needed, modelOfReviewer }));
 
   if (kind === 'polish-refactor-tests-intact') {
@@ -192,35 +192,35 @@ export function evaluateGate({
     eligible,
     requiredLevel: required,
     autoMergeEnabled: POLICY.autoMergeEnabled,
-    decision: eligible && POLICY.autoMergeEnabled ? 'auto-merge' : 'humano',
+    decision: eligible && POLICY.autoMergeEnabled ? 'auto-merge' : 'human',
     reasons,
   };
 }
 
 export function verdictText(result, { pr, kind }) {
   const head = result.eligible
-    ? `PR ${pr ?? ''} ELEGIBLE para merge sin revisión humana (${result.requiredLevel}, tipo ${kind}).`
-    : `PR ${pr ?? ''} NO elegible: revisión humana obligatoria.`;
-  const tail = result.eligible && !result.autoMergeEnabled ? 'autoMergeEnabled=false: solo informativo, mergea el dueño.' : '';
+    ? `PR ${pr ?? ''} ELIGIBLE to merge without human review (${result.requiredLevel}, kind ${kind}).`
+    : `PR ${pr ?? ''} NOT eligible: human review required.`;
+  const tail = result.eligible && !result.autoMergeEnabled ? 'autoMergeEnabled=false: for information only, the owner merges.' : '';
   return [head, ...result.reasons.map((r) => `- ${r}`), tail].filter(Boolean).join('\n');
 }
 
 /**
- * Quién revisa. `external` son los proveedores disponibles además de Claude, en orden de preferencia.
- * Va primero quien no escribió nada: con tres familias, el segundo revisor sale de la tercera.
+ * Who reviews. `external` are the providers available besides Claude, in order of preference.
+ * Whoever wrote nothing goes first: with three families, the second reviewer comes from the third.
  */
 export function reviewerPlan({ profile, files, authorLines, external = ['gpt'] }) {
   const when = POLICY.land.secondReviewerWhen;
   const families = writingFamilies(authorLines) ?? [];
   const reasons = [];
-  if (when.includes('sensitive') && (profile.alwaysHumanRepo || sensitiveFiles(files, profile.alwaysHuman ?? []).length)) reasons.push('rutas sensibles');
-  if (when.includes('mixedAuthors') && families.length > 1) reasons.push(`autores mezclados (${families.join(' + ')})`);
+  if (when.includes('sensitive') && (profile.alwaysHumanRepo || sensitiveFiles(files, profile.alwaysHuman ?? []).length)) reasons.push('sensitive paths');
+  if (when.includes('mixedAuthors') && families.length > 1) reasons.push(`mixed authors (${families.join(' + ')})`);
 
   const wrote = (family) => families.includes(family);
   const candidates = ['claude', ...external].sort((a, b) => wrote(a) - wrote(b));
   const wanted = reasons.length ? 2 : 1;
   const chosen = candidates.slice(0, wanted);
-  // Lo de cada autor lo tiene que mirar alguien de otra familia.
+  // Someone from another family has to look at what each author wrote.
   const sameFamily = families.some((author) => chosen.every((family) => family === author));
   return {
     reviewers: chosen.map((family) => `reviewer-${family}`),

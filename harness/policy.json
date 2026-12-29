@@ -1,6 +1,6 @@
 {
   "version": 3.3,
-  "notes": "Política GLOBAL y agnóstica del proyecto. Lo específico de cada repo (rutas sensibles extra, repo siempre humano, comando In Progress, URL de aceptación) va en ~/.local/share/devline-harness/profiles/<servidor>/<dueño>/<repo>.json o en <repo>/.harness.json; profile.mjs lo mezcla con la detección automática. autoMergeEnabled=false: /land solo informa.",
+  "notes": "GLOBAL, project-agnostic policy. What belongs to one repo (extra sensitive paths, always-human repo, In Progress command, acceptance URL) goes in ~/.local/share/devline-harness/profiles/<server>/<owner>/<repo>.json or in <repo>/.harness.json; profile.mjs merges it with the automatic detection. autoMergeEnabled=false: /land only informs.",
   "dataWindowDays": 90,
   "minRepoLabeled": 15,
   "recallConfidenceZ": 1.2816,
@@ -10,7 +10,7 @@
   },
   "precision": {
     "minPerGroup": 5,
-    "notes": "Hallazgos que el dueño debe haber juzgado en cada grupo (atendidos y no atendidos) para dar una cifra de precisión. Sin ellos el informe dice «sin medir»: atendido no significa acertado."
+    "notes": "Findings the owner must have judged in each group (addressed and unaddressed) before giving a precision figure. Without them the report says \"not measured\": addressed does not mean right."
   },
   "escapeWindowDays": 7,
   "escapeMinLines": 3,
@@ -18,33 +18,33 @@
   "forge": {
     "maxIterations": 4,
     "switchStrategyAfter": 2,
-    "notes": "Tope de vueltas de verificación por trabajo. Tras switchStrategyAfter correcciones seguidas sin avance se cambia de estrategia; al llegar a maxIterations se para y se avisa al dueño."
+    "notes": "Limit of check rounds per piece of work. After switchStrategyAfter fixes in a row without progress, the strategy changes; at maxIterations it stops and the owner is told."
   },
   "bite": {
     "max": 8,
     "timeoutSeconds": 300,
-    "notes": "bite.mjs rompe a propósito hasta max líneas nuevas de producción, de una en una, y mira si las pruebas lo notan."
+    "notes": "bite.mjs breaks up to max new production lines on purpose, one at a time, and looks at whether the tests notice."
   },
   "polish": {
     "triggerBelow": 7,
     "candidates": 2,
     "maxRounds": 2,
-    "notes": "Se lanza a mano, desde /land (nota < triggerBelow) o desde el informe de /calibrate. 1 candidato de otro proveedor + 1 Sonnet; 2ª ronda solo si ninguno gana y la base sigue < triggerBelow."
+    "notes": "Started by hand, from /land (score < triggerBelow) or from the /calibrate report. 1 candidate from another provider + 1 from Sonnet; a 2nd round only if none wins and the base is still < triggerBelow."
   },
   "providers": {
     "order": [],
     "exclude": [],
     "retryAfterMinutes": 60,
-    "notes": "A quién se le encarga trabajo además de Claude. order: quién va primero (ids de harness/providers); los que no estén van después, en el orden del harness. Un proveedor experimental solo se usa si está en order. exclude: a quién no usar aunque esté instalado. Al quedarse sin cuota se guarda hasta cuándo en ~/.cache/devline-harness/quota-<id>.json: la hora que informe el proveedor o, si no la dice, retryAfterMinutes. Se borra cuando vuelve a responder."
+    "notes": "Who is given work besides Claude. order: who goes first (ids in harness/providers); those not listed go after, in the harness's order. An experimental provider is only used if it is in order. exclude: who not to use even if installed. When one runs out of quota, ~/.cache/devline-harness/quota-<id>.json keeps until when: the time the provider gives or, if it gives none, retryAfterMinutes. It is deleted when it answers again."
   },
   "push": {
     "maxPerPr": 2,
-    "notes": "Cada push a un PR relanza su CI completo y gasta minutos de GitHub Actions. Push 1: lo abre (/forge o /polish). Push 2: lo deja listo para mergear tras /land, con todas las correcciones, la base del PR (su baseRefName) ya traída en local y las puertas en verde sobre ese commit. Nada en medio: ni para respaldar ni tras cada vuelta. Un tercero se pide al dueño con el motivo. No cuenta el push que solo trae la base después de un merge: se hace en el siguiente PR que se va a mergear y solo si lo necesita, no en toda la pila. Si lleva algo más, cuenta. Editar título o cuerpo (gh pr edit) no cuenta."
+    "notes": "Pushes with changes allowed per PR. The whole rule is in the \"Push\" section of skills/land/SKILL.md."
   },
   "land": {
     "secondReviewerWhen": ["sensitive", "mixedAuthors"],
-    "securityAreas": ["entradas", "permisos", "inyeccion", "secretos", "datos-privados", "red", "archivos", "abuso", "dependencias", "modelos"],
-    "notes": "securityAreas: trust.mjs record rechaza un informe que no responda a todas; qué mirar en cada una está en security.md. El revisor de otra familia que el autor siempre; el segundo solo en estos casos."
+    "securityAreas": ["inputs", "permissions", "injection", "secrets", "private-data", "network", "files", "abuse", "dependencies", "models"],
+    "notes": "securityAreas: trust.mjs record rejects a report that does not answer all of them; what to look at in each one is in security.md. The reviewer from a family other than the author's always runs; the second one only in these cases."
   },
   "levels": {
     "N1": {
@@ -77,7 +77,7 @@
     }
   },
   "blockingEscapeSeverities": ["medium", "high"],
-  "escapesNotes": "Un escape medium o high dentro de windowDays deja al agente en N0 (maxEscapes es 0); los low se cuentan y no bloquean.",
+  "escapesNotes": "A medium or high escape within windowDays leaves the agent at N0 (maxEscapes is 0); low ones are counted and do not block.",
   "alwaysHuman": [
     "**/auth/**",
     "**/oauth/**",

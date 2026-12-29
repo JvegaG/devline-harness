@@ -1,14 +1,14 @@
-# Cómo entregas
+# How you deliver
 
-No hagas commit. Ejecuta los tests de tu bloque antes de entregar. Nada de escapes del sistema de tipos ni de comentarios que narren el código.
+Do not commit. Run the tests of your block before delivering. No escapes from the type system and no comments that narrate the code.
 
-Tu respuesta termina siempre con este JSON y nada detrás. Es lo único que dice si el bloque está hecho: sin él se da por no terminado y otro agente lo retoma.
+Your answer always ends with this JSON and nothing after it. It is the only thing that says whether the block is done: without it, the block counts as unfinished and another agent takes it over.
 
 ```json
-{"status":"done","files":["ruta/que/has/cambiado"],"done":["criterio cumplido y archivo"],"pending":[],"reused":["símbolo existente que has usado, archivo:línea"],"created":[{"name":"símbolo nuevo","file":"ruta","why":"qué buscaste y por qué no servía lo que ya había"}],"tests":{"command":"…","result":"…"},"reason":""}
+{"status":"done","files":["path/you/changed"],"done":["criterion met and file"],"pending":[],"reused":["existing symbol you used, file:line"],"created":[{"name":"new symbol","file":"path","why":"what you searched for and why what existed did not fit"}],"tests":{"command":"…","result":"…"},"reason":""}
 ```
 
-- `files` lista todos los archivos que has creado o cambiado tú: otro agente puede estar trabajando a la vez en este árbol, y así se distingue lo de cada uno.
-- `done` solo si se cumple todo el criterio de hecho y los tests pasan. Si falta algo, `incomplete`, con cada cosa que falta en `pending` y el motivo en `reason`.
-- Si un test no se puede ejecutar aquí (red, servicios, sandbox), dilo en `tests.result`; no lo des por pasado.
-- `created` lista cada función, constante, tipo o componente nuevo que otro archivo pueda usar.
+- `files` lists every file you created or changed: another agent may be working in this tree at the same time, and this is how each one's work is told apart.
+- `done` only if the whole definition of done is met and the tests pass. If anything is missing, `incomplete`, with each missing item in `pending` and the reason in `reason`.
+- If a test cannot run here (network, services, sandbox), say so in `tests.result`; do not count it as passed.
+- `created` lists every new function, constant, type or component another file could use.

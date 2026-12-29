@@ -1,4 +1,4 @@
-/** Fallo de uso: el mensaje llega tal cual a quien llamó, sin traza. */
+/** Usage error: the message reaches the caller as it is, without a stack trace. */
 export class UsageError extends Error {}
 
 export function fail(message) { throw new UsageError(message); }
@@ -20,24 +20,24 @@ export function parseArgs(argv) {
 
 export function required(flags, ...keys) {
   const missing = keys.filter((k) => flags[k] === undefined);
-  if (missing.length) fail(`faltan flags: ${missing.map((k) => `--${k}`).join(' ')}`);
+  if (missing.length) fail(`missing flags: ${missing.map((k) => `--${k}`).join(' ')}`);
 }
 
-/** Un flag sin valor llega como `true`, y guardarlo dejaría un dato vacío en el ledger. */
+/** A flag without a value arrives as `true`, and saving it would leave an empty record in the ledger. */
 export function requiredText(flags, ...keys) {
   required(flags, ...keys);
   const empty = keys.filter((k) => typeof flags[k] !== 'string' || !flags[k].trim());
-  if (empty.length) fail(`sin valor: ${empty.map((k) => `--${k}`).join(' ')} (si el texto empieza por «--», escríbelo como --${empty[0]}=…)`);
+  if (empty.length) fail(`no value for: ${empty.map((k) => `--${k}`).join(' ')} (if the text starts with "--", write it as --${empty[0]}=…)`);
 }
 
 export function oneOf(name, value, allowed) {
-  if (!allowed.includes(value)) fail(`${name} debe ser uno de: ${allowed.join(', ')} (llegó «${value}»)`);
+  if (!allowed.includes(value)) fail(`${name} must be one of: ${allowed.join(', ')} (got "${value}")`);
   return value;
 }
 
 export function numberOf(name, value) {
   const number = value === '' || value === true ? NaN : Number(value);
-  if (!Number.isFinite(number)) fail(`${name} debe ser un número (llegó «${value}»)`);
+  if (!Number.isFinite(number)) fail(`${name} must be a number (got "${value}")`);
   return number;
 }
 
