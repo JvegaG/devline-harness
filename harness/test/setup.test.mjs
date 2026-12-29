@@ -161,22 +161,33 @@ test('install.sh --guards and --remove-guards do only that', () => {
   assert.equal(existsSync(join(cli.home, '.claude', 'skills')), false);
 });
 
+/** Everything under the user folder: a half install would leave links or a data folder. */
+const everything = () => readdirSync(cli.home, { recursive: true }).sort();
+
 test('install.sh --help shows the options and installs nothing', () => {
+  const before = everything();
   for (const option of ['--help', '-h']) {
     const { status, stdout } = install(option);
     assert.equal(status, 0);
     for (const name of ['--guards', '--remove-guards', 'merge, secrets, discard']) assert.ok(stdout.includes(name), name);
-    assert.equal(existsSync(settings), false);
   }
+  assert.deepEqual(everything(), before);
 });
 
-test('install.sh: an option it does not know installs nothing, so nobody believes they have guards', () => {
-  for (const option of ['--guards=merge', '--uninstall', 'merge']) {
-    const { status, stderr } = install(option);
-    assert.equal(status, 1);
-    assert.ok(stderr.includes(`Unknown option: ${option}`));
-    assert.equal(existsSync(settings), false);
+test('install.sh: what it does not know installs nothing, so nobody believes they have guards', () => {
+  const before = everything();
+  for (const options of [['--guards=merge'], ['--uninstall'], ['install'], [''], ['', '--uninstall'], ['--help', '--uninstall']]) {
+    const { status, stderr } = install(...options);
+    assert.equal(status, 1, options.join(' '));
+    assert.ok(stderr.includes(`Unknown option: '${options.at(options[0] === '--help' ? 1 : 0)}'`), stderr);
   }
+  assert.deepEqual(everything(), before);
+});
+
+test('install.sh: the help and the rejection do not need a user folder', () => {
+  delete cli.env.HOME;
+  assert.equal(install('--help').status, 0);
+  assert.match(install('--uninstall').stderr, /Unknown option/);
 });
 
 test('install.sh: a broken settings.json is not overwritten', () => {

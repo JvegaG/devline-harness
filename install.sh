@@ -4,17 +4,6 @@
 # It is safe to repeat. The options are in `usage`.
 set -euo pipefail
 
-src="$(cd "$(dirname "$0")" && pwd -P)"
-dest="$HOME/.claude"
-stamp="$(date +%Y%m%d-%H%M%S)"
-ok() { printf '  ✓ %s\n' "$1"; }
-warn() { printf '  ⚠ %s\n' "$1"; }
-
-if [ "$src" = "$(cd "$dest" 2>/dev/null && pwd -P)" ]; then
-  echo "The clone cannot be ~/.claude: clone it into another folder and run install.sh again from there." >&2
-  exit 1
-fi
-
 usage() {
   cat <<'TEXT'
 Usage: bash install.sh [option]
@@ -27,12 +16,29 @@ Usage: bash install.sh [option]
 TEXT
 }
 
-case "${1:-}" in
-  '') ;;
-  -h|--help) usage; exit 0 ;;
+# Before looking at the machine: a doubt about the options must not depend on it, nor install anything.
+unknown() { echo "Unknown option: '$1'. Nothing was installed." >&2; usage >&2; exit 1; }
+action="${1-install}"
+case "$action" in
+  --guards | --remove-guards) ;;
+  -h | --help) [ $# -eq 1 ] || unknown "$2"; usage; exit 0 ;;
+  *) [ $# -eq 0 ] || unknown "$1" ;;
+esac
+
+src="$(cd "$(dirname "$0")" && pwd -P)"
+dest="$HOME/.claude"
+stamp="$(date +%Y%m%d-%H%M%S)"
+ok() { printf '  ✓ %s\n' "$1"; }
+warn() { printf '  ⚠ %s\n' "$1"; }
+
+if [ "$src" = "$(cd "$dest" 2>/dev/null && pwd -P)" ]; then
+  echo "The clone cannot be ~/.claude: clone it into another folder and run install.sh again from there." >&2
+  exit 1
+fi
+
+case "$action" in
   --guards) shift; exec node "$src/harness/bin/setup.mjs" guards "$dest/settings.json" "$@" ;;
   --remove-guards) shift; exec node "$src/harness/bin/setup.mjs" guards "$dest/settings.json" --remove "$@" ;;
-  *) echo "Unknown option: $1. Nothing was installed." >&2; usage >&2; exit 1 ;;
 esac
 
 # Claude orchestrates and is the only one required: without it nobody can use the skills.
