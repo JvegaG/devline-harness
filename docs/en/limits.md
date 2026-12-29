@@ -19,7 +19,7 @@ The harness is made of the first two. **It is not a barrier**: it protects you f
 | Hook on the tests | When Claude or one of its agents edits a file | Changing a frozen acceptance test, or any test during `/polish` | A change made with a shell command or by another provider |
 | `trust.mjs checks`, `close` and `preflight` | When the work is checked, closed and published | The same, whoever did it and however they did it, because they compare with the commit | The configuration that decides how the tests run. The review looks at it |
 | Hook when finishing | When Claude is about to stop | Saying "finished" with code that has not passed the checks | The fourth time in a row: it lets Claude stop and warns you |
-| `trust.mjs preflight` | Before publishing | Nothing by itself: it warns about secrets, size and repeated code, and Claude has to act on it | A secret with a shape it does not know |
+| `trust.mjs preflight` | Before publishing | Nothing by itself: it warns about secrets, size and repeated code, and Claude has to act on it | A secret with a shape it does not know, or inside a binary file: those it only names |
 | `trust.mjs record` | When a review arrives | A report without the ten security areas, with too many comments of taste, or that calls old a line of this pull request | A bug the reviewer did not see |
 | Optional guards | On every command of every session | Merging, opening secrets or discarding work, depending on what you chose | A script that does the same under another name |
 

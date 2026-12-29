@@ -19,7 +19,7 @@ El harness está hecho de las dos primeras. **No es una barrera**: te protege de
 | Hook sobre las pruebas | Cuando Claude o uno de sus agentes edita un archivo | Cambiar una prueba de aceptación bloqueada, o cualquier prueba durante `/polish` | Un cambio hecho con un comando de terminal o por otro proveedor |
 | `trust.mjs checks`, `close` y `preflight` | Al comprobar, cerrar y publicar el trabajo | Lo mismo, lo haga quien lo haga y como lo haga, porque comparan con el commit | La configuración que decide cómo se ejecutan las pruebas. La mira la revisión |
 | Hook al terminar | Cuando Claude va a parar | Decir «terminado» con código que no ha pasado las comprobaciones | La cuarta vez seguida: deja parar a Claude y te avisa |
-| `trust.mjs preflight` | Antes de publicar | Nada por sí mismo: avisa de secretos, tamaño y código repetido, y Claude tiene que actuar | Un secreto con una forma que no conoce |
+| `trust.mjs preflight` | Antes de publicar | Nada por sí mismo: avisa de secretos, tamaño y código repetido, y Claude tiene que actuar | Un secreto con una forma que no conoce, o dentro de un archivo binario: esos solo los nombra |
 | `trust.mjs record` | Cuando llega una revisión | Un informe sin las diez áreas de seguridad, con demasiados comentarios de gusto o que llame antigua a una línea de este pull request | Un fallo que el revisor no vio |
 | Bloqueos opcionales | En cada comando de cada sesión | Mergear, abrir secretos o descartar trabajo, según lo que elegiste | Un script que haga lo mismo con otro nombre |
 
