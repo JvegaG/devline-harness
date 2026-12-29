@@ -22,7 +22,7 @@ git clone https://github.com/JvegaG/devline-harness ~/devline-harness
 bash ~/devline-harness/install.sh
 ```
 
-No lo clones en `~/.claude`: el instalador enlaza desde ahí a tu clon. Para actualizar, haz `git pull` en el clon. Repite el instalador si pide algo nuevo.
+No lo clones en `~/.claude`: el instalador enlaza desde ahí a tu clon. Para actualizar, haz `git pull` en el clon y repite el instalador: no pasa nada por repetirlo, y añade los hooks que antes no existían.
 
 ### Bloqueos opcionales
 

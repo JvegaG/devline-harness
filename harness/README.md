@@ -9,6 +9,7 @@ It works the same for any repo: web, API, mobile, desktop, CLI, library, infra, 
 - `bin/agent.sh <provider>`: asks it to write (`write`), review a PR (`review`) or only read (`read`). Exits with 0 only if it confirmed that it finished; otherwise it says why, which files it left, what is missing and who can continue. The state stays in `.harness-out/<label>.delivery.json` and the lack of quota in `~/.cache/devline-harness/quota-<provider>.json`.
 - `bin/trust.mjs`: all the commands (it lists them when called without arguments). The logic is in `bin/lib/` and the commands in `bin/commands/`:
   - `forge.mjs`: `preflight` (size, secrets and duplicates before publishing), `iter` (round N of M), `delivery` and `resume` (what was really finished), `quota` (who can be given work).
+  - `run-checks.mjs`: `open`, `freeze` and `unfreeze` (the acceptance tests), `checks` (runs the gates and saves on which code they passed), `pause` and `close`.
   - `review.mjs`: `reviewers`, `authors`, `verdict` (what is still open, who reviewed whom, security, size and level), `pushes`.
   - `findings.mjs`: `record` (the reviewer's whole report, or nothing if it is incomplete), `defer`/`resolve` (fixed in another PR), `label`, `dismiss`, `pending`, `show`, `escape`.
   - `measure.mjs`: `sweep` (closing after the merge) and `report` (how far to trust each model).
