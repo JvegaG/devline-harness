@@ -1,5 +1,6 @@
 import { POLICY } from './ledger.mjs';
 import { withCurrentArea } from './security-areas.mjs';
+import { finalScore } from './rubric-score.mjs';
 import { SEVERITIES, STYLE } from './vocabulary.mjs';
 
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
@@ -36,7 +37,7 @@ function securityProblems(rows) {
 }
 
 function qualityProblems(rows) {
-  return rows.map((row, index) => (isText(row.module) && Number.isFinite(row.final) ? null : `quality[${index}]: no module or no score`));
+  return rows.map((row, index) => (isText(row.module) && Number.isFinite(finalScore(row)) ? null : `quality[${index}]: no module, or a dimension without its score from 0 to 10`));
 }
 
 function previousProblems(rows = []) {
