@@ -15,7 +15,7 @@ function requireRealPlace({ file, line }, { git, sha }) {
 }
 
 /** Each file the PR changes, with the name it had in the base; `null` if it is new. */
-function changedFiles(git, before, sha) {
+function namesInBase(git, before, sha) {
   const parts = git('diff', '-M', '--no-relative', '--name-status', '-z', before, sha).split('\0');
   const files = new Map();
   for (let i = 0; i < parts.length - 1;) {
@@ -47,7 +47,7 @@ export function checkPreExisting(rows, { dir, base, sha, exec }) {
   const before = git('merge-base', baseRef(base, { dir, exec }), sha).trim();
   if (before === sha) fail(`--base ${base} already contains ${sha.slice(0, 8)}, so nothing would be from this PR: use the base of the PR`);
   for (const row of rows) requireRealPlace(row, { git, sha });
-  const changed = changedFiles(git, before, sha);
+  const changed = namesInBase(git, before, sha);
   const own = rows.filter((row) => writtenByPr(row, { git, before, sha, changed }));
   if (own.length) fail(`preExisting has lines this PR wrote, they go in findings: ${own.map(at).join(', ')}`);
   return rows.map(({ severity, file, line, title, why, category = null, area = null }) => ({ severity, file, line, title, why, category, area, touched: changed.has(file) }));
