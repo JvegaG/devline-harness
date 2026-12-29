@@ -38,6 +38,6 @@ export function publishedBy({ dir, base, exec }) {
   return { added, files: [...new Set(files)] };
 }
 
-export function diffAgainst({ dir, base, exec, paths = [] }) {
-  return changedLines(exec('git', ['-c', 'core.quotePath=false', 'diff', ...PATCH, `${base}...HEAD`, ...(paths.length ? ['--', ...paths] : [])], dir));
+export function diffAgainst({ dir, base, exec, head = 'HEAD', paths = [] }) {
+  return changedLines(exec('git', ['-c', 'core.quotePath=false', 'diff', ...PATCH, `${base}...${head}`, ...(paths.length ? ['--', ...paths] : [])], dir));
 }

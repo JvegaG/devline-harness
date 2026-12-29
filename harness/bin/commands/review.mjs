@@ -3,10 +3,11 @@ import { csv, fail, numberOf, required, requiredText } from '../lib/args.mjs';
 import { knownFailuresText, openFindings, openFindingsReason } from '../lib/deferral.mjs';
 import { authorLinesByFamily, evaluateGate, hasStaleAuthors, independenceReason, parseNumstat, reviewPasses, reviewerPlan, verdictText, openCriteria } from '../lib/gate.mjs';
 import { runCommand } from '../lib/exec.mjs';
-import { POLICY, append, readEvents } from '../lib/ledger.mjs';
+import { POLICY, append, readEvents, samePr } from '../lib/ledger.mjs';
 import { countPushes, isCommitHash, pendingPush, pushBudget, pushHistory, readPullRequest, reviewGap } from '../lib/pull-request.mjs';
 import { availableProviders, externalProviders } from '../lib/provider-choice.mjs';
 import { providerStatus } from '../lib/quota.mjs';
+import { reviewRules, reviewRulesText } from '../lib/review-rules.mjs';
 import { latestQuality } from '../lib/runs.mjs';
 import { computeStats } from '../lib/stats.mjs';
 import { FAMILIES, modelOf, reviewerOf } from '../lib/vocabulary.mjs';
@@ -40,6 +41,7 @@ function gateInput(flags) {
   return {
     size,
     known: flags.pr ? knownFailuresText(events, profile.repo, flags.pr) : '',
+    old: flags.pr ? preExistingText(events, profile.repo, flags.pr) : '',
     input: {
       profile, lang: flags.lang, kind: flags.kind, files, reviewers, authorLines, stats: computeStats(events).stats,
       reviewed: passes.length > 0,
@@ -67,6 +69,13 @@ function missingText(plan) {
     .map(({ provider, status }) => `${provider.name}: ${status.reason}`);
   const same = plan.sameFamily ? ' Claude will review what Claude wrote: Opus with a clean context, and record --same-family. The verdict will say so.' : '';
   return `${why.join('; ') || 'No other providers are configured'}. ${plan.sameFamily ? 'A reviewer from another family is missing.' : 'The second reviewer is missing.'}${same}`;
+}
+
+/** Failures that were there before the PR: they do not count against it, but the owner should not find out from someone else. */
+function preExistingText(events, repo, pr) {
+  const rows = new Map(events.filter((e) => e.type === 'pre-existing' && samePr(e, repo, pr) && e.severity !== 'low').map((e) => [`${e.file} ${e.title}`, e]));
+  if (!rows.size) return '';
+  return ['Already there before this PR, so they do not count against it:', ...[...rows.values()].map((e) => `- ${e.severity} ${e.file}:${e.line} ${e.title}`)].join('\n');
 }
 
 export const reviewCommands = {
@@ -113,11 +122,18 @@ export const reviewCommands = {
     console.log(score < POLICY.polish.triggerBelow ? `score ${score} (${flags.rater}) < ${POLICY.polish.triggerBelow}: recommend /polish <branch> ${flags.module}` : 'score recorded');
   },
 
+  /** The repo's own review rules, always from its main branch. */
+  'review-rules'({ flags }) {
+    requiredText(flags, 'dir');
+    console.log(reviewRulesText(reviewRules({ dir: flags.dir, exec: runCommand, fallback: loadProfile(flags.dir).ticket.branchFrom })));
+  },
+
   verdict({ flags }) {
-    const { input, size, known } = gateInput(flags);
+    const { input, size, known, old } = gateInput(flags);
     const result = evaluateGate(input);
     if (flags.json) return console.log(JSON.stringify({ ...result, knownFailures: known ? known.split('\n') : [] }, null, 2));
     console.log(verdictText(result, { pr: flags.pr, kind: flags.kind }));
+    if (old) console.log(old);
     if (known) console.log(known);
     if (size) console.log(`Size: ${size.lines} real lines in ${size.files} files (raw: ${size.rawLines} in ${size.rawFiles}; tests, lockfiles, generated code, data and docs do not count).\n${sourceText(size.source)}`);
   },
