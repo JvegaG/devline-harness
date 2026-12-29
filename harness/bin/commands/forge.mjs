@@ -82,7 +82,7 @@ export const forgeCommands = {
   cost({ flags }) {
     requiredText(flags, 'harness', 'run', 'repo');
     append({ type: 'cost', harness: flags.harness, run: flags.run, repo: flags.repo,
-      claudeTokens: numberOf('--claude-tokens', flags['claude-tokens'] ?? 0), gptCalls: numberOf('--gpt-calls', flags['gpt-calls'] ?? 0),
+      claudeTokens: numberOf('--claude-tokens', flags['claude-tokens'] ?? 0), externalCalls: numberOf('--external-calls', flags['external-calls'] ?? 0),
       outcome: flags.outcome ?? null });
     console.log('coste registrado');
   },

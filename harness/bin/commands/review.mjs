@@ -5,7 +5,7 @@ import { authorLinesByFamily, evaluateGate, hasStaleAuthors, independenceReason,
 import { runCommand } from '../lib/exec.mjs';
 import { POLICY, append, readEvents } from '../lib/ledger.mjs';
 import { countPushes, isCommitHash, pendingPush, pushBudget, pushHistory, readPullRequest, reviewGap } from '../lib/pull-request.mjs';
-import { providerOf } from '../lib/providers.mjs';
+import { availableProviders, externalProviders } from '../lib/provider-choice.mjs';
 import { providerStatus } from '../lib/quota.mjs';
 import { latestQuality } from '../lib/runs.mjs';
 import { computeStats } from '../lib/stats.mjs';
@@ -55,9 +55,13 @@ function gateInput(flags) {
   };
 }
 
-function gptMissingText({ plan, gpt }) {
+/** Por qué no hay un revisor de otra familia, proveedor a proveedor, y qué se hace entonces. */
+function missingText(plan) {
+  const why = externalProviders().map((provider) => ({ provider, status: providerStatus(provider) }))
+    .filter(({ status }) => !status.available)
+    .map(({ provider, status }) => `${provider.name}: ${status.reason}`);
   const same = plan.sameFamily ? ' Revisará Claude lo que escribió Claude: Opus con contexto limpio, y record --same-family. El veredicto lo dirá.' : '';
-  return `${gpt.reason}: sin reviewer-gpt.${same}`;
+  return `${why.join('; ') || 'No hay más proveedores configurados'}. ${plan.sameFamily ? 'Falta un revisor de otra familia.' : 'Falta el segundo revisor.'}${same}`;
 }
 
 export const reviewCommands = {
@@ -71,13 +75,12 @@ export const reviewCommands = {
 
   reviewers({ flags }) {
     const { profile, events, size, authorLines, files } = changeContext(flags);
-    const gpt = providerStatus(providerOf('gpt'));
-    const plan = reviewerPlan({ profile, files, authorLines, gptAvailable: gpt.available });
+    const plan = reviewerPlan({ profile, files, authorLines, external: availableProviders().map(({ id }) => id) });
     const why = plan.reasons.length ? `segundo revisor por: ${plan.reasons.join(', ')}` : 'un revisor basta (sin rutas sensibles ni autores mezclados)';
     console.log([
       plan.reviewers.join(','),
       `${why}${plan.author ? '' : authorLines ? '' : '; autoría desconocida: regístrala con trust.mjs authors antes de revisar'}`,
-      plan.gptMissing ? gptMissingText({ plan, gpt }) : null,
+      plan.incomplete ? missingText(plan) : null,
       size ? sourceText(size.source) : null,
       flags.pr ? knownFailuresText(events, profile.repo, flags.pr) : null,
     ].filter(Boolean).join('\n'));

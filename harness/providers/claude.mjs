@@ -6,5 +6,7 @@ export default {
   rank: 0,
   modelPattern: /^claude-(?:opus|sonnet|haiku|fable)-\d[\w.-]*$/,
   required: true,
+  // Sus votos se guardan como `judge-opus` desde antes de que hubiera más proveedores.
+  judge: 'opus',
   install: 'https://code.claude.com/docs',
 };

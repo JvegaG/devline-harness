@@ -29,7 +29,7 @@
     "triggerBelow": 7,
     "candidates": 2,
     "maxRounds": 2,
-    "notes": "Se lanza a mano, desde /land (nota < triggerBelow) o desde el informe de /calibrate. 1 GPT + 1 Sonnet; 2ª ronda solo si ninguno gana y la base sigue < triggerBelow."
+    "notes": "Se lanza a mano, desde /land (nota < triggerBelow) o desde el informe de /calibrate. 1 candidato de otro proveedor + 1 Sonnet; 2ª ronda solo si ninguno gana y la base sigue < triggerBelow."
   },
   "providers": {
     "order": [],

@@ -1,5 +1,5 @@
 import { DAY, POLICY } from './ledger.mjs';
-import { JUDGES } from './vocabulary.mjs';
+import { isJudge } from './vocabulary.mjs';
 
 const POOLED = '*';
 const LEVELS = ['N1', 'N2'];
@@ -36,7 +36,7 @@ export function resolveLabels(events) {
 
 function emptyStats({ agent, model, repo, lang, current }) {
   return {
-    agent, model, repo, lang, current, role: JUDGES.includes(agent) ? 'judge' : 'reviewer',
+    agent, model, repo, lang, current, role: isJudge(agent) ? 'judge' : 'reviewer',
     findings: 0, humanLabeled: 0, valid: 0, false: 0, style: 0, sameFamilyFindings: 0,
     groups: Object.fromEntries(GROUPS.map((name) => [name, { findings: 0, judged: 0, valid: 0 }])),
     seeded: 0, found: 0, seededHigh: 0, foundHigh: 0, escapes: [], judgePairs: [],
