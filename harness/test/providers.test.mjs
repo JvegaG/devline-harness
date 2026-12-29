@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { QUOTA_SPENT } from '../bin/lib/quota-words.mjs';
 import { BIN, clean, createCli, createRepo, reviewReport } from './helpers.mjs';
 
 const DONE = { status: 'done', files: ['nuevo.ts'], done: ['a'], pending: [], tests: { command: 'node --test', result: '3 en verde' } };
@@ -74,7 +75,7 @@ test('sin cuota pasa al siguiente disponible y, si no queda ninguno, a Claude', 
 test('el usuario fija el orden y a quién no usar', () => {
   addProvider('uno', answer(DONE), { rank: 2 });
   addProvider('dos', answer(DONE), { rank: 3 });
-  writeFileSync(join(providersDir(), '..', 'policy.json'), JSON.stringify({ providers: { order: ['dos'], exclude: ['gpt'] } }));
+  writeFileSync(join(providersDir(), '..', 'policy.json'), JSON.stringify({ providers: { order: ['dos'], exclude: ['gpt', 'gemini', 'grok'] } }));
   const { stdout } = cli.trust('quota');
   assert.match(stdout, /^Escribe primero: dos\. Después: uno, claude$/m);
   assert.doesNotMatch(stdout, /gpt/);
@@ -162,7 +163,7 @@ test('una señal corta también lo que lanzó el proveedor, y sale con su códig
 test('un nombre mal escrito en la configuración de proveedores se dice', () => {
   writeFileSync(join(cli.home, 'politica.json'), JSON.stringify({ providers: { exclude: ['gtp'] } }));
   cli.env.HARNESS_POLICY = join(cli.home, 'politica.json');
-  assert.match(cli.trust('quota').stderr, /providers\.exclude: no hay ningún proveedor «gtp» \(hay claude, gpt\)/);
+  assert.match(cli.trust('quota').stderr, /providers\.exclude: no hay ningún proveedor «gtp» \(hay claude, gpt, gemini, grok\)/);
   assert.equal(agent('gpt').status, 1);
 });
 
@@ -181,7 +182,7 @@ test('un proveedor roto o que suplanta a otro para el harness y dice cuál es', 
 });
 
 test('un proveedor que no existe, o Claude, se rechaza sin lanzar nada', () => {
-  assert.match(agent('nadie').stderr, /no hay ningún proveedor «nadie»: claude, gpt/);
+  assert.match(agent('nadie').stderr, /no hay ningún proveedor «nadie»: claude, gpt, gemini, grok/);
   assert.match(agent('claude').stderr, /sus propios agentes/);
   assert.equal(agent('claude').status, 1);
 });
@@ -224,6 +225,98 @@ test('reviewers: sin nadie más, dice por qué falta cada proveedor', () => {
   assert.match(stdout, /GPT: sin cuota hasta 2999.*; Falso falso: falso-cli no está instalado.*Revisará Claude lo que escribió Claude/);
 });
 
+/** El programa de un proveedor del harness: anota cómo lo llamaron y responde. */
+function installProgram(name, script) {
+  writeFileSync(join(cli.home, 'bin', name), `#!/usr/bin/env bash\nprintf '%s\\n' "$@" > ${join(cli.home, 'llamada.txt')}\n${script}\n`, { mode: 0o755 });
+  writeFileSync(join(providersDir(), '..', 'policy.json'), JSON.stringify({ providers: { order: [name], exclude: ['gpt'] } }));
+}
+const calledWith = () => readFileSync(join(cli.home, 'llamada.txt'), 'utf8');
+
+test('gemini: recibe el encargo entero por la entrada estándar y se usa el modelo de cada tarea', () => {
+  installProgram('gemini', `cat > nuevo.ts; ${answer(DONE)}`);
+  assert.match(cli.trust('quota').stdout, /^gemini: disponible \(experimental\)$/m);
+  assert.equal(agent('gemini').status, 0);
+  assert.match(repo.read('nuevo.ts'), /haz el bloque[\s\S]*Cómo entregas/);
+  assert.match(calledWith(), /--model\ngemini-3\.8-flash\n--approval-mode\nyolo\n--output-format/);
+  installProgram('gemini', `cat > /dev/null; ${answer({ findings: [] })}`);
+  assert.equal(agent('gemini', { mode: 'review' }).status, 0);
+  assert.match(calledWith(), /gemini-3\.1-pro-preview\n--approval-mode\nyolo\n--skip-trust/);
+});
+
+test('gemini y grok revisan en una copia, y si tocan el original se sabe', () => {
+  for (const name of ['gemini', 'grok']) {
+    installProgram(name, `echo x > base.ts; ${answer({ findings: [] })}`);
+    const before = repo.read('base.ts');
+    const result = agent(name, { mode: 'review' });
+    assert.equal(result.status, 5, name);
+    assert.match(result.stdout, /solo tenía que leer y cambió .*base\.ts/);
+    assert.equal(repo.read('base.ts'), before);
+  }
+});
+
+test('quien revisa en una copia no carga la configuración de agentes que traiga el repo, y sabe qué falta', () => {
+  const config = ['.gemini/settings.json', 'web/.gemini/settings.json', '.agents/skills/r/SKILL.md', '.grok/config.toml', '.claude/settings.json', '.cursor/hooks.json', '.mcp.json', '.env', 'web/.env.local'];
+  for (const file of [...config, '.env.example', 'src/gemini.ts']) repo.write(file, 'x\n');
+  repo.git('add', '-Af');
+  // Un submódulo es una carpeta en la copia.
+  repo.git('update-index', '--add', '--cacheinfo', `160000,${repo.git('rev-parse', 'HEAD').trim()},lib/.gemini`);
+  repo.git('commit', '-qm', 'configuración');
+  const look = `find . -path ./.git -prune -o -type f -print > ${join(cli.home, 'visto.txt')}`;
+  for (const [name, order] of [['gemini', 'cat'], ['grok', `cat "$(sed 's/^Lee entero el archivo //; s/ y haz el encargo.*//' <<< "\${@: -1}")"`]]) {
+    installProgram(name, `${order} > ${join(cli.home, 'encargo.txt')}; ${look}; ${answer({ findings: [] })}`);
+    assert.equal(agent(name, { mode: 'review' }).status, 0, name);
+    const seen = readFileSync(join(cli.home, 'visto.txt'), 'utf8').trim().split('\n').sort();
+    assert.deepEqual(seen.filter((path) => /\/\.|gemini/.test(path)), ['./.env.example', './src/gemini.ts'], name);
+    const request = readFileSync(join(cli.home, 'encargo.txt'), 'utf8');
+    for (const path of config) assert.ok(request.includes(JSON.stringify(path)), `${name}: ${path}`);
+    assert.doesNotMatch(request, /\.env\.example/);
+  }
+});
+
+test('se distingue quedarse sin cuota de otros límites y de los archivos que hablan de ella', () => {
+  const spent = ['429 RESOURCE_EXHAUSTED', 'rate_limit_exceeded', 'rate_limit_error', 'insufficient_quota', '{"code": 429}', 'HTTP/1.1 429', 'Usage limit hit',
+    'You exceeded your current quota', 'You have exhausted your capacity on this model', 'Quota exceeded for metric', 'out of credits', 'Too Many Requests', 'status: 429'];
+  const other = ['memory limit exceeded', 'File size limit exceeded', 'test exceeded the 5000 ms time limit', 'Reached max session turns limit', 'disk quota exceeded',
+    'src/quota.ts(3,1): error TS2322', 'src/rate-limit.ts failed', 'port 4290 in use', 'error 4291', 'prohibited quotation'];
+  assert.deepEqual(spent.filter((line) => !QUOTA_SPENT.test(line)), []);
+  assert.deepEqual(other.filter((line) => QUOTA_SPENT.test(line)), []);
+});
+
+test('un proveedor experimental no trabaja hasta que el usuario lo pone en su orden, y al revisar se avisa', () => {
+  installProgram('gemini', `cat > nuevo.ts; ${answer(DONE)}`);
+  const reviewers = () => cli.trust('reviewers', '--dir', repo.dir, '--files', 'src/a.ts', '--author-lines', 'claude=9').stdout;
+  assert.match(reviewers(), /^reviewer-gemini\n[\s\S]*⚠ reviewer-gemini es experimental/);
+  writeFileSync(join(providersDir(), '..', 'policy.json'), JSON.stringify({ providers: { exclude: ['gpt'] } }));
+  assert.match(reviewers(), /^reviewer-claude\n/);
+  assert.match(cli.trust('quota').stdout, /^gemini: experimental, apagado.*\nSolo Claude/m);
+  const result = agent('gemini');
+  assert.equal(result.status, 4);
+  assert.match(result.stdout, /es experimental: para usarlo/);
+});
+
+test('grok: lee el encargo del archivo que se le indica, y al revisar lleva además su perfil de solo lectura', () => {
+  installProgram('grok', `for last; do :; done; file=$(sed 's/^Lee entero el archivo //; s/ y haz el encargo.*//' <<< "$last"); cp "$file" nuevo.ts; ${answer(DONE)}`);
+  assert.equal(agent('grok').status, 0);
+  assert.match(repo.read('nuevo.ts'), /haz el bloque[\s\S]*Cómo entregas/);
+  assert.match(calledWith(), /--sandbox\nworkspace\n/);
+  installProgram('grok', answer({ findings: [] }));
+  assert.equal(agent('grok', { mode: 'review' }).status, 0);
+  assert.match(calledWith(), /--model\ngrok-4\.7\n--effort\nlow\n--sandbox\nread-only\n/);
+});
+
+test('hablar de cuotas en un trabajo que sale bien no es quedarse sin cuota; fallar por ella sí', () => {
+  installProgram('gemini', `cat > nuevo.ts; echo "El cliente reintenta con 429 y quota"; ${answer(DONE)}`);
+  assert.equal(agent('gemini').status, 0);
+  installProgram('gemini', 'cat > /dev/null; echo "Error: 429 RESOURCE_EXHAUSTED" >&2; exit 1');
+  const result = agent('gemini');
+  assert.equal(result.status, 4);
+  assert.match(result.stdout, /^SIN CUOTA$/m);
+  assert.match(cli.trust('quota').stdout, /^gemini: sin cuota hasta /m);
+  cli.trust('quota', '--clear');
+  installProgram('gemini', 'cat > /dev/null; echo "src/quota.ts(3,1): error TS2322"; echo "Error: input invalid" >&2; exit 42');
+  assert.equal(agent('gemini').status, 7);
+});
+
 test('si matan a quien lo lanzó, no se da por cortado a un proveedor que sigue escribiendo', async () => {
   addProvider('falso', 'cat > /dev/null; echo x > empezado; sleep 30');
   const child = spawn('bash', [join(BIN, 'agent.sh'), 'falso', 'b1', repo.dir, 'write', 'low', cli.file('encargo.md', 'x')], { env: cli.env, stdio: 'ignore', detached: true });
@@ -235,7 +328,10 @@ test('si matan a quien lo lanzó, no se da por cortado a un proveedor que sigue 
   assert.match(state(), /running/);
   process.kill(-JSON.parse(readFileSync(join(repo.dir, '.harness-out', 'b1.delivery.json'), 'utf8')).providerPid, 'SIGKILL');
   await sleep(200);
-  assert.match(state(), /se cortó/);
+  assert.match(state(), /se cortó(?!; solo)/);
+  const file = join(repo.dir, '.harness-out', 'b1.delivery.json');
+  writeFileSync(file, readFileSync(file, 'utf8').replace('"write"', '"review"'));
+  assert.match(state(), /se cortó; solo tenía que leer y no se pudo comprobar/);
 });
 
 test('una llamada que no llega a lanzarse tampoco deja viva la entrega anterior', () => {
@@ -276,13 +372,25 @@ test('lo ignorado en info/exclude y el seguimiento de ramas no cuentan como camb
   assert.equal(review(`mkdir dist; echo x > dist/a.js; git -C ${repo.dir} config branch.otra.merge refs/heads/otra`), 0);
   repo.git('config', 'extensions.worktreeConfig', 'true');
   assert.equal(review(`git -C ${repo.dir} config --worktree core.fsmonitor malo`), 5);
+  assert.equal(review(`echo 'src/' >> ${repo.dir}/.git/info/exclude`), 5);
+  assert.equal(review(`echo '* -diff' > ${repo.dir}/.git/info/attributes`), 5);
+});
+
+test('desde un worktree enlazado también se ve lo que cambia en la carpeta principal', () => {
+  repo.git('config', 'extensions.worktreeConfig', 'true');
+  const linked = join(cli.home, 'enlazado');
+  repo.git('worktree', 'add', '-q', '--detach', linked);
+  for (const script of [`git -C ${repo.dir} config --worktree core.fsmonitor malo`, `echo 'src/' >> ${repo.dir}/.git/info/exclude`, `echo '* -diff' > ${repo.dir}/.git/info/attributes`]) {
+    addProvider('falso', `cat > /dev/null; ${script}; ${answer({ findings: [] })}`);
+    assert.equal(cli.run('agent.sh', 'falso', 'b1', linked, 'review', 'low', cli.file('encargo.md', 'x')).status, 5, script);
+  }
 });
 
 test('el juez principal es el de Claude aunque otro proveedor vaya antes', () => {
   addProvider('falso', '', { rank: -1 });
   const { stdout } = cli.trust('verdict', '--dir', repo.dir, '--files', 'src/a.ts', '--lines', '9', '--reviewers', 'reviewer-claude', '--lang', 'ts', '--kind', 'polish-refactor-tests-intact', '--author-lines', 'gpt=9');
   assert.match(stdout, /judge-opus no llega a N1/);
-  assert.match(stdout, /ningún juez de otra familia llega a N1 en ts \(judge-falso, judge-gpt\)/);
+  assert.match(stdout, /ningún juez de otra familia llega a N1 en ts \(judge-falso, judge-gpt/);
 });
 
 test('reviewers: si el que falta es el segundo, no dice que falte otra familia', () => {

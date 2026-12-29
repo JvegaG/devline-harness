@@ -153,7 +153,7 @@ test('resume: solo da por hecho lo que GPT confirmó; lo demás lo termina Claud
   writeFileSync(join(repo.dir, '.harness-out/forge-r.json'), JSON.stringify({
     phase: 'build', round: 1, maxIterations: 4,
     blocks: [
-      { id: 'A', status: 'done' }, { id: 'J', status: 'done', writer: 'gpt', label: 'b' }, { id: 'K', status: 'done', writer: 'gpt', label: 'nunca' }, { id: 'L', status: 'done', writer: 'GPT' }, { id: 'M', status: 'delivered' }, { id: 'N', status: 'done', writer: 'gpt-6.2-sol' }, { id: 'O', status: 'done', writer: 'retirado', label: 'x' }, { id: 'P', status: 'done', writer: 'implementer' }, { id: 'Q', status: 'done', writer: 'gpt+sonnet' }, { id: 'R', status: 'done', writer: 'claude-opus-5-6' }, { id: 'S', status: 'done', writer: 'Fable' }, running('B', { writer: 'gpt', label: 'b' }), running('C', { writer: 'gpt', label: 'c' }), running('D', { writer: 'gpt', label: 'd' }),
+      { id: 'A', status: 'done' }, { id: 'J', status: 'done', writer: 'gpt', label: 'b' }, { id: 'K', status: 'done', writer: 'gpt', label: 'nunca' }, { id: 'L', status: 'done', writer: 'GPT' }, { id: 'M', status: 'delivered' }, { id: 'N', status: 'done', writer: 'gpt-6.2-sol' }, { id: 'O', status: 'done', writer: 'retirado', label: 'x' }, { id: 'P', status: 'done', writer: 'implementer' }, { id: 'Q', status: 'done', writer: 'gpt+sonnet' }, { id: 'T', status: 'done', writer: '6.2 - ???' }, { id: 'R', status: 'done', writer: 'claude-opus-5-6' }, { id: 'S', status: 'done', writer: 'implementer (claude-opus-5-6[1m])' }, running('B', { writer: 'gpt', label: 'b' }), running('C', { writer: 'gpt', label: 'c' }), running('D', { writer: 'gpt', label: 'd' }),
       running('E', { writer: 'gpt', label: 'viva' }), running('F', { writer: 'gpt', label: 'cortada' }),
       running('G', { writer: 'gpt', label: 'nunca' }), running('H', { writer: 'implementer' }), { id: 'I', status: 'pending' },
     ],
@@ -165,6 +165,7 @@ test('resume: solo da por hecho lo que GPT confirmó; lo demás lo termina Claud
   assert.match(stdout, /- N: .*no consta/);
   assert.match(stdout, /- O: .*no consta/);
   assert.match(stdout, /- Q: .*no consta/);
+  assert.match(stdout, /- T: .*no consta/);
   assert.match(stdout, /- M: .*«delivered», que no existe/);
   assert.match(stdout, /^Entregados y confirmados.*: B$/m);
   assert.match(stdout, /^Su autor sigue con ellos.*: E$/m);

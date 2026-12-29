@@ -1,4 +1,4 @@
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { fail } from './args.mjs';
@@ -7,10 +7,16 @@ import { changedFingerprint, fingerprint } from './fingerprint.mjs';
 import { changedSince, snapshot } from './snapshot.mjs';
 
 /**
+ * Lo que un agente carga por su cuenta al abrir un repo: configuración, skills, plugins, hooks, servidores y variables.
+ * En el código que se revisa lo pudo escribir cualquiera, y daría órdenes a quien revisa.
+ */
+const AGENT_CONFIG = /(?:^|\/)(?:\.(?:agents|claude|codex|cursor|gemini|grok)|\.mcp\.json|\.env(?:\.(?!(?:example|sample|template)$)[^/]*)?)(?:\/|$)/i;
+
+/**
  * Copia para quien revisa sin garantizar que solo lee, con lo mismo que hay en `dir` aunque no esté en un commit.
  * Tiene su propio `.git`: un worktree comparte ramas, configuración y hooks, y desde él se podrían cambiar los del original.
  */
-export function createDisposableCopy(dir, scratch) {
+export function createDisposableCopy(dir, scratch, { repoConfig } = {}) {
   const tree = snapshot(dir) ?? fail(`git no puede leer ${dir}: quien no garantiza solo lectura no puede revisar ahí`);
   const git = (...args) => runCommand('git', args, dir).trim();
   const root = git('rev-parse', '--show-toplevel');
@@ -19,12 +25,22 @@ export function createDisposableCopy(dir, scratch) {
 
   const copy = createIsolatedRepo({ dir, root, scratch, git });
   runCommand('git', ['checkout', '-q', '--detach', commit], copy);
+  const removed = removeTracked(copy, (path) => AGENT_CONFIG.test(path) || repoConfig?.test(path));
+  const start = snapshot(copy);
 
   const before = fingerprint(root);
   return {
     dir: join(copy, git('rev-parse', '--show-prefix')),
-    changes: () => [...new Set([...(changedSince(copy, tree) ?? ['(git ya no puede leer la copia)']), ...changedFingerprint(before, fingerprint(root))])],
+    removed,
+    changes: () => [...new Set([...(changedSince(copy, start) ?? ['(git ya no puede leer la copia)']), ...changedFingerprint(before, fingerprint(root))])],
   };
+}
+
+/** Los archivos quitados siguen en el commit, para poder leerlos. Un submódulo es una carpeta: de ahí `recursive`. */
+function removeTracked(copy, matches) {
+  const paths = runCommand('git', ['ls-files', '-z'], copy).split('\0').filter((path) => path && matches(path));
+  for (const path of paths) rmSync(join(copy, path), { recursive: true, force: true });
+  return paths;
 }
 
 function createIsolatedRepo({ dir, root, scratch, git }) {

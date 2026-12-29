@@ -51,6 +51,10 @@ process.stdout.write(typeof answers[key] === 'string' ? answers[key] : JSON.stri
   chmodSync(join(bin, 'gh'), 0o755);
   // El CI y quien contribuye no tienen por qué tener Claude Code: aquí solo hace falta que esté.
   writeFileSync(join(bin, 'claude'), '#!/bin/sh\n', { mode: 0o755 });
+  // Quien lanza las pruebas puede tener otros proveedores instalados: aquí solo cuentan los que cada prueba monta.
+  const data = join(home, '.local', 'share', 'devline-harness');
+  mkdirSync(data, { recursive: true });
+  writeFileSync(join(data, 'policy.json'), JSON.stringify({ providers: { exclude: ['gemini', 'grok'] } }));
   const env = { ...process.env, HOME: home, NVM_DIR: join(home, 'sin-nvm'), PATH: `${bin}:${process.env.PATH}`, HARNESS_LEDGER: ledger, HARNESS_CODEX_DIR: join(home, 'codex') };
   delete env.HARNESS_DATA_DIR;
   const call = (cmd, args, options) => spawnSync(cmd, args, { env, encoding: 'utf8', ...options });

@@ -9,12 +9,16 @@ function requireKnown(field, ids) {
   if (unknown.length) fail(`policy.json → providers.${field}: no hay ningún proveedor «${unknown.join('», «')}» (hay ${PROVIDERS.map(({ id }) => id).join(', ')})`);
 }
 
+/** Tener el programa instalado para otra cosa no es querer mandarle el código a quien nadie ha probado aquí. */
+export const isOff = ({ id, experimental }, { order } = POLICY.providers) => Boolean(experimental) && !order.includes(id);
+
 /** Quien puede trabajar además de Claude, en el orden del usuario y después en el del harness. */
-export function externalProviders({ order, exclude } = POLICY.providers) {
+export function externalProviders(settings = POLICY.providers) {
+  const { order, exclude } = settings;
   requireKnown('order', order);
   requireKnown('exclude', exclude);
   const place = ({ id }) => (order.includes(id) ? order.indexOf(id) : order.length);
-  return PROVIDERS.filter(({ id, required }) => !required && !exclude.includes(id)).sort((a, b) => place(a) - place(b));
+  return PROVIDERS.filter((provider) => !provider.required && !exclude.includes(provider.id) && !isOff(provider, settings)).sort((a, b) => place(a) - place(b));
 }
 
 export const availableProviders = (now = Date.now()) => externalProviders().filter((provider) => providerStatus(provider, now).available);

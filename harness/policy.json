@@ -35,7 +35,7 @@
     "order": [],
     "exclude": [],
     "retryAfterMinutes": 60,
-    "notes": "A quién se le encarga trabajo además de Claude. order: quién va primero (ids de harness/providers); los que no estén van después, en el orden del harness. exclude: a quién no usar aunque esté instalado. Al quedarse sin cuota se guarda hasta cuándo en ~/.cache/devline-harness/quota-<id>.json: la hora que informe el proveedor o, si no la dice, retryAfterMinutes. Se borra cuando vuelve a responder."
+    "notes": "A quién se le encarga trabajo además de Claude. order: quién va primero (ids de harness/providers); los que no estén van después, en el orden del harness. Un proveedor experimental solo se usa si está en order. exclude: a quién no usar aunque esté instalado. Al quedarse sin cuota se guarda hasta cuándo en ~/.cache/devline-harness/quota-<id>.json: la hora que informe el proveedor o, si no la dice, retryAfterMinutes. Se borra cuando vuelve a responder."
   },
   "push": {
     "maxPerPr": 2,

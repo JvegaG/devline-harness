@@ -10,8 +10,8 @@ import { loadForgeState, resumePlan } from '../lib/forge-state.mjs';
 import { measureSize, parseNumstat } from '../lib/gate.mjs';
 import { currentDelivery, deliveryText } from '../lib/delivery.mjs';
 import { POLICY, append, readEvents } from '../lib/ledger.mjs';
-import { providerOf } from '../lib/providers.mjs';
-import { externalProviders } from '../lib/provider-choice.mjs';
+import { PROVIDERS, providerOf } from '../lib/providers.mjs';
+import { externalProviders, isOff } from '../lib/provider-choice.mjs';
 import { providerStatus, quotaClear } from '../lib/quota.mjs';
 import { findReuse } from '../lib/reuse.mjs';
 import { budgetText, iterationBudget } from '../lib/runs.mjs';
@@ -123,6 +123,7 @@ export const forgeCommands = {
     }
     const rows = external.map((provider) => ({ provider, status: providerStatus(provider) }));
     for (const { provider, status } of rows) console.log(`${provider.id}: ${status.reason ?? 'disponible'}${provider.experimental ? ' (experimental)' : ''}`);
+    for (const { id } of PROVIDERS.filter((provider) => isOff(provider) && provider.installed())) console.log(`${id}: experimental, apagado (para usarlo, añádalo a providers.order en policy.json)`);
     const ready = rows.filter(({ status }) => status.available).map(({ provider }) => provider.id);
     console.log(ready.length ? `Escribe primero: ${ready[0]}. Después: ${[...ready.slice(1), 'claude'].join(', ')}` : 'Solo Claude: escribe y revisa Claude');
     if (!ready.length) process.exitCode = 4;

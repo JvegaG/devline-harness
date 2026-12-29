@@ -1,0 +1,25 @@
+name: Provider report
+description: You used an experimental provider (Gemini, Grok or your own) with a real account
+labels: [provider]
+body:
+  - type: markdown
+    attributes:
+      value: Remove API keys, private paths and repository names before pasting any output.
+  - type: input
+    id: provider
+    attributes:
+      label: Provider, version of its program and model
+    validations: { required: true }
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: What worked?
+      options:
+        - label: It appears in `trust.mjs quota`
+        - label: "`write`: it finished a small task and `agent.sh` returned 0"
+        - label: "`review`: it returned a report and changed nothing"
+        - label: "Out of quota: `agent.sh` returned 4 and named the next provider"
+  - type: textarea
+    id: output
+    attributes:
+      label: What did not work, or the exact line it prints when it runs out of quota
