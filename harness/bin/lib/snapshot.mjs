@@ -22,8 +22,7 @@ export function snapshot(dir) {
 }
 
 /** Files that changed since the snapshot; `null` if there is nothing to compare with. */
-export function changedSince(dir, tree) {
-  const now = tree && snapshot(dir);
-  if (!now) return null;
-  return execFileSync('git', ['diff', '--name-only', '-z', tree, now], { cwd: dir, encoding: 'utf8' }).split('\0').filter(Boolean);
+export function changedSince(dir, tree, now = tree && snapshot(dir)) {
+  if (!tree || !now) return null;
+  return execFileSync('git', ['diff', '--no-renames', '--name-only', '-z', tree, now], { cwd: dir, encoding: 'utf8' }).split('\0').filter(Boolean);
 }

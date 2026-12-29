@@ -1,11 +1,13 @@
 import { rmSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
 
 import { loadProfile } from '../profile.mjs';
-import { csv, fail, requiredText } from '../lib/args.mjs';
+import { UsageError, csv, fail, requiredText } from '../lib/args.mjs';
 import { runCommand } from '../lib/exec.mjs';
-import { changedAcceptance, freezeFiles, git, gitPaths, inside, missingChecks, readJson, registerRun, runLocation, writeJson } from '../lib/run-record.mjs';
-import { snapshot } from '../lib/snapshot.mjs';
+import { ignoreReports } from '../lib/report-ignore.mjs';
+import { changedAcceptance, currentBranch, currentSession, freezeFiles, git, gitPaths, inside, missingChecks, readJson, registerRun, runLocation, saveRun, writeJson } from '../lib/run-record.mjs';
+import { changedSince, snapshot } from '../lib/snapshot.mjs';
 
 const NO_RUN = 'There is no open run here. Start it with open --run <run>; if its code already exists, add --manual "<how each criterion is checked>"';
 const now = () => new Date().toISOString();
@@ -29,15 +31,16 @@ function changedFromBase(dir, base) {
 }
 
 function gatesFor(dir, base, acceptance) {
-  const changed = changedFromBase(dir, base);
+  const changed = changedFromBase(dir, base)?.map((file) => resolve(dir, file));
+  const stacks = loadProfile(dir).stacks.map((stack) => ({ ...stack, cwd: resolve(dir, stack.dir) }));
+  const scoped = changed?.length && changed.every((file) => stacks.some(({ cwd }) => inside(cwd, file)));
   const gates = new Map();
   function add(cwd, command) {
     if (command) gates.set(JSON.stringify([cwd, command]), { cwd, command });
   }
-  for (const stack of loadProfile(dir).stacks) {
-    const cwd = resolve(dir, stack.dir);
-    if (changed && !changed.some((file) => inside(cwd, resolve(dir, file)))) continue;
-    for (const name of ['typecheck', 'lint', 'test']) add(cwd, stack.gates[name]);
+  for (const { cwd, gates } of stacks) {
+    if (scoped && !changed.some((file) => inside(cwd, file))) continue;
+    for (const name of ['typecheck', 'lint', 'test']) add(cwd, gates[name]);
   }
   add(dir, acceptance?.command);
   return gates.values();
@@ -60,16 +63,51 @@ function runGate({ cwd, command }) {
   return !error;
 }
 
+function stopHookRegistered() {
+  const settings = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'settings.json');
+  try {
+    return readJson(settings)?.hooks?.Stop?.some((group) => group.hooks?.some((hook) => hook.command?.includes('stop-check.sh')));
+  } catch {
+    return false;
+  }
+}
+
+function rememberUnfreeze({ dir, history, record }, reason, abandoned = false) {
+  const entry = { branch: currentBranch(dir), run: record.run, reason, at: now(), ...(abandoned && { abandoned }) };
+  writeJson(history, [...readJson(history, []), entry]);
+}
+
+function runChecks(dir, base, record) {
+  const before = treeOf(dir);
+  const gates = [...gatesFor(dir, base, record.acceptance)];
+  if (!gates.length) console.log('No commands to run');
+  const results = gates.map(runGate);
+  const tree = snapshot(dir);
+  if (!tree) return { error: 'Cannot snapshot the code after checks' };
+  const edited = changedSince(dir, before, tree);
+  if (edited.length) return { error: `Files changed while checks ran: ${edited.join(', ')}. Run checks again; if the checks themselves write them, add them to .gitignore` };
+  const broken = changedAcceptance(dir, record);
+  if (broken.length) return { error: `Acceptance tests changed: ${broken.join(', ')}` };
+  if (results.includes(false)) return { error: 'Checks failed' };
+  return { checks: { tree, sha: head(dir), at: now() } };
+}
+
 const actions = {
-  open({ dir, file, record, flags }) {
+  open({ dir, file, record, flags, save }) {
     requiredText(flags, 'run');
     if (flags.manual !== undefined) requiredText(flags, 'manual');
     if (record && record.run !== flags.run) fail(`Run ${record.run} is already open in ${dir}: finish it, or drop it with close --abandon "<why>"`);
-    if (!record) writeJson(file, {
-      run: flags.run, manual: flags.manual ?? null, acceptance: null, unfrozen: [],
+    ignoreReports(dir);
+    const session = currentSession();
+    if (record) {
+      save({ session, ...(flags.manual !== undefined && { manual: flags.manual }) });
+      if (flags.manual !== undefined) console.log('Updated the manual criteria');
+    } else writeJson(file, {
+      run: flags.run, session, manual: flags.manual ?? null, acceptance: null,
       checks: null, pause: null, blocks: 0, opened: treeOf(dir),
     });
     if (!registerRun(dir)) console.warn('⚠ No valid Claude session id. The Stop hook will not watch this run.');
+    if (!stopHookRegistered()) console.warn('⚠ The Stop hook is not registered: run install.sh again');
     console.log(`Run ${flags.run} is open`);
   },
 
@@ -90,9 +128,11 @@ const actions = {
     console.log(`Froze ${Object.keys(files).length} acceptance file(s)`);
   },
 
-  unfreeze({ flags, record, save }) {
+  unfreeze(context) {
+    const { flags, save } = context;
     requiredText(flags, 'reason');
-    save({ acceptance: null, checks: null, unfrozen: [...record.unfrozen, { reason: flags.reason, at: now() }] });
+    rememberUnfreeze(context, flags.reason);
+    save({ acceptance: null, checks: null });
     console.log('Put the reason in the body of the PR. Only the owner can allow unfreezing.');
   },
 
@@ -101,20 +141,18 @@ const actions = {
     if (!record.acceptance && !record.manual) return reject('Freeze acceptance tests or open with manual criteria before running checks');
     const broken = changedAcceptance(dir, record);
     if (broken.length) return reject(`Acceptance tests changed: ${broken.join(', ')}`);
-    const before = treeOf(dir);
-    const tracked = new Set(gitPaths(git(dir, 'ls-tree', '-r', '--name-only', '-z', 'HEAD')));
-    const gates = [...gatesFor(dir, flags.base ?? 'main', record.acceptance)];
-    save({ checks: null });
-    if (!gates.length) console.log('No commands to run');
-    const results = gates.map(runGate);
-    const tree = snapshot(dir);
-    if (!tree) return reject('Cannot snapshot the code after checks');
-    const changed = gitPaths(git(dir, 'diff', '--no-renames', '--name-only', '-z', before, tree));
-    const edited = [...new Set([...changed.filter((path) => tracked.has(path)), ...changedAcceptance(dir, record)])];
-    if (edited.length) return reject(`Files changed while checks ran: ${edited.join(', ')}`);
-    if (results.includes(false)) return reject('Checks failed');
-    const sha = head(dir);
-    save({ checks: { tree, sha, at: now() }, pause: null, blocks: 0 });
+    let checks;
+    try {
+      save({ checks: null });
+      const result = runChecks(dir, flags.base ?? 'main', record);
+      ({ checks } = result);
+      save(checks && { checks, pause: null, blocks: 0 });
+      if (result.error) return reject(result.error);
+    } catch (error) {
+      if (error instanceof UsageError) return reject(error.message);
+      throw error;
+    }
+    const { sha } = checks;
     console.log(`Checks green on ${sha.slice(0, 7)}${git(dir, 'status', '--porcelain') ? ' (with uncommitted changes)' : ''}`);
   },
 
@@ -124,14 +162,17 @@ const actions = {
     console.log(`Paused: ${flags.reason}`);
   },
 
-  close({ dir, file, flags, record }) {
-    if (flags.abandon !== undefined) requiredText(flags, 'abandon');
-    else {
+  close(context) {
+    const { dir, file, flags, record } = context;
+    if (flags.abandon !== undefined) {
+      requiredText(flags, 'abandon');
+      if (record.acceptance) rememberUnfreeze(context, flags.abandon, true);
+    } else {
       const missing = missingChecks(dir, record);
       if (missing) return reject(missing);
     }
     rmSync(file);
-    registerRun(dir, false);
+    registerRun(dir, false, record.session);
     console.log(flags.abandon ? `Abandoned ${record.run}: ${flags.abandon}` : `Closed ${record.run}`);
   },
 };
@@ -144,5 +185,5 @@ export const runCheckCommands = Object.fromEntries(Object.entries(actions).map((
     if (name === 'close' || name === 'checks') return reject(NO_RUN);
     fail(NO_RUN);
   }
-  action({ ...location, flags, record, save: (fields) => writeJson(location.file, { ...record, ...fields }) });
+  action({ ...location, flags, record, save: (fields) => saveRun(location.file, record, fields, { checkAcceptance: name === 'checks' }) });
 }]));

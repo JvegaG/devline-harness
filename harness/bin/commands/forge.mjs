@@ -14,7 +14,7 @@ import { PROVIDERS, providerOf } from '../lib/providers.mjs';
 import { externalProviders, isOff } from '../lib/provider-choice.mjs';
 import { providerStatus, quotaClear } from '../lib/quota.mjs';
 import { findReuse } from '../lib/reuse.mjs';
-import { changedAcceptance, readJson, registerRun, runLocation } from '../lib/run-record.mjs';
+import { changedAcceptance, currentBranch, currentSession, readJson, registerRun, runLocation, saveRun } from '../lib/run-record.mjs';
 import { budgetText, iterationBudget } from '../lib/runs.mjs';
 import { findSecrets, safePath } from '../lib/secrets.mjs';
 
@@ -70,14 +70,19 @@ export const forgeCommands = {
   /** What is checked before publishing, without spending a model: size, secrets and duplicates. */
   preflight({ flags }) {
     requiredText(flags, 'dir');
-    const { dir, file } = runLocation(flags.dir);
+    const { dir, file, history } = runLocation(flags.dir);
     const record = readJson(file);
     const changed = changedAcceptance(dir, record);
     if (changed.length) {
       console.log(`⚠ Acceptance tests changed: ${changed.join(', ')}`);
       process.exitCode = 2;
     }
-    for (const { reason } of record?.unfrozen ?? []) console.log(`⚠ The acceptance tests were unfrozen, say it in the PR: ${reason}`);
+    const entries = readJson(history, []);
+    const branch = entries.length && currentBranch(dir);
+    for (const entry of entries.filter((entry) => entry.branch === branch)) {
+      const event = entry.abandoned ? 'A run with frozen acceptance tests was abandoned' : 'The acceptance tests were unfrozen';
+      console.log(`⚠ ${event}, say it in the PR: ${entry.reason}`);
+    }
     const target = { dir: flags.dir, base: flags.base ?? 'main' };
     const tests = (loadProfile(flags.dir).testPatterns ?? []).map((p) => new RegExp(p));
     const { added, removed } = diffAgainst({ ...target, exec: runCommand });
@@ -153,8 +158,12 @@ export const forgeCommands = {
     try { location = runLocation(flags.dir); } catch (error) {
       if (error.status !== 128) throw error;
     }
-    const registered = location && readJson(location.file)?.run === flags.run;
-    if (registered) registerRun(location.dir);
+    const record = location && readJson(location.file);
+    const registered = record?.run === flags.run;
+    if (registered) {
+      saveRun(location.file, record, { session: currentSession() });
+      registerRun(location.dir);
+    }
     const state = loadForgeState(flags.dir, flags.run);
     if (!state && registered) return console.log(`Run ${flags.run} resumed`);
     if (!state) fail(`there is no /forge state for ${flags.run} in ${flags.dir}/.harness-out`);

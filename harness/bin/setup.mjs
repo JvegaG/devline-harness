@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, realpathSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { csv, fail } from './lib/args.mjs';
@@ -62,10 +62,11 @@ function guards(file, settings, choice) {
   writeJson(GUARDS, history);
 }
 
-function main([action, path, choice]) {
+function main([action, path, choice, ...extra]) {
   if (!path || !['hooks', 'guards'].includes(action)) fail('Usage: setup.mjs <hooks|guards> <settings.json> [groups|--remove]');
+  if (extra.length) fail('Guard groups must be separated by commas');
   // Whoever keeps their settings in another folder has a link here: replacing it would cut it off from the original.
-  const file = existsSync(path) ? realpathSync(path) : resolve(path);
+  const file = lstatSync(path, { throwIfNoEntry: false }) ? realpathSync(path) : resolve(path);
   const settings = readJson(file, {});
   if (!settings || typeof settings !== 'object' || Array.isArray(settings)) fail(`Invalid settings: ${file}`);
   if (action === 'hooks') hooks(file, settings); else guards(file, settings, choice);

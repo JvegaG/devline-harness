@@ -21,6 +21,7 @@ import { CACHE_DIR, HARNESS_DIR } from './lib/paths.mjs';
 import { PROVIDERS, providerOf } from './lib/providers.mjs';
 import { availableProviders, externalProviders, isOff } from './lib/provider-choice.mjs';
 import { providerStatus } from './lib/quota.mjs';
+import { ignoreReports } from './lib/report-ignore.mjs';
 
 const USAGE = 'usage: agent.sh <provider> <label> <folder> <write|review|read> <low|medium|high> <order-file>';
 
@@ -47,16 +48,6 @@ function readPrompt({ prompt }) {
   } catch {
     return fail(`cannot read ${prompt}`);
   }
-}
-
-/** Reports belong to the harness, not to the repo: git must not see them. */
-function ignoreReports(dir) {
-  mkdirSync(join(dir, '.harness-out'), { recursive: true });
-  let exclude;
-  try { exclude = resolve(dir, runCommand('git', ['rev-parse', '--git-path', 'info/exclude'], dir).trim()); } catch { return; }
-  mkdirSync(join(exclude, '..'), { recursive: true });
-  const text = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
-  if (!text.split('\n').includes('.harness-out/')) appendFileSync(exclude, `${text && !text.endsWith('\n') ? '\n' : ''}.harness-out/\n`);
 }
 
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];

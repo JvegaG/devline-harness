@@ -98,6 +98,32 @@ test('guards: an unknown group fails and changes nothing', () => {
   assert.equal(text(), original);
 });
 
+test('guards: extra arguments or a deny that is not a list change nothing', () => {
+  save(OWN);
+  let original = text();
+  const extra = setup('guards', settings, 'merge', 'secrets');
+  assert.equal(extra.status, 1, extra.stdout);
+  assert.match(extra.stderr, /comma/i);
+  assert.equal(text(), original);
+  save({ permissions: { deny: 'Read(mine)' } });
+  original = text();
+  for (const what of ['merge', '--remove']) {
+    setup('guards', settings, what);
+    assert.equal(text(), original, what);
+  }
+});
+
+test('setup: a settings.json that is a broken link is named and left as it is', () => {
+  symlinkSync(join(cli.home, 'nowhere', 'settings.json'), settings);
+  for (const args of [['hooks', settings], ['guards', settings, 'merge']]) {
+    const result = setup(...args);
+    assert.equal(result.status, 1, args.join(' '));
+    assert.match(result.stderr, /settings\.json/);
+    assert.ok(lstatSync(settings).isSymbolicLink());
+    assert.equal(existsSync(settings), false);
+  }
+});
+
 test('guards --remove: takes away only what it added, also across several runs', () => {
   save(OWN);
   ok(setup('guards', settings, 'merge'));
