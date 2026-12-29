@@ -15,6 +15,7 @@ claude plugin eval . --ablation none --scaffold --trust-plugin --no-publish \
 - `--ablation none` skips the arm without the plugin, which adds nothing here: `/forge …` and `/land …` do not exist without it.
 - `--runs 1` is a quick pass. Without the flag there are 3 runs per case, which is what you want before accepting a change to a skill.
 - `--tag smoke` keeps only the three cheap cases (about 0.30 USD each). `--tag forge` or `--tag land` filter by skill.
+- If a `/land` case says that `.sandbox/ledger/events.jsonl` does not exist, or the report talks about a read-only system, the sandbox cannot write in `/tmp` on your machine. Put `TMPDIR=~/.cache/devline-evals` in front of the command, after creating that folder.
 - Requirements: Claude Code 2.1.269 or later and, on Linux, `bubblewrap` and `socat` (`apt install bubblewrap socat`).
 
 The report is left in `evals/results/<date>/report.html` (outside git).
