@@ -3,6 +3,7 @@ import { PROVIDERS } from './providers.mjs';
 
 export const SEVERITIES = ['high', 'medium', 'low'];
 export const STYLE = 'style';
+export const CATEGORIES = ['security', 'bug', 'rule', 'design', STYLE];
 export const REVIEWERS = PROVIDERS.map(({ id }) => `reviewer-${id}`);
 const judgeOf = ({ id, judge = id }) => `judge-${judge}`;
 export const JUDGES = PROVIDERS.map(judgeOf);

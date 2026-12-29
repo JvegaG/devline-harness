@@ -1,5 +1,5 @@
 import { DAY, POLICY } from './ledger.mjs';
-import { isJudge } from './vocabulary.mjs';
+import { STYLE, isJudge } from './vocabulary.mjs';
 
 const POOLED = '*';
 const LEVELS = ['N1', 'N2'];
@@ -89,7 +89,7 @@ function collect(events, now) {
 
   for (const e of events.filter(inWindow)) {
     // Dismissed without judging still counts as a finding: removing it would raise precision just by clearing the queue.
-    if (e.type === 'finding') {
+    if (e.type === 'finding' && e.category !== STYLE) {
       const entry = { event: e, label: labels.human.get(e.id), result: labels.auto.get(e.id) };
       touch(e.agent, e.model ?? null, e.repo, e.lang).forEach((s) => addFinding(s, entry));
     }

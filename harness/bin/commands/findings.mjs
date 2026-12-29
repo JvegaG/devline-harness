@@ -41,7 +41,7 @@ function pendingQueue(events, repo) {
     return [2, 'not swept'];
   };
   return events
-    .filter((e) => e.type === 'finding' && !decided.has(e.id) && (!repo || e.repo === repo))
+    .filter((e) => e.type === 'finding' && e.category !== STYLE && !decided.has(e.id) && (!repo || e.repo === repo))
     .map((e) => ({ e, rank: rank(e) }))
     .sort((a, b) => a.rank[0] - b.rank[0]);
 }
@@ -156,7 +156,7 @@ export const findingCommands = {
     if (!shown.length) return console.log('No findings waiting for a label.');
     const limit = flags.limit ? numberOf('--limit', flags.limit) : shown.length;
     for (const { e, rank } of shown.slice(0, limit)) {
-      console.log(`${e.id}  [${rank[1]}] ${e.severity.padEnd(6)} ${e.agent.padEnd(16)} ${e.repo}#${e.pr ?? '-'}  ${e.file ?? ''}${e.line ? ':' + e.line : ''}  ${e.title}`);
+      console.log(`${e.id}  [${rank[1]}] ${e.severity.padEnd(6)} ${e.agent.padEnd(16)} ${e.repo}#${e.pr ?? '-'}  ${visible(e.file ?? '')}${e.line ? ':' + e.line : ''}  ${visible(e.title)}`);
     }
     if (shown.length > limit) console.log(`… and ${shown.length - limit} more.`);
   },

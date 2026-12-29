@@ -120,7 +120,7 @@ export const reviewCommands = {
   'review-rules'({ flags }) {
     requiredText(flags, 'dir');
     for (const name of ['main', 'base']) if (flags[name] !== undefined) requiredText(flags, name);
-    console.log(reviewRulesText(reviewRules({ dir: flags.dir, exec: runCommand, main: flags.main, base: flags.base })));
+    console.log(reviewRulesText(reviewRules({ dir: flags.dir, exec: runCommand, main: flags.main, base: flags.base }), POLICY.land.maxStyleFindings));
   },
 
   verdict({ flags }) {

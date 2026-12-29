@@ -30,10 +30,11 @@ function sizeReport({ dir, base }) {
 
 /** Our own findings plus gitleaks', without repeating the same line. */
 function leaksOf(target) {
-  const own = findSecrets(publishedBy({ ...target, exec: runCommand }));
+  const published = publishedBy({ ...target, exec: runCommand });
+  const own = findSecrets(published);
   const other = gitleaksFindings({ ...target, exec: runCommand });
   const seen = new Set(own.secrets.map(({ file, line }) => `${file}:${line}`));
-  return { ...own, secrets: [...own.secrets, ...(other ?? []).filter(({ file, line }) => !seen.has(`${file}:${line}`))], onlyOwn: !other };
+  return { ...own, secrets: [...own.secrets, ...(other ?? []).filter(({ file, line }) => !seen.has(`${file}:${line}`))], onlyOwn: !other, unread: published.unread };
 }
 
 /** `bite` was cut and left a broken line in the code: publishing it would publish the failure. */
@@ -42,12 +43,13 @@ function interruptedBite(dir) {
   return existsSync(backup) ? `⚠ bite.mjs was cut and may have left a broken line in ${JSON.parse(readFileSync(backup, 'utf8')).path}. Run it again before publishing: it restores the file or says which line to fix.` : null;
 }
 
-function secretsReport({ secrets, toConfirm, onlyOwn }) {
+function secretsReport({ secrets, toConfirm, onlyOwn, unread }) {
   const place = ({ file, line, kind, commit }) => `  - ${safePath(file)}:${line} ${kind}${commit ? ` (commit ${commit})` : ''}`;
   return [
     secrets.length ? `⚠ ${secrets.length} possible secret(s). Nothing is pushed until they are also out of the branch history:` : 'No secrets in what will be published, nor in the commits in between.',
     ...secrets.map(place),
     ...(onlyOwn ? ['gitleaks is not installed: only our own patterns were used, and they see less.'] : []),
+    ...(unread.length ? [`⚠ Git treats these as binary, so nobody searched them for secrets. If one is text, look at it and at .gitattributes:`, ...unread.map((notice) => `  - ${safePath(notice)}`)] : []),
     ...(toConfirm.length ? [`⚠ ${toConfirm.length} item(s) to confirm: that they are examples and not real addresses or passwords:`, ...toConfirm.map(place)] : []),
   ].join('\n');
 }

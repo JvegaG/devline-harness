@@ -1,6 +1,7 @@
 import { POLICY } from './ledger.mjs';
 import { withCurrentArea } from './security-areas.mjs';
-import { SEVERITIES, STYLE } from './vocabulary.mjs';
+import { visible } from './visible.mjs';
+import { CATEGORIES, SEVERITIES, STYLE } from './vocabulary.mjs';
 
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const isList = Array.isArray;
@@ -9,6 +10,8 @@ const isRow = (value) => value !== null && typeof value === 'object' && !isList(
 function rowProblems(finding, name) {
   return [
     SEVERITIES.includes(finding.severity) ? null : `${name}: severity "${finding.severity}"`,
+    // Reports from before may not have it; with another spelling, taste would escape its limit.
+    finding.category == null || CATEGORIES.includes(finding.category) ? null : `${name}: category "${visible(finding.category)}", use ${CATEGORIES.join(', ')}`,
     isText(finding.title) ? null : `${name}: no title`,
     isText(finding.file) && Number.isInteger(finding.line) ? null : `${name}: no file and line`,
     isText(finding.evidence) ? null : `${name}: no evidence`,
@@ -28,8 +31,8 @@ function styleProblems(findings) {
   const style = findings.filter(({ category }) => category === STYLE);
   const { maxStyleFindings: max } = POLICY.land;
   return [
-    ...style.filter(({ severity }) => severity !== 'low').map(({ title }) => `"${title}" is ${STYLE} and is not low: if it breaks something, it has another category`),
-    style.length > max ? `${style.length} ${STYLE} findings: keep the ${max} most useful ones` : null,
+    ...style.filter(({ severity }) => severity !== 'low').map(({ title }) => `"${visible(title)}" is ${STYLE} and is not low: if it breaks something, it has another category`),
+    style.length > max ? `${style.length} ${STYLE} findings: keep the ${max} most useful ones. The reviewer chooses them: give the report back` : null,
   ];
 }
 
