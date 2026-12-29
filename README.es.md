@@ -120,7 +120,7 @@ Más en [SECURITY.md](SECURITY.md) (en inglés).
 
 - Ningún revisor ha alcanzado todavía un nivel de confianza, así que todo necesita tu revisión. [Por qué](docs/es/medir-la-confianza.md).
 - Se usa a diario en Linux y WSL. En macOS solo se ejecutan las pruebas automáticas. Windows sin WSL no está soportado.
-- `/polish` y `/calibrate` no tienen pruebas de principio a fin; `/forge` y `/land` sí ([evals](evals/README.md), en inglés).
+- `/polish` y `/calibrate` no tienen pruebas de principio a fin; `/forge` y `/land` sí ([evals](docs/es/evals.md)).
 - Varios agentes a la vez necesitan memoria: el límite que usa son 3 o 4 tareas pesadas.
 
 ## Documentación
@@ -129,6 +129,7 @@ Más en [SECURITY.md](SECURITY.md) (en inglés).
 |---|---|---|
 | [Primeros pasos](docs/es/primeros-pasos.md) | [Configuración](docs/es/configuracion.md) | [Medir la confianza](docs/es/medir-la-confianza.md) |
 | [Problemas](docs/es/problemas.md) | [Proveedores](docs/es/proveedores.md) | [Evolución](docs/es/evolucion.md) |
+| | | [Evals](docs/es/evals.md) |
 | | | [Fuentes](docs/es/fuentes.md) |
 
 Las ideas y los fallos son bienvenidos en [issues](https://github.com/JvegaG/devline-harness/issues). Para cambiar el código, lee [CONTRIBUTING.md](CONTRIBUTING.md) (en inglés). Licencia: [MIT](LICENSE).

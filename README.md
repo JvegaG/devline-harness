@@ -120,7 +120,7 @@ More in [SECURITY.md](SECURITY.md).
 
 - No reviewer has reached a trust level yet, so everything needs your review. [Why](docs/en/measuring-trust.md).
 - It is used daily on Linux and WSL. On macOS only the automatic tests run. Windows without WSL is not supported.
-- `/polish` and `/calibrate` have no end-to-end tests; `/forge` and `/land` do ([evals](evals/README.md)).
+- `/polish` and `/calibrate` have no end-to-end tests; `/forge` and `/land` do ([evals](docs/en/evals.md)).
 - Several agents working at once need memory: 3 or 4 heavy tasks is the limit it uses.
 
 ## Documentation
@@ -129,6 +129,7 @@ More in [SECURITY.md](SECURITY.md).
 |---|---|---|
 | [Getting started](docs/en/getting-started.md) | [Configuration](docs/en/configuration.md) | [Measuring trust](docs/en/measuring-trust.md) |
 | [Troubleshooting](docs/en/troubleshooting.md) | [Providers](docs/en/providers.md) | [Evolution](docs/en/evolution.md) |
+| | | [Evals](docs/en/evals.md) |
 | | | [Sources](docs/en/sources.md) |
 
 Ideas and failures are welcome in [issues](https://github.com/JvegaG/devline-harness/issues). To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md). License: [MIT](LICENSE).

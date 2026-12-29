@@ -17,6 +17,7 @@ const GUIDES = {
   troubleshooting: 'problemas',
   'measuring-trust': 'medir-la-confianza',
   evolution: 'evolucion',
+  evals: 'evals',
   sources: 'fuentes',
 };
 const PAIRS = [
