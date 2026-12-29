@@ -271,6 +271,8 @@ test('checks: only the stacks touched against the base run, all of them if there
   assert.deepEqual(stacksRun('--base', 'HEAD'), ['a', 'b'], 'nothing changed');
   repo.write('shared/x.js', '1;\n');
   assert.deepEqual(stacksRun(), ['a', 'b'], 'a file outside every stack');
+  repo.write('package.json', JSON.stringify({ devDependencies: { prettier: '3' } }));
+  assert.deepEqual(stacksRun(), ['a', 'b'], 'a stack in the root does not hide the others');
 });
 
 test('stop hook: nothing to say without a run or for a run just opened', () => {
@@ -411,7 +413,7 @@ test('resume: the run moves to the new session, with or without a saved state', 
   lets(stop());
   rmSync(join(repo.dir, '.harness-out'), { recursive: true });
   cli.env.CLAUDE_CODE_SESSION_ID = 'session-3';
-  trust('resume', '--run', 'T-1');
+  ok(trust('resume', '--run', 'T-1'));
   assert.equal(record().session, 'session-3');
   blocks(stop({ session_id: 'session-3' }));
 });
@@ -500,6 +502,17 @@ test('frozen files: line-ending filters of git cause no false alarm', () => {
   ok(trust('close'));
 });
 
+for (const value of ['true', 'input']) {
+  test(`freeze: a test stored with CRLF is accepted with core.autocrlf=${value}`, () => {
+    project();
+    repo.git('config', 'core.autocrlf', 'false');
+    repo.commit('acceptance/crlf.test.js', "require('../src/feature.js')\r\n");
+    repo.git('config', 'core.autocrlf', value);
+    open();
+    ok(freeze('acceptance/crlf.test.js', 'node acceptance/crlf.test.js'));
+  });
+}
+
 test('freeze: a test that changes while its command runs is refused', () => {
   project();
   open();
@@ -533,7 +546,7 @@ test('unfreezing and abandoning leave a trace that preflight prints on that bran
   open('--manual', 'x');
   assert.deepEqual(unfrozen().map(({ branch, run, reason }) => [branch, run, reason]), [['feat', 'T-1', 'criterion 2 was wrong'], ['feat', 'T-1', 'started over']]);
   const { stdout } = trust('preflight');
-  assert.match(stdout, /⚠ The acceptance tests were unfrozen.*criterion 2 was wrong/);
+  assert.match(stdout, /⚠ The acceptance tests were unfrozen \(run T-1, \d{4}-\d\d-\d\d\).*criterion 2 was wrong/);
   assert.match(stdout, /⚠ A run with frozen acceptance tests was abandoned.*started over/);
   repo.git('checkout', '-qb', 'other');
   assert.doesNotMatch(trust('preflight').stdout, /criterion 2|started over/);
@@ -569,7 +582,9 @@ test('open: warns while the Stop hook is not registered', () => {
   cli.env.CLAUDE_CONFIG_DIR = config;
   const opened = () => ok(trust('open', '--run', 'T-1', '--manual', 'x'));
   const says = () => { const { stdout, stderr } = opened(); return stdout + stderr; };
-  assert.match(says(), warning);
+  const first = says();
+  assert.match(first, warning);
+  assert.ok(first.includes(join(config, 'settings.json')), first);
   writeFileSync(join(config, 'settings.json'), '{ broken');
   assert.match(says(), warning);
   writeFileSync(join(config, 'settings.json'), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'bash ~/.claude/harness/bin/stop-check.sh' }] }] } }));

@@ -111,6 +111,11 @@ export function changedAcceptance(dir, record) {
   const existing = paths.filter((path) => isLocalFile(dir, path));
   const hashes = existing.length ? git(dir, 'hash-object', '--', ...existing).trim().split('\n') : [];
   const working = new Map(existing.map((path, index) => [path, hashes[index]]));
+  const unmatched = files.filter(([path, sha]) => working.has(path) && working.get(path) !== sha).map(([path]) => path);
+  if (unmatched.length) {
+    const raw = git(dir, 'hash-object', '--no-filters', '--', ...unmatched).trim().split('\n');
+    unmatched.forEach((path, index) => working.set(path, raw[index]));
+  }
   return files.filter(([path, sha]) => published.get(path) !== sha || working.get(path) !== sha).map(([path]) => path);
 }
 

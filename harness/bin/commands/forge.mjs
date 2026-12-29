@@ -81,7 +81,7 @@ export const forgeCommands = {
     const branch = entries.length && currentBranch(dir);
     for (const entry of entries.filter((entry) => entry.branch === branch)) {
       const event = entry.abandoned ? 'A run with frozen acceptance tests was abandoned' : 'The acceptance tests were unfrozen';
-      console.log(`⚠ ${event}, say it in the PR: ${entry.reason}`);
+      console.log(`⚠ ${event} (run ${entry.run}, ${entry.at.slice(0, 10)}), say it in the PR: ${entry.reason}`);
     }
     const target = { dir: flags.dir, base: flags.base ?? 'main' };
     const tests = (loadProfile(flags.dir).testPatterns ?? []).map((p) => new RegExp(p));
