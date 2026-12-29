@@ -14,6 +14,7 @@ import { PROVIDERS, providerOf } from '../lib/providers.mjs';
 import { externalProviders, isOff } from '../lib/provider-choice.mjs';
 import { providerStatus, quotaClear } from '../lib/quota.mjs';
 import { findReuse } from '../lib/reuse.mjs';
+import { changedAcceptance, readJson, registerRun, runLocation } from '../lib/run-record.mjs';
 import { budgetText, iterationBudget } from '../lib/runs.mjs';
 import { findSecrets, safePath } from '../lib/secrets.mjs';
 
@@ -69,6 +70,12 @@ export const forgeCommands = {
   /** What is checked before publishing, without spending a model: size, secrets and duplicates. */
   preflight({ flags }) {
     requiredText(flags, 'dir');
+    const { dir, file } = runLocation(flags.dir);
+    const changed = changedAcceptance(dir, readJson(file));
+    if (changed.length) {
+      console.log(`⚠ Acceptance tests changed: ${changed.join(', ')}`);
+      process.exitCode = 2;
+    }
     const target = { dir: flags.dir, base: flags.base ?? 'main' };
     const tests = (loadProfile(flags.dir).testPatterns ?? []).map((p) => new RegExp(p));
     const { added, removed } = diffAgainst({ ...target, exec: runCommand });
@@ -140,7 +147,14 @@ export const forgeCommands = {
 
   resume({ flags }) {
     requiredText(flags, 'dir', 'run');
+    let location;
+    try { location = runLocation(flags.dir); } catch (error) {
+      if (error.status !== 128) throw error;
+    }
+    const registered = location && readJson(location.file)?.run === flags.run;
+    if (registered) registerRun(location.dir);
     const state = loadForgeState(flags.dir, flags.run);
+    if (!state && registered) return console.log(`Run ${flags.run} resumed`);
     if (!state) fail(`there is no /forge state for ${flags.run} in ${flags.dir}/.harness-out`);
     const plan = resumePlan(state, (label) => currentDelivery(flags.dir, label));
     const list = (ids) => (ids.length ? ids.join(', ') : '—');

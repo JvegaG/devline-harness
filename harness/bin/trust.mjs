@@ -2,10 +2,11 @@
 import { findingCommands } from './commands/findings.mjs';
 import { forgeCommands } from './commands/forge.mjs';
 import { measureCommands } from './commands/measure.mjs';
+import { runCheckCommands } from './commands/run-checks.mjs';
 import { reviewCommands } from './commands/review.mjs';
 import { UsageError, parseArgs } from './lib/args.mjs';
 
-const commands = { ...findingCommands, ...reviewCommands, ...forgeCommands, ...measureCommands };
+const commands = { ...findingCommands, ...reviewCommands, ...forgeCommands, ...measureCommands, ...runCheckCommands };
 const [name, ...rest] = process.argv.slice(2);
 
 function errorText(error) {

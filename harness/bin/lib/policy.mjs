@@ -35,10 +35,11 @@ function readPolicy() {
 }
 
 /** With a broken policy nothing is measured or decided: say which one it is and stop, whatever tool is calling. */
-export function loadPolicy() {
+export function loadPolicy({ exitOnError = true } = {}) {
   try {
     return readPolicy();
   } catch (error) {
+    if (!exitOnError) throw error;
     console.error(error.message);
     return process.exit(1);
   }

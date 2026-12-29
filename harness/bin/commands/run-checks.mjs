@@ -1,0 +1,147 @@
+import { rmSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import { loadProfile } from '../profile.mjs';
+import { csv, fail, requiredText } from '../lib/args.mjs';
+import { runCommand } from '../lib/exec.mjs';
+import { changedAcceptance, freezeFiles, git, gitPaths, inside, missingChecks, readJson, registerRun, runLocation, writeJson } from '../lib/run-record.mjs';
+import { snapshot } from '../lib/snapshot.mjs';
+
+const now = () => new Date().toISOString();
+const head = (dir) => git(dir, 'rev-parse', 'HEAD').trim();
+const treeOf = (dir) => snapshot(dir) ?? fail(`Cannot snapshot ${dir}`);
+
+function reject(message) {
+  console.error(message);
+  process.exitCode = 2;
+}
+
+function changedFromBase(dir, base) {
+  let mergeBase;
+  try { mergeBase = git(dir, 'merge-base', '--', base, 'HEAD').trim(); } catch { return null; }
+  return [
+    ...gitPaths(git(dir, 'diff', '--no-renames', '--name-only', '-z', mergeBase, 'HEAD', '--')),
+    ...gitPaths(git(dir, 'diff', '--cached', '--no-renames', '--name-only', '-z', 'HEAD', '--')),
+    ...gitPaths(git(dir, 'diff', '--no-renames', '--name-only', '-z', '--')),
+    ...gitPaths(git(dir, 'ls-files', '--others', '--exclude-standard', '-z')),
+  ];
+}
+
+function gatesFor(dir, base, acceptance) {
+  const changed = changedFromBase(dir, base);
+  const gates = new Map();
+  function add(cwd, command) {
+    if (command) gates.set(JSON.stringify([cwd, command]), { cwd, command });
+  }
+  for (const stack of loadProfile(dir).stacks) {
+    const cwd = resolve(dir, stack.dir);
+    if (changed && !changed.some((file) => inside(cwd, resolve(dir, file)))) continue;
+    for (const name of ['typecheck', 'lint', 'test']) add(cwd, stack.gates[name]);
+  }
+  add(dir, acceptance?.command);
+  return gates.values();
+}
+
+function shell(dir, command) {
+  try {
+    runCommand('sh', ['-c', `exec 2>&1\n${command}`], dir);
+    return null;
+  } catch (error) {
+    return error;
+  }
+}
+
+function runGate({ cwd, command }) {
+  const start = performance.now();
+  const error = shell(cwd, command);
+  console.log(`${error ? '✗' : '✓'} ${command} (${((performance.now() - start) / 1000).toFixed(2)}s)`);
+  if (error) console.log((error.stdout?.trimEnd() || error.message).split('\n').slice(-40).join('\n'));
+  return !error;
+}
+
+const actions = {
+  open({ dir, file, record, flags }) {
+    requiredText(flags, 'run');
+    if (flags.manual !== undefined) requiredText(flags, 'manual');
+    if (record && record.run !== flags.run) fail(`Run ${record.run} is already open in ${dir}`);
+    if (!record) writeJson(file, {
+      run: flags.run, manual: flags.manual ?? null, acceptance: null, unfrozen: [],
+      checks: null, pause: null, blocks: 0, opened: treeOf(dir),
+    });
+    if (!registerRun(dir)) console.warn('⚠ No valid Claude session id. The Stop hook will not watch this run.');
+    console.log(`Run ${flags.run} is open`);
+  },
+
+  freeze({ dir, flags, record, save }) {
+    requiredText(flags, 'tests', 'command');
+    if (record.acceptance) fail('Acceptance tests are already frozen. Use unfreeze with the owner’s approval.');
+    const paths = csv(flags.tests).map((path) => path.trim()).filter(Boolean);
+    if (!paths.length) fail('--tests must name at least one path');
+    const commit = head(dir);
+    const files = freezeFiles(dir, commit, paths);
+    const error = shell(dir, flags.command);
+    if (!error) fail('Acceptance tests pass before the code exists, so they check nothing');
+    if (!Number.isInteger(error.status) || [126, 127].includes(error.status)) fail('The acceptance command does not run');
+    const acceptance = { commit, command: flags.command, files };
+    const changed = changedAcceptance(dir, { acceptance });
+    if (changed.length) fail(`Acceptance tests changed while the command ran: ${changed.join(', ')}`);
+    save({ acceptance, checks: null });
+    console.log(`Froze ${Object.keys(files).length} acceptance file(s)`);
+  },
+
+  unfreeze({ flags, record, save }) {
+    requiredText(flags, 'reason');
+    save({ acceptance: null, checks: null, unfrozen: [...record.unfrozen, { reason: flags.reason, at: now() }] });
+    console.log('Put the reason in the body of the PR. Only the owner can allow unfreezing.');
+  },
+
+  checks({ dir, flags, record, save }) {
+    if (flags.base !== undefined) requiredText(flags, 'base');
+    if (!record.acceptance && !record.manual) return reject('Freeze acceptance tests or open with manual criteria before running checks');
+    const broken = changedAcceptance(dir, record);
+    if (broken.length) return reject(`Acceptance tests changed: ${broken.join(', ')}`);
+    const before = treeOf(dir);
+    const tracked = new Set(gitPaths(git(dir, 'ls-tree', '-r', '--name-only', '-z', 'HEAD')));
+    const gates = [...gatesFor(dir, flags.base ?? 'main', record.acceptance)];
+    save({ checks: null });
+    if (!gates.length) console.log('No commands to run');
+    const results = gates.map(runGate);
+    const tree = snapshot(dir);
+    if (!tree) return reject('Cannot snapshot the code after checks');
+    const changed = gitPaths(git(dir, 'diff', '--no-renames', '--name-only', '-z', before, tree));
+    const edited = [...new Set([...changed.filter((path) => tracked.has(path)), ...changedAcceptance(dir, record)])];
+    if (edited.length) return reject(`Files changed while checks ran: ${edited.join(', ')}`);
+    if (results.includes(false)) return reject('Checks failed');
+    const sha = head(dir);
+    save({ checks: { tree, sha, at: now() }, pause: null, blocks: 0 });
+    console.log(`Checks green on ${sha.slice(0, 7)}${git(dir, 'status', '--porcelain') ? ' (with uncommitted changes)' : ''}`);
+  },
+
+  pause({ dir, flags, save }) {
+    requiredText(flags, 'reason');
+    save({ pause: { tree: treeOf(dir), reason: flags.reason } });
+    console.log(`Paused: ${flags.reason}`);
+  },
+
+  close({ dir, file, flags, record }) {
+    if (flags.abandon !== undefined) requiredText(flags, 'abandon');
+    else {
+      const missing = missingChecks(dir, record);
+      if (missing) return reject(missing);
+    }
+    rmSync(file);
+    registerRun(dir, false);
+    console.log(flags.abandon ? `Abandoned ${record.run}: ${flags.abandon}` : `Closed ${record.run}`);
+  },
+};
+
+export const runCheckCommands = Object.fromEntries(Object.entries(actions).map(([name, action]) => [name, ({ flags }) => {
+  requiredText(flags, 'dir');
+  const location = runLocation(flags.dir);
+  const record = readJson(location.file);
+  if (!record && name !== 'open') {
+    if (name === 'close' || name === 'checks') return reject('There is no open run');
+    fail('There is no open run');
+  }
+  action({ ...location, flags, record, save: (fields) => writeJson(location.file, { ...record, ...fields }) });
+}]));
