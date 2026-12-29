@@ -27,15 +27,31 @@ export function writeJson(file, value) {
 
 export function runLocation(dir) {
   const [root, gitDir] = git(dir, 'rev-parse', '--show-toplevel', '--absolute-git-dir').trimEnd().split('\n');
-  return { dir: root, file: join(gitDir, 'harness-forge.json') };
+  return { dir: root, file: join(gitDir, 'harness-forge.json'), history: join(gitDir, 'harness-unfrozen.json') };
 }
 
 export function sessionFile(id) {
   return typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id) ? join(CACHE_DIR, 'sessions', `${id}.json`) : null;
 }
 
-export function registerRun(dir, add = true) {
-  const file = sessionFile(process.env.CLAUDE_CODE_SESSION_ID);
+export const currentSession = () => {
+  const id = process.env.CLAUDE_CODE_SESSION_ID;
+  return sessionFile(id) ? id : null;
+};
+
+export function saveRun(file, record, fields, { checkAcceptance = false } = {}) {
+  const latest = readJson(file);
+  if (!latest || latest.run !== record.run) fail('The run was closed while this ran');
+  if (checkAcceptance && JSON.stringify(latest.acceptance) !== JSON.stringify(record.acceptance)) {
+    fail('Acceptance changed while checks ran. Run checks again');
+  }
+  if (fields) writeJson(file, { ...latest, ...fields });
+}
+
+export const currentBranch = (dir) => git(dir, 'rev-parse', '--abbrev-ref', 'HEAD').trim();
+
+export function registerRun(dir, add = true, id = currentSession()) {
+  const file = sessionFile(id);
   if (!file) return false;
   const dirs = new Set(readJson(file)?.dirs ?? []);
   if (add) dirs.add(dir); else dirs.delete(dir);
@@ -48,37 +64,54 @@ export function inside(dir, path) {
   return !isAbsolute(name) && name !== '..' && !name.startsWith(`..${sep}`);
 }
 
-function blob(dir, path) {
+function isLocalFile(dir, path) {
   try {
     const file = resolve(dir, path);
-    if (inside(dir, realpathSync(file)) && statSync(file).isFile()) return git(dir, 'hash-object', '--no-filters', '--', path).trim();
+    return inside(dir, realpathSync(file)) && statSync(file).isFile();
   } catch (error) {
     if (!['ENOENT', 'ENOTDIR', 'ELOOP'].includes(error.code)) throw error;
   }
-  return null;
+  return false;
 }
 
+function treeBlobs(dir, ref, specs) {
+  return new Map(gitPaths(git(dir, 'ls-tree', '-r', '-z', ref, '--', ...specs)).flatMap((entry) => {
+    const tab = entry.indexOf('\t');
+    const [, type, sha] = entry.slice(0, tab).split(' ');
+    return type === 'blob' ? [[entry.slice(tab + 1), sha]] : [];
+  }));
+}
+
+const literal = (path) => `:(top,literal)${path}`;
+
 export function freezeFiles(dir, commit, paths) {
-  const files = new Map();
-  for (const path of paths) {
+  const selections = paths.map((path) => {
     const absolute = resolve(dir, path);
     if (!inside(dir, absolute)) fail(`Outside the repo: ${path}`);
-    const spec = absolute === dir ? '.' : `:(top,literal)${relative(dir, absolute)}`;
-    const names = gitPaths(git(dir, 'ls-tree', '-r', '--name-only', '-z', commit, '--', spec));
-    if (!names.length || git(dir, 'status', '--porcelain', '--untracked-files=all', '--', spec)) {
+    return { path, absolute, spec: absolute === dir ? '.' : literal(relative(dir, absolute)) };
+  });
+  const files = treeBlobs(dir, commit, selections.map(({ spec }) => spec));
+  for (const { path, absolute, spec } of selections) {
+    const committed = [...files.keys()].some((name) => inside(absolute, resolve(dir, name)));
+    if (!committed || git(dir, 'status', '--porcelain', '--untracked-files=all', '--', spec)) {
       fail(`Acceptance path must be committed and clean: ${path}`);
     }
-    for (const name of names) {
-      const sha = blob(dir, name);
-      if (!sha) fail(`Acceptance path must be a file inside the repo: ${name}`);
-      files.set(name, sha);
-    }
+  }
+  for (const name of files.keys()) {
+    if (!isLocalFile(dir, name)) fail(`Acceptance path must be a file inside the repo: ${name}`);
   }
   return Object.fromEntries(files);
 }
 
 export function changedAcceptance(dir, record) {
-  return Object.entries(record?.acceptance?.files ?? {}).filter(([path, sha]) => blob(dir, path) !== sha).map(([path]) => path);
+  const files = Object.entries(record?.acceptance?.files ?? {});
+  if (!files.length) return [];
+  const paths = files.map(([path]) => path);
+  const published = treeBlobs(dir, 'HEAD', paths.map(literal));
+  const existing = paths.filter((path) => isLocalFile(dir, path));
+  const hashes = existing.length ? git(dir, 'hash-object', '--', ...existing).trim().split('\n') : [];
+  const working = new Map(existing.map((path, index) => [path, hashes[index]]));
+  return files.filter(([path, sha]) => published.get(path) !== sha || working.get(path) !== sha).map(([path]) => path);
 }
 
 export function missingChecks(dir, record, tree = snapshot(dir)) {

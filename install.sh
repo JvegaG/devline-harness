@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the harness in ~/.claude: links skills, agents and harness to this clone,
-# registers the hook that freezes the tests and checks the dependencies.
-# It is safe to repeat. Usage: bash install.sh
+# registers the hooks and checks the dependencies.
+# It is safe to repeat. Usage: bash install.sh [--guards [groups] | --remove-guards]
 set -euo pipefail
 
 src="$(cd "$(dirname "$0")" && pwd -P)"
@@ -17,7 +17,7 @@ fi
 
 case "${1:-}" in
   --guards) shift; exec node "$src/harness/bin/setup.mjs" guards "$dest/settings.json" "$@" ;;
-  --remove-guards) exec node "$src/harness/bin/setup.mjs" guards "$dest/settings.json" --remove ;;
+  --remove-guards) shift; exec node "$src/harness/bin/setup.mjs" guards "$dest/settings.json" --remove "$@" ;;
 esac
 
 # Claude orchestrates and is the only one required: without it nobody can use the skills.
