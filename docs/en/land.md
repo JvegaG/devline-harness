@@ -66,8 +66,8 @@ A review with twenty details hides the one that matters. And here each detail ha
 | What it finds | What happens |
 |---|---|
 | A real failure, big or small | Always reported, without a limit |
-| A matter of taste, such as a better name | 5 at most, and they do not cause another review |
-| A failure that was already there | Listed apart, and it does not count against the pull request. Git checks that the line is not from it |
+| A matter of taste, such as a better name | 5 at most ([you can change it](configuration.md)), and they do not cause another review |
+| A failure that was already there | Listed apart, and it does not count against the pull request. Git checks that the line is not from it, and the reviewer has to say why the change does not make it worse |
 
 ## Your own review rules
 

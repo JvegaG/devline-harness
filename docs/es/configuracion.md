@@ -30,6 +30,7 @@
 | `forge.maxIterations` | 4 | Vueltas antes de parar |
 | `forge.switchStrategyAfter` | 2 | Arreglos seguidos antes de cambiar quién lo hace |
 | `push.maxPerPr` | 2 | Subidas con cambios por pull request |
+| `land.maxStyleFindings` | 5 | Comentarios de gusto que se aceptan en cada revisión |
 | `polish.triggerBelow` | 7 | Nota por debajo de la cual se recomienda `/polish` |
 | `alwaysHuman` | acceso, pagos, migraciones, CI, dependencias… | Rutas que siempre revisa una persona. Las tuyas se suman |
 
