@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { fail } from './args.mjs';
@@ -20,6 +20,8 @@ export function writeJson(file, value) {
   mkdirSync(dirname(file), { recursive: true });
   const draft = `${file}.${process.pid}.tmp`;
   writeFileSync(draft, JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
+  const previous = statSync(file, { throwIfNoEntry: false });
+  if (previous) chmodSync(draft, previous.mode);
   renameSync(draft, file);
 }
 
@@ -82,7 +84,7 @@ export function changedAcceptance(dir, record) {
 export function missingChecks(dir, record, tree = snapshot(dir)) {
   const changed = changedAcceptance(dir, record);
   if (changed.length) return `Acceptance tests changed: ${changed.join(', ')}`;
-  if (!record.checks) return 'Run has never checked green or needs fresh checks';
+  if (!record.checks) return 'The checks have never passed, or the last time they failed';
   if (record.checks.tree !== tree || !tree) return 'The code changed since the last green checks';
   return null;
 }

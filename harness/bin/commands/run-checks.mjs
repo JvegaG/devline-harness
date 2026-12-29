@@ -63,7 +63,7 @@ const actions = {
   open({ dir, file, record, flags }) {
     requiredText(flags, 'run');
     if (flags.manual !== undefined) requiredText(flags, 'manual');
-    if (record && record.run !== flags.run) fail(`Run ${record.run} is already open in ${dir}`);
+    if (record && record.run !== flags.run) fail(`Run ${record.run} is already open in ${dir}: finish it, or drop it with close --abandon "<why>"`);
     if (!record) writeJson(file, {
       run: flags.run, manual: flags.manual ?? null, acceptance: null, unfrozen: [],
       checks: null, pause: null, blocks: 0, opened: treeOf(dir),

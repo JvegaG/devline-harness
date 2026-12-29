@@ -71,11 +71,13 @@ export const forgeCommands = {
   preflight({ flags }) {
     requiredText(flags, 'dir');
     const { dir, file } = runLocation(flags.dir);
-    const changed = changedAcceptance(dir, readJson(file));
+    const record = readJson(file);
+    const changed = changedAcceptance(dir, record);
     if (changed.length) {
       console.log(`⚠ Acceptance tests changed: ${changed.join(', ')}`);
       process.exitCode = 2;
     }
+    for (const { reason } of record?.unfrozen ?? []) console.log(`⚠ The acceptance tests were unfrozen, say it in the PR: ${reason}`);
     const target = { dir: flags.dir, base: flags.base ?? 'main' };
     const tests = (loadProfile(flags.dir).testPatterns ?? []).map((p) => new RegExp(p));
     const { added, removed } = diffAgainst({ ...target, exec: runCommand });
