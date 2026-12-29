@@ -330,6 +330,12 @@ test('record: decimals in the scores do not take a module under the bar of /poli
   assert.doesNotMatch(stdout, /recommend \/polish/);
 });
 
+test('record: a score just under the bar of /polish stays under it', () => {
+  const cli = createCli();
+  const scores = Object.fromEntries(['correctness', 'design', 'readability', 'dry', 'conventions', 'comments', 'size'].map((name) => [name, 6.94999999]));
+  assert.match(record(cli, reviewReport({ quality: [{ module: 'src/a', scores }] })).stdout, /recommend \/polish for src\/a \(6\.9\)/);
+});
+
 test('record: a score with a dimension missing or out of range is rejected', () => {
   const scores = { correctness: 9, design: 8, readability: 8, dry: 9, conventions: 10, comments: 10, size: 9 };
   for (const wrong of [{ ...scores, dry: undefined }, { ...scores, size: 11 }, { ...scores, design: '8' }, {}, null, false, 0, '']) {
@@ -339,4 +345,11 @@ test('record: a score with a dimension missing or out of range is rejected', () 
     assert.match(result.stderr, /quality\[0\]/);
     assert.equal(cli.events().length, 0);
   }
+});
+
+test('the judges of /polish receive the instructions of a repo that only has CLAUDE.md', () => {
+  const skill = readFileSync(join(BIN, '..', '..', 'skills', 'polish', 'SKILL.md'), 'utf8');
+  const judges = skill.slice(skill.indexOf('## Pairwise judge'));
+  assert.match(judges, /`judge` receives[^\n]*CLAUDE\.md/);
+  assert.match(judges, /paste the rubric and those same instructions/);
 });
