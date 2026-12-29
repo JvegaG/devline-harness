@@ -4,10 +4,12 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 
-import { judgeDelivery } from '../bin/lib/gpt-delivery.mjs';
+import { judgeDelivery } from '../bin/lib/delivery.mjs';
+import { providerOf } from '../bin/lib/providers.mjs';
 import { clean, createCli, createRepo } from './helpers.mjs';
 
 const DONE = { status: 'done', files: ['nuevo.ts'], done: ['a'], pending: [], reused: [], created: [], tests: { command: 'node --test', result: '3 en verde' } };
+const GPT = providerOf('gpt');
 const QUOTA = '[codex] Codex error: You hit your usage limit, try again in 2 hours';
 
 let repo;
@@ -19,7 +21,7 @@ const says = (answer) => `console.log(${JSON.stringify(typeof answer === 'string
 const writes = (file) => `require('node:fs').writeFileSync(${JSON.stringify(file)}, 'nuevo');`.replace("require('node:fs')", "(await import('node:fs'))");
 function gpt(source, { mode = 'write', prompt = 'haz el bloque', label = 'bloque/1' } = {}) {
   cli.codex(source);
-  return cli.run('gpt.sh', label, repo.dir, mode, 'medium', cli.file('prompt.md', prompt));
+  return cli.run('agent.sh', 'gpt', label, repo.dir, mode, 'medium', cli.file('prompt.md', prompt));
 }
 const delivery = (label = 'bloque/1') => cli.trust('delivery', '--dir', repo.dir, '--label', label);
 
@@ -47,11 +49,11 @@ test('write: a medias, lista lo que falta para que lo termine Claude', () => {
   const result = gpt(writes('nuevo.ts') + says({ status: 'incomplete', pending: ['falta el reintento'], reason: 'sin red' }));
   assert.equal(result.status, 6);
   assert.match(result.stdout, /sin red.*falta: falta el reintento/);
-  assert.equal(judgeDelivery({ mode: 'write', status: 0, report: { ...DONE, pending: ['algo'] }, changed: ['a'] }).state, 'incomplete');
+  assert.equal(judgeDelivery({ provider: GPT, mode: 'write', status: 0, report: { ...DONE, pending: ['algo'] }, changed: ['a'] }).state, 'incomplete');
 });
 
 test('write: confirmar con pendientes, sin criterios, sin pruebas o con archivos de otro bloque no es terminar', () => {
-  const state = (extra, changed = ['nuevo.ts']) => judgeDelivery({ mode: 'write', status: 0, report: { ...DONE, ...extra }, changed }).state;
+  const state = (extra, changed = ['nuevo.ts']) => judgeDelivery({ provider: GPT, mode: 'write', status: 0, report: { ...DONE, ...extra }, changed }).state;
   assert.equal(state({}), 'done');
   assert.equal(state({ files: ['nuevo.ts'] }, null), 'done');
   assert.equal(state({ pending: 'falta el reintento' }), 'incomplete');
@@ -78,22 +80,22 @@ test('un reintento sin Codex no hereda la entrega anterior', () => {
 
 test('un reintento sin encargo tampoco hereda la entrega anterior', () => {
   assert.equal(gpt(writes('nuevo.ts') + says(DONE)).status, 0);
-  assert.equal(cli.run('gpt.sh', 'bloque/1', repo.dir, 'write', 'medium', join(cli.home, 'no-existe.md')).status, 1);
+  assert.equal(cli.run('agent.sh', 'gpt', 'bloque/1', repo.dir, 'write', 'medium', join(cli.home, 'no-existe.md')).status, 1);
   assert.notEqual(delivery().status, 0);
 });
 
 test('cuando GPT vuelve a responder, deja de constar sin cuota; un fallo suyo no lo borra', () => {
-  cli.file('quota.json', { until: '2999-01-01T00:00:00Z' });
+  cli.quota('gpt', '2999-01-01T00:00:00Z');
   gpt('process.exit(3);');
   assert.equal(cli.trust('quota').status, 4);
   gpt(writes('nuevo.ts') + says(DONE));
   assert.equal(cli.trust('quota').status, 0);
 });
 
-test('sin cuota: imprime CUOTA, lo recuerda y dice lo que GPT dejó a medias', () => {
+test('sin cuota: lo dice, lo recuerda y dice lo que GPT dejó a medias', () => {
   const result = gpt(writes('medio.ts') + says(QUOTA) + 'process.exitCode = 1;');
   assert.equal(result.status, 4);
-  assert.match(result.stdout, /^CUOTA$/m);
+  assert.match(result.stdout, /^SIN CUOTA$/m);
   assert.match(result.stdout, /medio\.ts/);
   assert.equal(cli.trust('quota').status, 4);
 });
@@ -105,12 +107,12 @@ test('caída: sale con error aunque hubiera texto', () => {
 });
 
 test('sin el plugin de Codex se sigue con Claude', () => {
-  const result = createCli().run('gpt.sh');
+  const result = createCli().run('agent.sh');
   assert.notEqual(result.status, 0);
   cli.env.HARNESS_CODEX_DIR = join(cli.home, 'no-existe');
-  const missing = cli.run('gpt.sh', 'x', repo.dir, 'write', 'low', cli.file('p.md', 'x'));
+  const missing = cli.run('agent.sh', 'gpt', 'x', repo.dir, 'write', 'low', cli.file('p.md', 'x'));
   assert.equal(missing.status, 4);
-  assert.match(missing.stdout, /CUOTA/);
+  assert.match(missing.stdout, /NO DISPONIBLE\n.*Codex no está instalado.*\nSiguiente: claude/);
 });
 
 test('un encargo de 400 KB llega entero, con las bases de diseño y la forma de entregar', () => {
@@ -145,24 +147,26 @@ test('resume: solo da por hecho lo que GPT confirmó; lo demás lo termina Claud
   gpt(writes('d.ts') + says('ya'), { label: 'd' });
   const running = (id, extra) => ({ id, status: 'running', ...extra });
   mkdirSync(join(repo.dir, '.harness-out'), { recursive: true });
-  const started = { mode: 'write', state: 'running', startedAt: new Date().toISOString(), before: null };
+  const started = { provider: 'gpt', name: 'GPT', mode: 'write', state: 'running', startedAt: new Date().toISOString(), before: null };
   writeFileSync(join(repo.dir, '.harness-out/viva.delivery.json'), JSON.stringify({ ...started, pid: process.pid }));
   writeFileSync(join(repo.dir, '.harness-out/cortada.delivery.json'), JSON.stringify({ ...started, pid: 2 ** 22 + 1 }));
   writeFileSync(join(repo.dir, '.harness-out/forge-r.json'), JSON.stringify({
     phase: 'build', round: 1, maxIterations: 4,
     blocks: [
-      { id: 'A', status: 'done' }, { id: 'J', status: 'done', writer: 'gpt', label: 'b' }, { id: 'K', status: 'done', writer: 'gpt', label: 'nunca' }, { id: 'L', status: 'done', writer: 'GPT' }, { id: 'M', status: 'delivered' }, running('B', { writer: 'gpt', label: 'b' }), running('C', { writer: 'gpt', label: 'c' }), running('D', { writer: 'gpt', label: 'd' }),
+      { id: 'A', status: 'done' }, { id: 'J', status: 'done', writer: 'gpt', label: 'b' }, { id: 'K', status: 'done', writer: 'gpt', label: 'nunca' }, { id: 'L', status: 'done', writer: 'GPT' }, { id: 'M', status: 'delivered' }, { id: 'N', status: 'done', writer: 'gpt-6.2-sol' }, { id: 'O', status: 'done', writer: 'retirado', label: 'x' }, { id: 'P', status: 'done', writer: 'implementer' }, running('B', { writer: 'gpt', label: 'b' }), running('C', { writer: 'gpt', label: 'c' }), running('D', { writer: 'gpt', label: 'd' }),
       running('E', { writer: 'gpt', label: 'viva' }), running('F', { writer: 'gpt', label: 'cortada' }),
       running('G', { writer: 'gpt', label: 'nunca' }), running('H', { writer: 'implementer' }), { id: 'I', status: 'pending' },
     ],
   }));
   const { stdout } = cli.trust('resume', '--dir', repo.dir, '--run', 'r');
-  assert.match(stdout, /^Hechos: A, J$/m);
-  assert.match(stdout, /- K: .*no consta que GPT lo entregara/);
+  assert.match(stdout, /^Hechos: A, J, P$/m);
+  assert.match(stdout, /- K: .*no consta que su autor lo entregara/);
   assert.match(stdout, /- L: .*no consta/);
+  assert.match(stdout, /- N: .*no consta/);
+  assert.match(stdout, /- O: .*no consta/);
   assert.match(stdout, /- M: .*«delivered», que no existe/);
-  assert.match(stdout, /^GPT confirma que los terminó.*: B$/m);
-  assert.match(stdout, /^GPT sigue con ellos.*: E$/m);
+  assert.match(stdout, /^Entregados y confirmados.*: B$/m);
+  assert.match(stdout, /^Su autor sigue con ellos.*: E$/m);
   assert.match(stdout, /- C: .*sin cuota.*c\.ts/);
   assert.match(stdout, /- D: .*sin decir si terminó/);
   assert.match(stdout, /- F: .*se cortó/);

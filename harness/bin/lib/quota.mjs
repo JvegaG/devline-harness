@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { POLICY } from './ledger.mjs';
@@ -6,13 +6,9 @@ import { CACHE_DIR } from './paths.mjs';
 
 const MINUTE = 60_000;
 
-export const QUOTA_FILE = process.env.HARNESS_QUOTA_FILE ?? join(CACHE_DIR, 'gpt-quota.json');
+export const quotaFile = (id) => join(CACHE_DIR, `quota-${id}.json`);
 
-const CODEX_ERROR = /^\[codex\] Codex error:[^\n]*\b(usage limit|rate limit|quota)\b[^\n]*/im;
-
-export function quotaErrorLine(logText) {
-  return CODEX_ERROR.exec(logText)?.[0] ?? null;
-}
+export const quotaErrorLine = (provider, output) => provider.quotaError.exec(output)?.[0] ?? null;
 
 export function resetFromLog(text, now = Date.now()) {
   const relative = /try again in\s+(\d+)\s*(minute|min|hour|h)/i.exec(text);
@@ -32,31 +28,19 @@ export function resetFromLog(text, now = Date.now()) {
   return at.getTime() <= now ? at.getTime() + 24 * 60 * MINUTE : at.getTime();
 }
 
-export function quotaHit(logText, now = Date.now(), file = QUOTA_FILE) {
-  const retry = (POLICY.quota?.gptRetryAfterMinutes ?? 60) * MINUTE;
-  const state = { detectedAt: new Date(now).toISOString(), until: new Date(resetFromLog(logText, now) ?? now + retry).toISOString() };
+export function quotaHit(provider, line, now = Date.now()) {
+  const until = resetFromLog(line, now) ?? now + POLICY.providers.retryAfterMinutes * MINUTE;
+  const file = quotaFile(provider.id);
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(state) + '\n');
-  return state;
+  writeFileSync(file, `${JSON.stringify({ detectedAt: new Date(now).toISOString(), until: new Date(until).toISOString() })}\n`);
 }
 
-export function quotaClear(file = QUOTA_FILE) {
-  rmSync(file, { force: true });
-}
+export const quotaClear = (provider) => rmSync(quotaFile(provider.id), { force: true });
 
-const CODEX_DIR = process.env.HARNESS_CODEX_DIR ?? join(process.env.HOME ?? '.', '.claude', 'plugins', 'cache', 'openai-codex', 'codex');
-
-export function codexInstalled(dir = CODEX_DIR) {
-  try {
-    return readdirSync(dir).some((version) => existsSync(join(dir, version, 'scripts', 'codex-companion.mjs')));
-  } catch {
-    return false;
-  }
-}
-
-export function gptStatus(now = Date.now(), file = QUOTA_FILE, installed = codexInstalled()) {
-  if (!installed) return { available: false, until: null, reason: 'Codex no está instalado en esta máquina' };
-  if (!existsSync(file)) return { available: true, until: null };
-  const { until } = JSON.parse(readFileSync(file, 'utf8'));
-  return Date.parse(until) <= now ? { available: true, until: null } : { available: false, until };
+/** ¿Se le puede encargar algo ahora? Si no, `reason` dice por qué. */
+export function providerStatus(provider, now = Date.now()) {
+  if (!provider.installed()) return { available: false, until: null, reason: `${provider.tool} no está instalado en esta máquina` };
+  if (!existsSync(quotaFile(provider.id))) return { available: true, until: null, reason: null };
+  const { until } = JSON.parse(readFileSync(quotaFile(provider.id), 'utf8'));
+  return Date.parse(until) <= now ? { available: true, until: null, reason: null } : { available: false, until, reason: `sin cuota hasta ${until}` };
 }

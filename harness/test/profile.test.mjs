@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 import { showFinding } from '../bin/lib/show.mjs';
 import { BIN, clean, createCli, createRepo, newDir } from './helpers.mjs';
@@ -335,6 +335,17 @@ test('install.sh: con las carpetas ya enlazadas al clon no toca los originales',
   assert.deepEqual(readdirSync(join(clone, 'skills')).sort(), ['calibrate', 'forge', 'land', 'polish']);
   for (const file of ['skills/forge/SKILL.md', 'agents/reviewer.md']) assert.match(readFileSync(join(clone, file), 'utf8'), /^name: /m);
   assert.equal(readdirSync(join(clone, 'agents')).filter((name) => name.includes('.bak')).length, 0);
+});
+
+test('install.sh: sin Claude Code se para, lo explica y no toca nada', () => {
+  rmSync(join(cli.home, 'bin', 'claude'));
+  const only = join(cli.home, 'solo');
+  mkdirSync(only);
+  for (const name of ['bash', 'sh', 'dirname', 'date', 'mkdir', 'ln', 'mktemp', 'rm', 'sed', 'env', 'node', 'git']) symlinkSync(execFileSync('which', [name], { encoding: 'utf8' }).trim(), join(only, name));
+  const alone = spawnSync('bash', [join(BIN, '..', '..', 'install.sh')], { env: { ...cli.env, PATH: only, CLAUDECODE: '' }, encoding: 'utf8' });
+  assert.equal(alone.status, 1);
+  assert.match(alone.stderr, /Falta Claude Code/);
+  assert.equal(existsSync(join(cli.home, '.claude')), false);
 });
 
 test('install.sh: si el clon es ~/.claude, lo dice y no toca nada', () => {

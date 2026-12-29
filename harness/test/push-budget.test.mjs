@@ -53,11 +53,11 @@ test('push: avisa de cuál es el último, se para en el tope y no inventa lo que
 
 test('informe de GPT: vale el objeto con el que termina la respuesta, con o sin bloque de código', () => {
   const report = '{\n  "findings": [\n    {"title": "x"},\n    {"title": "y"}\n  ],\n  "ready": false\n}';
-  assert.deepEqual(finalJson(`ruido\n{"findings": []}\n[codex] Turn\n\`\`\`json\n${report}\n\`\`\`\n=== GPT terminó ===\n`), JSON.parse(report));
+  assert.deepEqual(finalJson(`ruido\n{"findings": []}\n[codex] Turn\n\`\`\`json\n${report}\n\`\`\`\n`), JSON.parse(report));
 });
 
 test('informe de GPT: un ejemplo anterior no se toma por informe', () => {
-  assert.equal(finalJson('{"findings": []}\nreview aborted\n=== GPT terminó ==='), null);
+  assert.equal(finalJson('{"findings": []}\nreview aborted'), null);
   assert.equal(finalJson('sin informe\n{ roto }'), null);
   assert.equal(finalJson(''), null);
 });

@@ -1,0 +1,176 @@
+#!/usr/bin/env node
+/**
+ * Encarga una tarea a un proveedor y dice si confirmó que la terminó, sin que Claude lea el log.
+ * uso: agent.sh <proveedor> <etiqueta> <carpeta> <write|review|read> <low|medium|high> <archivo-encargo>
+ *   write   implementa; se le añaden principles.md y contracts/write.md
+ *   review  revisa un PR; se le añade el encargo completo de agents/reviewer.md
+ *   read    solo lectura, con el encargo tal cual
+ * Deja el informe en .harness-out/<etiqueta>.json y el estado en .harness-out/<etiqueta>.delivery.json.
+ * Sale con 0 solo si terminó; 4 sin cuota o no disponible (dice quién sigue), 5 sin confirmar, 6 a medias, 7 si falló, 128+n si lo cortó una señal.
+ */
+import { spawn } from 'node:child_process';
+import { appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+import { UsageError, fail, oneOf } from './lib/args.mjs';
+import { EXIT_CODES, deliveryText, fileLabel, finishDelivery, forgetDelivery, recordAbsence, reportPath, startDelivery } from './lib/delivery.mjs';
+import { runCommand } from './lib/exec.mjs';
+import { CACHE_DIR, HARNESS_DIR } from './lib/paths.mjs';
+import { PROVIDERS, providerOf } from './lib/providers.mjs';
+import { availableProviders, externalProviders } from './lib/provider-choice.mjs';
+import { providerStatus } from './lib/quota.mjs';
+
+const USAGE = 'uso: agent.sh <proveedor> <etiqueta> <carpeta> <write|review|read> <low|medium|high> <archivo-encargo>';
+
+const harnessFile = (...path) => readFileSync(join(HARNESS_DIR, ...path), 'utf8');
+const withoutFrontmatter = (text) => text.replace(/^---\n[\s\S]*?\n---\n/, '');
+const ADDED = {
+  write: () => [harnessFile('principles.md'), harnessFile('contracts', 'write.md')],
+  review: () => [withoutFrontmatter(harnessFile('..', 'agents', 'reviewer.md')), harnessFile('security.md'), harnessFile('rubric.md'), harnessFile('contracts', 'review-readonly.md')],
+  read: () => [],
+};
+
+function parseCall(argv) {
+  if (argv.length !== 6) fail(USAGE);
+  const [id, label, dir, mode, effort, prompt] = argv;
+  const provider = providerOf(id) ?? fail(`no hay ningún proveedor «${id}»: ${PROVIDERS.map((p) => p.id).join(', ')}`);
+  if (provider.required) fail(`${provider.name} trabaja con sus propios agentes (implementer, reviewer), no con agent.sh`);
+  if (!existsSync(dir)) fail(`no existe la carpeta ${dir}`);
+  if (mode !== 'write' && !provider.readOnly) fail(`${provider.name} no garantiza que al revisar solo lea: por ahora solo puede escribir`);
+  return { provider, label, dir: resolve(dir), mode: oneOf('modo', mode, ['write', 'review', 'read']), effort: oneOf('esfuerzo', effort, ['low', 'medium', 'high']), prompt: resolve(prompt) };
+}
+
+/** Sin encargo no se lanza nada: lo entregado antes con esa etiqueta deja de valer. */
+function readPrompt({ prompt, dir, label }) {
+  try {
+    return readFileSync(prompt, 'utf8');
+  } catch {
+    forgetDelivery(dir, label);
+    return fail(`no se puede leer ${prompt}`);
+  }
+}
+
+/** Los informes son del harness, no del repo: git no debe verlos. */
+function ignoreReports(dir) {
+  mkdirSync(join(dir, '.harness-out'), { recursive: true });
+  let exclude;
+  try { exclude = resolve(dir, runCommand('git', ['rev-parse', '--git-path', 'info/exclude'], dir).trim()); } catch { return; }
+  mkdirSync(join(exclude, '..'), { recursive: true });
+  const text = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
+  if (!text.split('\n').includes('.harness-out/')) appendFileSync(exclude, `${text && !text.endsWith('\n') ? '\n' : ''}.harness-out/\n`);
+}
+
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+
+/** Pasa la señal al programa y a todo lo que lanzó; si insisten, lo mata. Así no queda nadie escribiendo detrás. */
+function forwardSignals(child) {
+  let received = null;
+  const forward = (signal) => {
+    try { process.kill(-child.pid, received ? 'SIGKILL' : signal); } catch { /* ya había terminado */ }
+    received ??= signal;
+  };
+  SIGNALS.forEach((signal) => process.on(signal, forward));
+  return { received: () => received, stop: () => SIGNALS.forEach((signal) => process.off(signal, forward)) };
+}
+
+/** Lo que dice el programa va al log según llega, y a la vez se guarda para leer su respuesta. */
+function run({ cmd, args, stdin, env }, { cwd, log }) {
+  return new Promise((done) => {
+    const input = stdin ? openSync(stdin, 'r') : 'ignore';
+    const child = spawn(cmd, args, { cwd, env: { ...process.env, ...env }, stdio: [input, 'pipe', 'pipe'], detached: true });
+    if (stdin) closeSync(input);
+    const signals = forwardSignals(child);
+    const chunks = [];
+    const keep = (chunk) => { chunks.push(chunk); appendFileSync(log, chunk); };
+    child.stdout.on('data', keep);
+    child.stderr.on('data', keep);
+    const end = (code) => {
+      signals.stop();
+      const signal = signals.received();
+      done({ status: signal ? 128 + constants.signals[signal] : code, interrupted: Boolean(signal), output: Buffer.concat(chunks).toString('utf8') });
+    };
+    child.on('error', (error) => { keep(Buffer.from(`${error.message}\n`)); end(127); });
+    child.on('close', (code) => end(code ?? 1));
+  });
+}
+
+function nextText(provider) {
+  const next = availableProviders().find(({ id }) => id !== provider.id);
+  return next ? `Siguiente: ${next.id}` : 'Siguiente: claude (no queda otro proveedor)';
+}
+
+function unavailableReason(provider) {
+  if (!externalProviders().includes(provider)) return `${provider.name} está excluido en su configuración (providers.exclude)`;
+  // Con la cuota gastada se prueba igual: el límite puede haberse levantado antes de la hora anotada.
+  return provider.installed() ? null : providerStatus(provider).reason;
+}
+
+/** Que no se pueda borrar lo temporal no cambia el resultado del encargo. */
+function removeScratch(scratch) {
+  try {
+    // Hay cachés que dejan sus carpetas sin permiso de escritura.
+    runCommand('chmod', ['-R', 'u+rwX', scratch]);
+    rmSync(scratch, { recursive: true, force: true });
+  } catch (error) {
+    console.error(`agent: no se pudo borrar ${scratch} (${error.message.split('\n')[0]})`);
+  }
+}
+
+function writeRequest({ label, mode, text, scratch }) {
+  const file = join(scratch, 'encargo.md');
+  writeFileSync(file, [`[${label}]\n${text}`, ...ADDED[mode]()].join('\n\n'), { mode: 0o600 });
+  return file;
+}
+
+function startLog({ provider, label, model }) {
+  mkdirSync(CACHE_DIR, { recursive: true });
+  const log = join(CACHE_DIR, `${provider.id}-${fileLabel(label)}.log`);
+  writeFileSync(log, `=== ${provider.name} (${model}) · ${label} · ${new Date().toISOString()} ===\n`);
+  console.log(log);
+  return log;
+}
+
+function report(delivery, { provider, dir, label }) {
+  if (delivery.state === 'quota') console.log(`SIN CUOTA\n${nextText(provider)}`);
+  console.log(`${delivery.state}: ${deliveryText(delivery)}`);
+  if (existsSync(reportPath(dir, label))) console.log(reportPath(dir, label));
+}
+
+/** Encarga el trabajo y devuelve el código de salida. Todo lo temporal vive en `scratch`. */
+async function delegate({ provider, label, dir, mode, effort, text }, scratch) {
+  const requestFile = writeRequest({ label, mode, text, scratch });
+  const model = process.env[`${provider.id.toUpperCase()}_MODEL`] || provider.models[mode];
+  const log = startLog({ provider, label, model });
+
+  startDelivery({ provider, dir, label, mode, pid: process.pid });
+  const { status, interrupted, output } = await run(provider.command({ mode, model, effort, requestFile, dir }), { cwd: dir, log });
+  const delivery = finishDelivery({ provider, dir, label, status, output });
+  report(delivery, { provider, dir, label });
+  return interrupted ? status : EXIT_CODES[delivery.state];
+}
+
+async function main(argv) {
+  const call = parseCall(argv);
+  const { provider, label, dir, mode } = call;
+  const text = readPrompt(call);
+  ignoreReports(dir);
+
+  const missing = unavailableReason(provider);
+  if (missing) {
+    recordAbsence({ provider, dir, label, mode, reason: missing });
+    console.log(`NO DISPONIBLE\n${missing}\n${nextText(provider)}`);
+    return EXIT_CODES.quota;
+  }
+
+  // Desde aquí, lo entregado antes con esta etiqueta ya no vale, aunque ni siquiera se llegue a lanzar.
+  forgetDelivery(dir, label);
+  const scratch = mkdtempSync(join(tmpdir(), 'harness-agent-'));
+  try {
+    return await delegate({ ...call, text }, scratch);
+  } finally {
+    removeScratch(scratch);
+  }
+}
+
+process.exitCode = await main(process.argv.slice(2)).catch((error) => { console.error(`agent: ${error.message}`); return error instanceof UsageError ? 1 : EXIT_CODES.failed; });

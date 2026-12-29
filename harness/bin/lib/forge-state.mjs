@@ -8,18 +8,19 @@ export function loadForgeState(dir, run) {
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
 }
 
-const UNPROVEN = { state: 'unconfirmed', reason: 'el estado lo da por hecho, pero no consta que GPT lo entregara' };
+const UNPROVEN = { state: 'unconfirmed', reason: 'el estado lo da por hecho, pero no consta que su autor lo entregara' };
 
 const KNOWN = ['done', 'running', 'pending'];
-const isGpt = ({ writer }) => /gpt|codex/i.test(writer ?? '');
+/** Ante un escritor desconocido se pide su entrega: darlo por hecho sin ella dejaría pasar un bloque a medias. */
+const isExternal = ({ writer }) => Boolean(writer) && !/claude|opus|sonnet|implementer|e2e-tester|refactorer/i.test(writer);
 const unknownStatus = ({ id, status }) => ({ id, delivery: { state: 'unconfirmed', reason: `el estado del bloque es «${status}», que no existe (${KNOWN.join(', ')})` } });
 
-/** Un bloque de GPT está hecho solo si GPT lo dijo. Si no, lo que dejara escrito lo continúa Claude. */
+/** Un bloque de otro proveedor está hecho solo si lo dijo él. Si no, lo que dejara escrito lo continúa Claude. */
 export function resumePlan(state, deliveryOf) {
   const blocks = state.blocks ?? [];
-  const deliveryOfBlock = (b) => (isGpt(b) && b.label ? deliveryOf(b.label) : null);
+  const deliveryOfBlock = (b) => (isExternal(b) && b.label ? deliveryOf(b.label) : null);
   const marked = blocks.filter((b) => b.status === 'done').map((b) => ({ id: b.id, writer: b.writer, delivery: deliveryOfBlock(b) }));
-  const isProven = ({ delivery, ...block }) => !isGpt(block) || delivery?.state === 'done';
+  const isProven = ({ delivery, ...block }) => !isExternal(block) || delivery?.state === 'done';
   const running = blocks
     .filter((b) => b.status === 'running')
     .map((b) => ({ id: b.id, delivery: deliveryOfBlock(b) }));
@@ -31,7 +32,7 @@ export function resumePlan(state, deliveryOf) {
     maxIterations: state.maxIterations ?? null,
     greenSha: state.greenSha ?? null,
     done: ids(marked.filter(isProven)),
-    deliveredByGpt: ids(inState('done')),
+    delivered: ids(inState('done')),
     stillRunning: ids(inState('running')),
     toFinish: [
       ...inState('quota', 'unconfirmed', 'incomplete', 'failed'),

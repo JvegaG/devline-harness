@@ -1,11 +1,7 @@
-import { readFileSync } from 'node:fs';
-
-import { isMain } from './is-main.mjs';
-
-const NOISE = /^\s*(```.*|=== GPT terminó ===)?\s*$/;
+const NOISE = /^\s*(```.*)?\s*$/;
 
 /**
- * Objeto JSON con el que termina un log. GPT en modo `read` no puede escribir archivos, así que
+ * Objeto JSON con el que termina un log. Un proveedor que solo puede leer no escribe archivos, así que
  * entrega su informe como respuesta final. Si detrás hay más texto no es su informe, sino un ejemplo
  * o un intento anterior: se devuelve null en vez de darlo por bueno.
  */
@@ -18,10 +14,4 @@ export function finalJson(text) {
     try { longest = JSON.parse(lines.slice(start).join('\n')); } catch { /* aún no es un objeto completo */ }
   }
   return longest;
-}
-
-if (isMain(import.meta.url)) {
-  const report = finalJson(readFileSync(process.argv[2], 'utf8'));
-  if (!report) process.exit(1);
-  console.log(JSON.stringify(report, null, 2));
 }

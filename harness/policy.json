@@ -31,9 +31,11 @@
     "maxRounds": 2,
     "notes": "Se lanza a mano, desde /land (nota < triggerBelow) o desde el informe de /calibrate. 1 GPT + 1 Sonnet; 2ª ronda solo si ninguno gana y la base sigue < triggerBelow."
   },
-  "quota": {
-    "gptRetryAfterMinutes": 60,
-    "notes": "gpt.sh guarda ~/.cache/devline-harness/gpt-quota.json al quedarse sin cuota (hasta la hora de reinicio que informe Codex o detectedAt + gptRetryAfterMinutes) y lo borra al responder bien. /forge, /land y /polish lo consultan con trust.mjs quota."
+  "providers": {
+    "order": [],
+    "exclude": [],
+    "retryAfterMinutes": 60,
+    "notes": "A quién se le encarga trabajo además de Claude. order: quién va primero (ids de harness/providers); los que no estén van después, en el orden del harness. exclude: a quién no usar aunque esté instalado. Al quedarse sin cuota se guarda hasta cuándo en ~/.cache/devline-harness/quota-<id>.json: la hora que informe el proveedor o, si no la dice, retryAfterMinutes. Se borra cuando vuelve a responder."
   },
   "push": {
     "maxPerPr": 2,

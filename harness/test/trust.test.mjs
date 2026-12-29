@@ -5,7 +5,8 @@ import { test } from 'node:test';
 import { evaluateGate, measureSize, parseNumstat, authorLinesByFamily, recordedAuthorLines, reviewerPlan, sensitiveFiles, writingFamilies } from '../bin/lib/gate.mjs';
 import { matchesGlob } from '../bin/lib/glob.mjs';
 import { POLICY } from '../bin/lib/ledger.mjs';
-import { gptStatus, quotaClear, quotaErrorLine, quotaHit, resetFromLog } from '../bin/lib/quota.mjs';
+import { providerOf } from '../bin/lib/providers.mjs';
+import { providerStatus, quotaClear, quotaErrorLine, quotaHit, resetFromLog } from '../bin/lib/quota.mjs';
 import { budgetText, iterationBudget, latestQuality, polishCandidates } from '../bin/lib/runs.mjs';
 import { computeStats, levelOf, wilsonLower } from '../bin/lib/stats.mjs';
 import { changedPositions } from '../bin/lib/patch.mjs';
@@ -249,7 +250,7 @@ test('quality y reviewers: comandos CLI con salida estable', async () => {
   const ledger = `${tmp}/events.jsonl`;
   mkdirSync(`${tmp}/codex/1.0/scripts`, { recursive: true });
   writeFileSync(`${tmp}/codex/1.0/scripts/codex-companion.mjs`, '');
-  const env = { ...process.env, HARNESS_LEDGER: ledger, HARNESS_CODEX_DIR: `${tmp}/codex`, HARNESS_QUOTA_FILE: `${tmp}/gpt-quota.json` };
+  const env = { ...process.env, HARNESS_LEDGER: ledger, HARNESS_CODEX_DIR: `${tmp}/codex`, HOME: tmp };
   const run = (...args) => execFileSync('node', [new URL('../bin/trust.mjs', import.meta.url).pathname, ...args], { env, encoding: 'utf8' });
   assert.match(run('quality', '--repo', 'r1', '--module', 'src/scope', '--score', '6.2', '--rater', 'reviewer-gpt'), /\(reviewer-gpt\) < 7: recomendar \/polish <rama> src\/scope/);
   assert.match(run('quality', '--repo', 'r1', '--get', '--module', 'src/scope'), /"score":6.2/);
@@ -281,28 +282,27 @@ test('candidatos a /polish: la nota lleva su rater', () => {
   assert.equal(polishCandidates(events, 'r1')[0].rater, 'reviewer-gpt');
 });
 
-test('cuota: el estado caduca y GPT vuelve a estar disponible', async () => {
-  const { mkdtempSync } = await import('node:fs');
-  const { tmpdir } = await import('node:os');
-  const file = `${mkdtempSync(`${tmpdir()}/quota-`)}/gpt-quota.json`;
-  const state = quotaHit('Error: usage limit reached', NOW, file);
-  assert.equal(Date.parse(state.until) - NOW, POLICY.quota.gptRetryAfterMinutes * 60_000);
-  assert.equal(gptStatus(NOW + 1000, file, true).available, false);
-  assert.equal(gptStatus(Date.parse(state.until) + 1, file, true).available, true);
-  quotaClear(file);
-  assert.equal(gptStatus(NOW, file, true).available, true);
-  assert.match(gptStatus(NOW, file, false).reason, /Codex no está instalado/);
+test('cuota: el estado caduca y el proveedor vuelve a estar disponible', () => {
+  const gpt = { ...providerOf('gpt'), installed: () => true };
+  const end = NOW + POLICY.providers.retryAfterMinutes * 60_000;
+  quotaHit(gpt, 'Error: usage limit reached', NOW);
+  assert.match(providerStatus(gpt, NOW + 1000).reason, /^sin cuota hasta /);
+  assert.equal(providerStatus(gpt, end - 1).available, false);
+  assert.equal(providerStatus(gpt, end + 1).available, true);
+  quotaClear(gpt);
+  assert.equal(providerStatus(gpt, NOW).available, true);
+  assert.match(providerStatus({ ...gpt, installed: () => false }, NOW).reason, /Codex no está instalado/);
   assert.equal(resetFromLog('429: try again in 2 hours', NOW), NOW + 120 * 60_000);
 });
 
 test('cuota: solo la línea de error de Codex cuenta, no el trabajo de GPT que menciona 429', () => {
   const real = 'trabajando…\n[codex] Codex error: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 11:01 PM.\n[codex] Turn failed.';
   const work = '- HTTP 408, 429 y 503 son transitorios. El 429 usa backoff; quota del cliente y rate limit documentados.\n=== GPT terminó ===';
-  assert.match(quotaErrorLine(real), /usage limit/);
-  assert.equal(quotaErrorLine(work), null);
+  assert.match(quotaErrorLine(providerOf('gpt'), real), /usage limit/);
+  assert.equal(quotaErrorLine(providerOf('gpt'), work), null);
   const at = new Date(NOW); at.setHours(23, 1, 0, 0);
   const expected = at.getTime() <= NOW ? at.getTime() + 86_400_000 : at.getTime();
-  assert.equal(resetFromLog(quotaErrorLine(real), NOW), expected);
+  assert.equal(resetFromLog(quotaErrorLine(providerOf('gpt'), real), NOW), expected);
 });
 
 test('cuota: con el límite semanal Codex da el día y se respeta', () => {
