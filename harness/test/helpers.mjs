@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 export const BIN = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin');
 
 const temporary = [];
-export const newDir = () => { const path = mkdtempSync(join(tmpdir(), 'harness-test-')); temporary.push(path); return path; };
+export const newDir = () => { const path = mkdtempSync(join(realpathSync(tmpdir()), 'harness-test-')); temporary.push(path); return path; };
 export const clean = () => temporary.splice(0).forEach((path) => rmSync(path, { recursive: true, force: true }));
 
 /** Repo git de verdad, con su remoto, para no simular lo que git hace. */

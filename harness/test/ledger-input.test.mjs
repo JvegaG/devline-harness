@@ -103,3 +103,14 @@ test('seed: no se pueden encontrar más bugs de los sembrados', () => {
   const seed = (found) => createCli().trust('seed', '--agent', 'reviewer-gpt', '--repo', 'r', '--lang', 'ts', '--seeded', '12', '--found', String(found), '--seeded-high', '5', '--found-high', '5').status;
   assert.deepEqual([seed(12), seed(13)], [0, 1]);
 });
+
+test('modelo: con punto o con guion es el mismo, también en lo ya guardado', () => {
+  const stored = (id, model) => ({ type: 'finding', id, agent: 'reviewer-claude', repo: 'demo', lang: 'ts', pr: '1', severity: 'low', title: id, model, ts: '2026-12-01T00:00:00Z' });
+  const mixed = createCli({ events: [stored('a1', 'claude-opus-5.6'), stored('b2', 'claude-opus-5-6')] });
+  const add = mixed.trust('finding', '--agent', 'reviewer-claude', '--repo', 'demo', '--lang', 'ts', '--pr', '1', '--severity', 'low', '--title', 'x', '--model', 'claude-opus-5.6');
+  assert.equal(add.status, 0, add.stderr);
+  assert.equal(mixed.events().at(-1).model, 'claude-opus-5-6');
+  const { stdout } = mixed.trust('report');
+  assert.match(stdout, /claude-opus-5-6/);
+  assert.doesNotMatch(stdout, /claude-opus-5\.6/);
+});
