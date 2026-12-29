@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { loadProfile } from '../profile.mjs';
 import { UsageError, csv, fail, requiredText } from '../lib/args.mjs';
 import { runCommand } from '../lib/exec.mjs';
+import { baseRef } from '../lib/refs.mjs';
 import { ignoreReports } from '../lib/report-ignore.mjs';
 import { changedAcceptance, currentBranch, currentSession, freezeFiles, git, gitPaths, inside, missingChecks, readJson, registerRun, runLocation, saveRun, writeJson } from '../lib/run-record.mjs';
 import { changedSince, snapshot } from '../lib/snapshot.mjs';
@@ -145,7 +146,7 @@ const actions = {
     let checks;
     try {
       save({ checks: null });
-      const result = runChecks(dir, flags.base ?? 'main', record);
+      const result = runChecks(dir, baseRef(flags.base ?? 'main', { dir, exec: runCommand }), record);
       ({ checks } = result);
       if (result.error) {
         validate();

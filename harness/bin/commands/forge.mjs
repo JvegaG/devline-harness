@@ -13,6 +13,7 @@ import { POLICY, append, readEvents } from '../lib/ledger.mjs';
 import { PROVIDERS, providerOf } from '../lib/providers.mjs';
 import { externalProviders, isOff } from '../lib/provider-choice.mjs';
 import { providerStatus, quotaClear } from '../lib/quota.mjs';
+import { baseRef } from '../lib/refs.mjs';
 import { findReuse } from '../lib/reuse.mjs';
 import { changedAcceptance, currentBranch, currentSession, readJson, registerRun, runLocation, saveRun } from '../lib/run-record.mjs';
 import { budgetText, iterationBudget } from '../lib/runs.mjs';
@@ -36,6 +37,8 @@ function leaksOf(target) {
   const seen = new Set(own.secrets.map(({ file, line }) => `${file}:${line}`));
   return { ...own, secrets: [...own.secrets, ...(other ?? []).filter(({ file, line }) => !seen.has(`${file}:${line}`))], onlyOwn: !other, unread: published.unread };
 }
+
+const comparison = ({ dir, base = 'main' }) => ({ dir, base: baseRef(base, { dir, exec: runCommand }) });
 
 /** `bite` was cut and left a broken line in the code: publishing it would publish the failure. */
 function interruptedBite(dir) {
@@ -64,7 +67,7 @@ function reuseReport({ created, repeated }) {
 export const forgeCommands = {
   size({ flags }) {
     requiredText(flags, 'dir');
-    const { over, text } = sizeReport({ dir: flags.dir, base: flags.base ?? 'main' });
+    const { over, text } = sizeReport(comparison(flags));
     console.log(text);
     if (over) process.exitCode = 2;
   },
@@ -85,7 +88,7 @@ export const forgeCommands = {
       const event = entry.abandoned ? 'A run with frozen acceptance tests was abandoned' : 'The acceptance tests were unfrozen';
       console.log(`⚠ ${event} (run ${entry.run}, ${entry.at.slice(0, 10)}), say it in the PR: ${entry.reason}`);
     }
-    const target = { dir: flags.dir, base: flags.base ?? 'main' };
+    const target = comparison(flags);
     const tests = (loadProfile(flags.dir).testPatterns ?? []).map((p) => new RegExp(p));
     const { added, removed } = diffAgainst({ ...target, exec: runCommand });
     const size = sizeReport(target);

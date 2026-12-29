@@ -11,7 +11,7 @@ import { reportProblems, withCurrentAreas } from '../lib/review-report.mjs';
 import { repoIdentity } from '../lib/repo-identity.mjs';
 import { showFinding } from '../lib/show.mjs';
 import { visible } from '../lib/visible.mjs';
-import { JUDGES, STYLE, modelOf, reviewerOf, severityOf } from '../lib/vocabulary.mjs';
+import { CATEGORIES, JUDGES, STYLE, modelOf, reviewerOf, severityOf } from '../lib/vocabulary.mjs';
 
 const newId = () => randomUUID().slice(0, 8);
 
@@ -134,6 +134,8 @@ export const findingCommands = {
 
   finding({ flags }) {
     requiredText(flags, 'agent', 'repo', 'lang', 'severity', 'title');
+    if (flags.category !== undefined) oneOf('--category', flags.category, CATEGORIES);
+    if (flags.category === STYLE && flags.severity !== 'low') fail(`a finding of ${STYLE} is always low: if it breaks something, it has another category`);
     const id = newId();
     append({ type: 'finding', id, agent: reviewerOf(flags.agent), repo: flags.repo, lang: flags.lang, pr: flags.pr ?? null,
       model: flags.model === undefined ? null : modelOf(flags.model), sha: flags.sha ?? null,

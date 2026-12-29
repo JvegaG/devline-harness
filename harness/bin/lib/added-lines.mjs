@@ -32,7 +32,7 @@ export function changedLines(diff) {
   return { added, removed, unread };
 }
 
-const PATCH = ['-U0', '--inter-hunk-context=0', '--no-relative', '--no-textconv', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/'];
+export const PATCH = ['-U0', '--inter-hunk-context=0', '--no-relative', '--no-textconv', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/'];
 
 /**
  * Everything a push of the branch would publish: also what one commit added and another removed, because the first is still

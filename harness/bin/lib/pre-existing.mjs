@@ -1,5 +1,7 @@
+import { PATCH, changedLines } from './added-lines.mjs';
 import { fail } from './args.mjs';
 import { samePr } from './ledger.mjs';
+import { baseRef } from './refs.mjs';
 import { visible } from './visible.mjs';
 
 const at = ({ file, line }) => `${visible(file)}:${line}`;
@@ -12,13 +14,26 @@ function requireRealPlace({ file, line }, { git, sha }) {
   if (line < 1 || line > count) fail(`preExisting: ${at({ file, line })} does not exist, the file has ${count} lines`);
 }
 
+/** Each file the PR changes, with the name it had in the base; `null` if it is new. */
+function changedFiles(git, before, sha) {
+  const parts = git('diff', '-M', '--no-relative', '--name-status', '-z', before, sha).split('\0');
+  const files = new Map();
+  for (let i = 0; i < parts.length - 1;) {
+    const status = parts[i++];
+    const old = parts[i++];
+    files.set(/^[RC]/.test(status) ? parts[i++] : old, status === 'A' ? null : old);
+  }
+  return files;
+}
+
 /**
- * `blame` names the commit of each line. The text of a diff would not do: a `.gitattributes` of the PR itself can hide a file from it.
- * A line only moved or indented counts as written by the PR.
+ * The two versions of the file, one against the other. `blame` would say who wrote the line, which is not the question: after a
+ * squash merge it names a commit that is no longer in the main branch. `--text`, because a `.gitattributes` of the PR can hide a file.
  */
-function writtenByPr({ file, line }, { git, base, sha }) {
-  const commit = git('-c', 'blame.ignoreRevsFile=', 'blame', '--porcelain', '--no-textconv', '-L', `${line},${line}`, sha, '--', file).slice(0, sha.length);
-  return git('rev-list', '--max-count=1', commit, `^${base}`).trim() !== '';
+function writtenByPr({ file, line }, { git, before, sha, changed }) {
+  if (!changed.has(file)) return false;
+  const old = changed.get(file);
+  return old === null || changedLines(git('diff', ...PATCH, '--text', `${before}:${old}`, `${sha}:${file}`)).added.some((row) => row.line === line);
 }
 
 /**
@@ -29,12 +44,13 @@ export function checkPreExisting(rows, { dir, base, sha, exec }) {
   if (!rows.length) return [];
   const root = exec('git', ['rev-parse', '--show-toplevel'], dir).trimEnd();
   const git = (...args) => exec('git', args, root);
-  if (git('merge-base', base, sha).trim() === sha) fail(`--base ${base} already contains ${sha.slice(0, 8)}, so nothing would be from this PR: use the base of the PR`);
+  const before = git('merge-base', baseRef(base, { dir, exec }), sha).trim();
+  if (before === sha) fail(`--base ${base} already contains ${sha.slice(0, 8)}, so nothing would be from this PR: use the base of the PR`);
   for (const row of rows) requireRealPlace(row, { git, sha });
-  const own = rows.filter((row) => writtenByPr(row, { git, base, sha }));
+  const changed = changedFiles(git, before, sha);
+  const own = rows.filter((row) => writtenByPr(row, { git, before, sha, changed }));
   if (own.length) fail(`preExisting has lines this PR wrote, they go in findings: ${own.map(at).join(', ')}`);
-  const touched = new Set(git('diff', '--no-relative', '--name-only', '-z', `${base}...${sha}`).split('\0'));
-  return rows.map(({ severity, file, line, title, why, category = null, area = null }) => ({ severity, file, line, title, why, category, area, touched: touched.has(file) }));
+  return rows.map(({ severity, file, line, title, why, category = null, area = null }) => ({ severity, file, line, title, why, category, area, touched: changed.has(file) }));
 }
 
 const securityTag = ({ category }) => (category === 'security' ? '[security] ' : '');
