@@ -321,11 +321,20 @@ test('record: the average of the rubric is computed from the scores, not taken f
   assert.match(result.stdout, /recommend \/polish for src\/b \(6\.1\)/);
 });
 
+test('record: decimals in the scores do not take a module under the bar of /polish', () => {
+  const cli = createCli();
+  const scores = { correctness: 6.4, design: 7.7, readability: 8.1, dry: 6.1, conventions: 5.3, comments: 6.4, size: 8.2 };
+  const { status, stdout, stderr } = record(cli, reviewReport({ quality: [{ module: 'src/a', scores }] }));
+  assert.equal(status, 0, stderr);
+  assert.equal(cli.events().find(({ type }) => type === 'quality').score, 7);
+  assert.doesNotMatch(stdout, /recommend \/polish/);
+});
+
 test('record: a score with a dimension missing or out of range is rejected', () => {
   const scores = { correctness: 9, design: 8, readability: 8, dry: 9, conventions: 10, comments: 10, size: 9 };
-  for (const wrong of [{ ...scores, dry: undefined }, { ...scores, size: 11 }, { ...scores, design: '8' }]) {
+  for (const wrong of [{ ...scores, dry: undefined }, { ...scores, size: 11 }, { ...scores, design: '8' }, {}, null, false, 0, '']) {
     const cli = createCli();
-    const result = record(cli, reviewReport({ quality: [{ module: 'src/a', scores: wrong }] }));
+    const result = record(cli, reviewReport({ quality: [{ module: 'src/a', scores: wrong, final: 10 }] }));
     assert.equal(result.status, 1);
     assert.match(result.stderr, /quality\[0\]/);
     assert.equal(cli.events().length, 0);

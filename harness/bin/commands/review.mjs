@@ -128,8 +128,8 @@ export const reviewCommands = {
     const result = evaluateGate(input);
     if (flags.json) return console.log(JSON.stringify({ ...result, knownFailures: known ? known.split('\n') : [], preExisting: old ? old.split('\n').slice(1) : [] }, null, 2));
     console.log(verdictText(result, { pr: flags.pr, kind: flags.kind }));
-    if (known) console.log(known);
     if (old) console.log(old);
+    if (known) console.log(known);
     if (size) console.log(`Size: ${size.lines} real lines in ${size.files} files (raw: ${size.rawLines} in ${size.rawFiles}; tests, lockfiles, generated code, data and docs do not count).\n${sourceText(size.source)}`);
   },
 

@@ -12,7 +12,7 @@ Un agente de código trabaja rápido, pero también dice «terminado» cuando no
 
 - **No se escribe código antes de que apruebes el plan.** El plan trae criterios de aceptación numerados, y son el contrato hasta el final.
 - **«Terminado» hay que demostrarlo.** Pasan las pruebas y las demás comprobaciones de tu repositorio, y cada criterio tiene una prueba u otra demostración. Además, el harness rompe a propósito algunas de las líneas nuevas, mira si las pruebas lo notan y las deja como estaban.
-- **Quien escribe no revisa.** Todos los revisores empiezan de cero, sin la conversación ni la opinión del autor. El revisor es de otra familia de modelos si la tienes. [Qué resuelve eso y qué no](docs/es/land.md#todos-los-revisores-empiezan-de-cero).
+- **Quien escribe no revisa.** El revisor no participó en el trabajo, y es de otra familia de modelos si la tienes. [Qué recibe, y qué no resuelve eso](docs/es/land.md#todos-los-revisores-empiezan-de-cero).
 - **El harness nunca aprueba ni mergea.** Te da los problemas encontrados, con evidencia, y te dice si ve el cambio listo. También mide cuántas veces acierta cada revisor.
 
 Atiende una petición cada vez, sin cola. También gasta más que pedírselo directamente a Claude, porque planifica, prueba y revisa: para un cambio de dos líneas que compruebas de un vistazo, no compensa.
@@ -29,8 +29,10 @@ sequenceDiagram
   T->>C: Una petición o un ticket
   C->>T: Plan con criterios numerados
   T->>C: Lo apruebas
-  C->>W: Una prueba de aceptación por criterio
-  Note over W,K: Tienen que fallar,<br/>y entonces se bloquean
+  opt Si los criterios se pueden probar de forma automática
+    C->>W: Una prueba de aceptación por criterio
+    Note over W,K: Al ejecutarlas tienen que fallar,<br/>y entonces se bloquean
+  end
   C->>W: El código, por bloques de archivos relacionados
   loop Hasta 4 vueltas. Si la última falla, para y te pregunta
     W->>K: Trabajo terminado
@@ -52,7 +54,7 @@ Las palabras que vas a ver:
 | Agente | Un Claude, u otro programa como GPT, que hace una parte del trabajo y cuenta el resultado |
 | Comprobaciones | Los comandos de tu propio repositorio: tipos, estilo y pruebas. El harness los encuentra |
 | Hook | Un programa pequeño que Claude Code ejecuta solo en ciertos momentos. Puede impedir una acción |
-| Bloqueada | Nadie puede editar esa prueba sin tu sí: un hook frena a Claude, y otra comprobación nota si la cambió cualquier otro |
+| Bloqueada | Esa prueba no cambia sin que se note: un hook impide a Claude editarla, y otra comprobación nota si lo hizo cualquier otro. Para desbloquearla, Claude tiene que preguntarte y escribir por qué. [Qué no cubre eso](docs/es/limites.md) |
 
 ## Instalación
 
@@ -110,9 +112,10 @@ Claude es obligatorio: planifica y reparte el trabajo. Los demás son opcionales
 ```mermaid
 flowchart TD
   A{"¿Hay otro proveedor<br/>disponible?"}
-  A -- Sí --> B{"¿Quién escribió la<br/>mayor parte del código?"}
-  B -- "El otro proveedor" --> C["Revisa Claude"]
-  B -- Claude --> D["Revisa el otro proveedor"]
+  A -- Sí --> B{"¿Quién escribió<br/>el código?"}
+  B -- "Casi todo, el otro proveedor" --> C["Revisa Claude"]
+  B -- "Casi todo, Claude" --> D["Revisa el otro proveedor"]
+  B -- "Los dos, o toca<br/>algo delicado" --> G["Dos revisores, y ninguno<br/>ve lo que dice el otro"]
   A -- No --> E["Escribe Claude Sonnet y<br/>revisa Claude Opus"]
   E --> F["El veredicto dice que<br/>son de la misma familia"]
 ```

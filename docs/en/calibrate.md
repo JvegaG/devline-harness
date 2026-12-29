@@ -7,12 +7,21 @@
 It answers "how far can I trust this reviewer?" with data. [Measuring trust](measuring-trust.md) explains the numbers.
 
 ```mermaid
-flowchart LR
-  A["Merged pull requests"] --> B["sweep:<br/>what was fixed,<br/>what got through"]
-  B --> C["label:<br/>you say whether the<br/>reviewer was right"]
-  D["seed:<br/>known bugs planted<br/>on purpose"] --> E["report"]
-  C --> E
-  E --> F["Level N0, N1 or N2"]
+sequenceDiagram
+  actor You
+  participant C as Claude
+  participant L as Ledger
+  participant R as Reviewer
+  You->>C: sweep
+  C->>L: Merged pull requests: what was fixed and what got through
+  You->>C: label
+  C->>You: A few findings, with their code
+  You->>L: Whether the reviewer was right
+  You->>C: seed
+  C->>R: A branch with known bugs, planted on purpose
+  R->>L: How many it found
+  You->>C: report
+  L->>You: Level N0, N1 or N2, and what is missing for the next one
 ```
 
 ## When to use it and when not

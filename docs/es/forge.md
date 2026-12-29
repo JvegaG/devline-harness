@@ -19,15 +19,19 @@ stateDiagram-v2
     Check --> Fix: algo falla
     Fix --> Check: vuelta 2, 3 o 4
   }
+  state "Código y comprobación final, sin pruebas bloqueadas" as Manual
   state "Para y te dice por qué" as Stopped
   state "Pull request y /land" as PR
   [*] --> Plan
   Plan --> Plan: pides cambios
   Plan --> Tests: lo apruebas
-  Tests --> Frozen: fallan, como debe ser
+  Plan --> Manual: lo apruebas, y solo lo puede comprobar una persona
+  Tests --> Frozen: al ejecutarlas falla, como debe ser
   Frozen --> Tests: una está mal y dices que sí
   Frozen --> Stopped: 4 vueltas usadas
   Frozen --> PR: todo pasa
+  Manual --> PR: todo pasa, y dice qué tienes que comprobar
+  Manual --> Stopped: 4 vueltas usadas
   Stopped --> Frozen: decides cómo seguir
   PR --> [*]
 ```

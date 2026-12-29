@@ -19,15 +19,19 @@ stateDiagram-v2
     Check --> Fix: something fails
     Fix --> Check: round 2, 3 or 4
   }
+  state "Code and final check, without frozen tests" as Manual
   state "It stops and tells you why" as Stopped
   state "Pull request and /land" as PR
   [*] --> Plan
   Plan --> Plan: you ask for changes
   Plan --> Tests: you approve it
-  Tests --> Frozen: they fail, as they should
+  Plan --> Manual: you approve it, and only a person can check it
+  Tests --> Frozen: running them fails, as it should
   Frozen --> Tests: one is wrong and you say yes
   Frozen --> Stopped: 4 rounds used
   Frozen --> PR: everything passes
+  Manual --> PR: everything passes, and it says what you have to check
+  Manual --> Stopped: 4 rounds used
   Stopped --> Frozen: you decide how to go on
   PR --> [*]
 ```

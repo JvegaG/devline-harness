@@ -116,6 +116,14 @@ test('secrets: not shown either when they are in the name of a file', () => {
   assert.match(stdout, /\[hidden\]\/\.env:1/);
 });
 
+test('preflight preserves a leading space in the path to an empty .env backup', () => {
+  onBranch();
+  repo.commit(' config/.env.backup', '');
+  const { status, stdout } = preflight();
+  assert.equal(status, 2);
+  assert.match(stdout, /^  -  config\/\.env\.backup:1 real \.env file$/m);
+});
+
 const unsearched = /⚠[^\n]*(?:binary|secrets)/i;
 
 test('secrets: warns that nobody searched a file git treats as binary', () => {
