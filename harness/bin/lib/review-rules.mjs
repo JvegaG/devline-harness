@@ -1,19 +1,18 @@
 import { fail } from './args.mjs';
-import { baseRef, fullBranch, shortName } from './refs.mjs';
+import { baseRef, fullBranch, refExists, shortName } from './refs.mjs';
 import { visible } from './visible.mjs';
 
 const FILE = 'REVIEW.md';
 const MAX_LENGTH = 30_000;
-const USUAL = ['origin/main', 'origin/master', 'main', 'master'];
+/** With their place: a local branch called `origin/main` is a working branch like any other. */
+const USUAL = ['remotes/origin/main', 'remotes/origin/master', 'heads/main', 'heads/master'].map((name) => `refs/${name}`);
 
 /** The published main branch; without a remote, the local one. Never the base of a stack nor a working branch: anyone can write there. */
 function mainBranch(chosen, context) {
   if (chosen) return fullBranch(chosen, context) ?? fail(`--main ${chosen} does not exist as a branch`);
-  const published = () => { try { return shortName(context.exec('git', ['symbolic-ref', 'refs/remotes/origin/HEAD'], context.dir).trim()); } catch { return null; } };
-  for (const name of [published(), ...USUAL]) {
-    const ref = name && fullBranch(name, context);
-    if (ref) return ref;
-  }
+  const published = () => { try { return context.exec('git', ['symbolic-ref', 'refs/remotes/origin/HEAD'], context.dir).trim(); } catch { return null; } };
+  const ref = [published(), ...USUAL].find((name) => name && refExists(name, context));
+  if (ref) return ref;
   return fail(`which one is the main branch? ${FILE} is only read from there: say it with --main <branch>`);
 }
 

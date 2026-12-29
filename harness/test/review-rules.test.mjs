@@ -55,17 +55,22 @@ for (const [count, category] of [[5, 'style'], [12, 'bug']]) {
 }
 test('record honors the style cap in the user policy', () => {
   const sha = createRepo().sha();
-  for (const count of [2, 3]) {
+  for (const [maxStyleFindings, count] of [[2, 2], [2, 3], [5, 5]]) {
     const cli = createCli();
-    cli.file('.local/share/devline-harness/policy.json', { land: { maxStyleFindings: 2 } });
+    cli.file('.local/share/devline-harness/policy.json', { land: { maxStyleFindings } });
     const result = record(cli, { findings: findings(count, 'style') }, sha);
-    if (count === 2) {
+    if (count <= maxStyleFindings) {
       success(result);
       assert.equal(cli.events().filter(({ type }) => type === 'finding').length, count);
     } else {
       assert.match(rejected(cli, result), /keep[^.\n]*(?:2|two)[^.\n]*most useful/i);
     }
   }
+});
+test('record rejects a user policy that raises the style cap to six', () => {
+  const cli = createCli();
+  cli.file('.local/share/devline-harness/policy.json', { land: { maxStyleFindings: 6 } });
+  assert.match(rejected(cli, record(cli, {}, createRepo().sha())), /maxStyleFindings[^\n]*can only be lowered/i);
 });
 function reviewBranch() {
   const repo = createRepo();
@@ -261,7 +266,7 @@ test('verdict combines reviewers, deduplicating rows and keeping distinct locati
     assert.equal(printed.match(new RegExp(`base\\.ts:${line}[^\\n]*Shared title`, 'g'))?.length, 1, printed);
   }
 });
-test('verdict prints deferred known failures before preExisting rows', () => {
+test('verdict prints the serious preExisting rows right below it, before the deferred failures', () => {
   const repo = reviewBranch();
   const cli = createCli({ gh: openPr(repo, { head: 'feature' }) });
   const findings = [finding(1, { severity: 'medium', title: 'Deferred failure' })];
@@ -269,7 +274,7 @@ test('verdict prints deferred known failures before preExisting rows', () => {
   success(record(cli, { findings, preExisting }, repo.sha(), ...gitArgs(repo)));
   const { id } = cli.events().find(({ type }) => type === 'finding');
   success(cli.trust('defer', id, '--to', '8', '--reason', 'Fix in the next PR'));
-  assert.match(verdict(cli, repo), /known failure[^\n]*\n[^\n]*Deferred failure[\s\S]*Already there before this PR/);
+  assert.match(verdict(cli, repo), /Already there before this PR[\s\S]*known failure[^\n]*\n[^\n]*Deferred failure/);
 });
 
 function changedRepo(file, before, after, prepare = () => {}) {
@@ -289,6 +294,54 @@ const claim = (repo, line, file, dir = repo.dir) => {
 };
 const rejectedAsWritten = ({ cli, result }) =>
   assert.match(rejected(cli, result), /lines this PR wrote/);
+
+test('record uses a full base SHA even when a local branch has that name', () => {
+  const repo = reviewBranch();
+  const base = repo.sha('main');
+  const later = repo.commit('notes.md');
+  repo.git('update-ref', `refs/heads/${base}`, later);
+  const cli = createCli();
+  rejectedAsWritten({ cli, result: record(cli, { preExisting: [preExistingRow(1)] },
+    repo.sha(), '--dir', repo.dir, '--base', base) });
+});
+test('record accepts old lines in untouched files with pathspec-like names', () => {
+  const repo = createRepo();
+  const files = [':README.md', ':(glob)x.ts'];
+  for (const file of files) repo.commit(file);
+  repo.git('push', '-q', 'origin', 'main');
+  repo.git('checkout', '-qb', 'feature');
+  repo.commit('notes.md');
+  for (const file of files) assert.ok(success(claim(repo, 1, file).result).includes(`${file}:1`));
+});
+test('record rejects a missing colon-prefixed file even if the unprefixed file exists', () => {
+  const repo = changedRepo('README.md', 'old\nkept\n', 'new\nkept\n');
+  const { cli, result } = claim(repo, 2, ':README.md');
+  assert.match(rejected(cli, result), /:README\.md[^\n]*is not a file/);
+});
+test('record rejects a preExisting row on a submodule', () => {
+  const repo = createRepo();
+  const file = 'vendor/lib';
+  repo.git('update-index', '--add', '--cacheinfo', `160000,${repo.sha()},${file}`);
+  repo.git('commit', '-qm', 'Add submodule entry');
+  repo.git('push', '-q', 'origin', 'main');
+  repo.git('checkout', '-qb', 'feature');
+  repo.commit('notes.md');
+  const { cli, result } = claim(repo, 1, file);
+  assert.match(rejected(cli, result), /vendor\/lib[^\n]*is not a file of/);
+});
+test('record names exactly the 25 PR-written lines among 50 preExisting rows', () => {
+  const lines = Array.from({ length: 50 }, (_, index) => index + 1);
+  const written = lines.filter((line) => line % 2 === 0);
+  const repo = changedRepo('base.ts',
+    lines.map((line) => `old ${line}\n`).join(''),
+    lines.map((line) => `${written.includes(line) ? 'new' : 'old'} ${line}\n`).join(''));
+  const cli = createCli();
+  const notice = rejected(cli, record(cli, { preExisting: lines.map((line) => preExistingRow(line)) },
+    repo.sha(), ...gitArgs(repo)));
+  assert.match(notice, /lines this PR wrote/);
+  const locations = [...notice.matchAll(/base\.ts:(\d+)/g)].map(([, line]) => Number(line));
+  assert.deepEqual(locations.sort((a, b) => a - b), written);
+});
 
 test('record rejects a PR line in a file that .gitattributes hides from diffs', () => {
   const repo = changedRepo('base.ts', 'old\nkept\n', 'new\nkept\n',
@@ -601,6 +654,16 @@ test('review-rules: a tag called main does not replace the local branch', () => 
   repo.git('tag', 'main', impostorCommit(repo));
   assert.match(success(rules(repo)), /^  \| Main rule$/m);
 });
+for (const branch of ['origin/main', 'origin/master']) {
+  test(`review-rules ignores a local ${branch} branch when there is no remote`, () => {
+    const repo = ruledRepo();
+    repo.git('remote', 'remove', 'origin');
+    repo.git('branch', branch, impostorCommit(repo));
+    const printed = success(rules(repo));
+    assert.match(printed, /^  \| Main rule$/m);
+    assert.doesNotMatch(printed, /^  \| Impostor rule$/m);
+  });
+}
 test('review-rules --main refuses a tag', () => {
   const repo = ruledRepo();
   repo.git('tag', 'release', impostorCommit(repo));

@@ -6,11 +6,16 @@ import { visible } from './visible.mjs';
 
 const at = ({ file, line }) => `${visible(file)}:${line}`;
 
-/** A place that does not exist would not appear in the diff either, and would pass for old. */
-function requireRealPlace({ file, line }, { git, sha }) {
-  if (git('ls-tree', '-r', '--full-tree', '--name-only', '-z', sha, '--', file) !== `${file}\0`) fail(`preExisting: ${visible(file)} is not a file of ${sha.slice(0, 8)}. Use its path from the root of the repo`);
+/** How many lines a file of the PR has. The exact name and type: a pattern or a submodule has no lines to point at. */
+function countLines(file, { git, sha }) {
+  const entry = git('--literal-pathspecs', 'ls-tree', '-r', '--full-tree', '-z', sha, '--', file);
+  if (!/^\d+ blob /.test(entry) || !entry.endsWith(`\t${file}\0`)) fail(`preExisting: ${visible(file)} is not a file of ${sha.slice(0, 8)}. Use its path from the root of the repo`);
   const lines = git('show', `${sha}:${file}`).split('\n');
-  const count = lines.at(-1) === '' ? lines.length - 1 : lines.length;
+  return lines.at(-1) === '' ? lines.length - 1 : lines.length;
+}
+
+/** A place that does not exist would not appear in the diff either, and would pass for old. */
+function requireRealPlace({ file, line }, count) {
   if (line < 1 || line > count) fail(`preExisting: ${at({ file, line })} does not exist, the file has ${count} lines`);
 }
 
@@ -30,10 +35,12 @@ function namesInBase(git, before, sha) {
  * The two versions of the file, one against the other. `blame` would say who wrote the line, which is not the question: after a
  * squash merge it names a commit that is no longer in the main branch. `--text`, because a `.gitattributes` of the PR can hide a file.
  */
-function writtenByPr({ file, line }, { git, before, sha, changed }) {
-  if (!changed.has(file)) return false;
+function linesOfPr(file, { git, before, sha, changed }) {
+  if (!changed.has(file)) return () => false;
   const old = changed.get(file);
-  return old === null || changedLines(git('diff', ...PATCH, '--text', `${before}:${old}`, `${sha}:${file}`)).added.some((row) => row.line === line);
+  if (old === null) return () => true;
+  const added = new Set(changedLines(git('diff', ...PATCH, '--text', `${before}:${old}`, `${sha}:${file}`)).added.map(({ line }) => line));
+  return (line) => added.has(line);
 }
 
 /**
@@ -46,9 +53,10 @@ export function checkPreExisting(rows, { dir, base, sha, exec }) {
   const git = (...args) => exec('git', args, root);
   const before = git('merge-base', baseRef(base, { dir, exec }), sha).trim();
   if (before === sha) fail(`--base ${base} already contains ${sha.slice(0, 8)}, so nothing would be from this PR: use the base of the PR`);
-  for (const row of rows) requireRealPlace(row, { git, sha });
   const changed = namesInBase(git, before, sha);
-  const own = rows.filter((row) => writtenByPr(row, { git, before, sha, changed }));
+  const files = new Map([...new Set(rows.map(({ file }) => file))].map((file) => [file, { count: countLines(file, { git, sha }), isOfPr: linesOfPr(file, { git, before, sha, changed }) }]));
+  for (const row of rows) requireRealPlace(row, files.get(row.file).count);
+  const own = rows.filter(({ file, line }) => files.get(file).isOfPr(line));
   if (own.length) fail(`preExisting has lines this PR wrote, they go in findings: ${own.map(at).join(', ')}`);
   return rows.map(({ severity, file, line, title, why, category = null, area = null }) => ({ severity, file, line, title, why, category, area, touched: changed.has(file) }));
 }

@@ -12,7 +12,7 @@ import { repoIdentity } from '../lib/repo-identity.mjs';
 import { finalScore } from '../lib/rubric-score.mjs';
 import { showFinding } from '../lib/show.mjs';
 import { visible } from '../lib/visible.mjs';
-import { CATEGORIES, JUDGES, STYLE, modelOf, reviewerOf, severityOf } from '../lib/vocabulary.mjs';
+import { CATEGORIES, JUDGES, STYLE, isTaste, modelOf, reviewerOf, severityOf } from '../lib/vocabulary.mjs';
 
 const newId = () => randomUUID().slice(0, 8);
 
@@ -42,7 +42,7 @@ function pendingQueue(events, repo) {
     return [2, 'not swept'];
   };
   return events
-    .filter((e) => e.type === 'finding' && e.category !== STYLE && !decided.has(e.id) && (!repo || e.repo === repo))
+    .filter((e) => e.type === 'finding' && !isTaste(e) && !decided.has(e.id) && (!repo || e.repo === repo))
     .map((e) => ({ e, rank: rank(e) }))
     .sort((a, b) => a.rank[0] - b.rank[0]);
 }
