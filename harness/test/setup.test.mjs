@@ -187,14 +187,18 @@ test('install.sh: what it does not know installs nothing, so nobody believes the
 test('install.sh: the help and the rejection also work from a clone in ~/.claude', () => {
   cpSync(join(BIN, '..', '..', 'install.sh'), join(cli.home, '.claude', 'install.sh'));
   const run = (option) => spawnSync('bash', [join(cli.home, '.claude', 'install.sh'), option], { env: cli.env, encoding: 'utf8' });
-  assert.equal(run('--help').status, 0);
-  assert.match(run('--uninstall').stderr, /Unknown option/);
+  const [help, unknown] = [run('--help'), run('--uninstall')];
+  assert.deepEqual([help.status, unknown.status], [0, 1]);
+  assert.match(help.stdout, /^Usage:/);
+  assert.match(unknown.stderr, /Unknown option/);
 });
 
 test('install.sh: the help and the rejection do not need a user folder', () => {
   delete cli.env.HOME;
-  assert.equal(install('--help').status, 0);
-  assert.match(install('--uninstall').stderr, /Unknown option/);
+  const [help, unknown] = [install('--help'), install('--uninstall')];
+  assert.deepEqual([help.status, unknown.status], [0, 1]);
+  assert.match(help.stdout, /^Usage:/);
+  assert.match(unknown.stderr, /Unknown option/);
 });
 
 test('install.sh: a broken settings.json is not overwritten', () => {
