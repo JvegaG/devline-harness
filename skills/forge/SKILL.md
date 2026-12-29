@@ -57,6 +57,7 @@ Project-agnostic: what is specific comes from the repo's profile and its instruc
 - With 5 (not confirmed), 6 (half done) or 7 (failed), `implementer` finishes it with that same order. With 5 and everything met, checking it is enough. With 7 and no changes the call can be repeated once.
 - When a block moves to someone else, change its `writer` in the state to a single name (`gpt`, `claude`…): one with an external writer marked as done and without a confirmed delivery comes out as half done again in `resume`.
 - Sonnet: `Agent` with `subagent_type: implementer` or `e2e-tester`, with the gates from the profile and the repo's rules. Two agents never share a file.
+- If a writer says that an existing test expects the old behaviour, whoever writes the tests of that block updates it from the definition of done, not whoever changed the code.
 - Writers run their tests before delivering. You do not review their diffs while they build: the check is the final one.
 - You make the commits, ordered by block and with the repo's convention: the writers do not commit.
 

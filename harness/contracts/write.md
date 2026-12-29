@@ -10,5 +10,6 @@ Your answer always ends with this JSON and nothing after it. It is the only thin
 
 - `files` lists every file you created or changed: another agent may be working in this tree at the same time, and this is how each one's work is told apart.
 - `done` only if the whole definition of done is met and the tests pass. If anything is missing, `incomplete`, with each missing item in `pending` and the reason in `reason`.
+- Acceptance tests written before the code have to fail, so that block is `done` with them failing. Say it in words in `tests.result`: "they fail as expected, because <what does not exist yet>".
 - If a test cannot run here (network, services, sandbox), say so in `tests.result`; do not count it as passed.
 - `created` lists every new function, constant, type or component another file could use.
