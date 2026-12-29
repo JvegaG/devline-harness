@@ -10,7 +10,7 @@
 | **Programa** | No depende de la memoria de nadie. Comprueba y responde sí o no | «Las pruebas son las mismas que aprobaste» |
 | **Barrera** | Aguanta incluso contra alguien que lo intente, hasta donde la hayas configurado | Una revisión obligatoria en GitHub, o una máquina sin tus credenciales |
 
-El harness está hecho de las dos primeras. **No es una barrera**: te protege de errores y atajos, no de un programa que quiera hacer daño. Las barreras son de GitHub y de Claude Code, y [aquí se explica cómo ponerlas](limites.md#si-necesitas-una-barrera-de-verdad).
+El harness está hecho de las dos primeras. **No es una barrera**: te protege de errores y atajos, no de un programa que quiera hacer daño. Las barreras están fuera, y [aquí se explica cómo ponerlas](limites.md#si-necesitas-una-barrera-de-verdad).
 
 ## Qué hace cada pieza
 
@@ -56,5 +56,6 @@ No bloquea nada: escribe el error y deja seguir. Una red de seguridad rota no de
 ## Si necesitas una barrera de verdad
 
 - **Para que nadie mergee sin una revisión:** en las reglas de `main` en GitHub, exige una aprobación y no permitas excepciones, tampoco a los administradores. Proteger `main` sin eso no pide ninguna revisión.
-- **Para que un comando no pueda escribir fuera de tu proyecto y de una carpeta temporal, ni entrar en cualquier web:** el [sandbox de Claude Code](https://code.claude.com/docs/en/sandboxing). Si no dices otra cosa en sus ajustes, un comando todavía puede leer el resto de tus archivos.
-- **Para código del que no te fías:** una máquina virtual o un contenedor sin tus credenciales.
+- **Para código del que no te fías, o para que un comando no pueda tocar el resto de tu máquina:** un contenedor o una máquina virtual sin tus credenciales.
+
+El [sandbox de Claude Code](https://code.claude.com/docs/en/sandboxing) ayuda contra los descuidos: por defecto, los comandos solo pueden escribir en tu proyecto y en una carpeta temporal. Pero su propia guía dice que no es un límite de seguridad. Claude puede pedir que un comando se ejecute fuera, en algunos modos sin preguntarte, y los comandos todavía pueden leer el resto de tus archivos.

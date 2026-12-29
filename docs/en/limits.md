@@ -10,7 +10,7 @@
 | **Program** | It does not depend on anyone's memory. It checks and answers yes or no | "The tests are the same ones you approved" |
 | **Barrier** | It holds even against someone who tries, as far as you have configured it | A required review on GitHub, or a machine without your credentials |
 
-The harness is made of the first two. **It is not a barrier**: it protects you from mistakes and shortcuts, not from a program that wants to do harm. The barriers belong to GitHub and to Claude Code, and [here is how to add them](limits.md#if-you-need-a-real-barrier).
+The harness is made of the first two. **It is not a barrier**: it protects you from mistakes and shortcuts, not from a program that wants to do harm. The barriers are outside, and [here is how to add them](limits.md#if-you-need-a-real-barrier).
 
 ## What each piece does
 
@@ -56,5 +56,6 @@ It blocks nothing: it writes the error and lets the work continue. A broken safe
 ## If you need a real barrier
 
 - **So that nobody merges without a review:** in the rules of `main` on GitHub, require an approval and allow no exceptions, not even for administrators. Protecting `main` without that does not ask for a review.
-- **So that a command cannot write outside your project and a temporary folder, or reach any website:** the [sandbox of Claude Code](https://code.claude.com/docs/en/sandboxing). Unless you say otherwise in its settings, a command can still read the rest of your files.
-- **For code you do not trust:** a virtual machine or a container without your credentials.
+- **For code you do not trust, or so that a command cannot touch the rest of your machine:** a container or a virtual machine without your credentials.
+
+The [sandbox of Claude Code](https://code.claude.com/docs/en/sandboxing) helps against carelessness: by default, commands can only write in your project and in a temporary folder. But its own guide says it is not a security boundary. Claude can ask to run a command outside it, in some modes without asking you, and commands can still read the rest of your files.

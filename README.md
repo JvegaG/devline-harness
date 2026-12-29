@@ -136,7 +136,7 @@ flowchart TD
 
 ## What it can do on your machine
 
-- It runs Claude Code and the other programs with **your** accounts and permissions, and it runs the tests of the repository you point it at. Use it on repositories you trust, or in a sandbox.
+- It runs Claude Code and the other programs with **your** accounts and permissions, and it runs the tests of the repository you point it at. Use it on repositories you trust, or in a container or virtual machine.
 - It creates branches, commits and pull requests with your git session. It never approves or merges. That is an instruction, not a lock: [what a program really prevents](docs/en/limits.md).
 - A repository can bring its own rules in `.harness.json`, such as which command runs its tests. They are not used until you see and accept them.
 - Your measurements and settings stay in `~/.local/share/devline-harness/`. There is no telemetry. The agents do send code to their providers.

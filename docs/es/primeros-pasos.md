@@ -31,7 +31,7 @@ El harness nunca mergea, pero eso es una instrucción. Si quieres que sea Claude
 | Grupo | Qué impide |
 |---|---|
 | `merge` | Mergear un pull request con `gh` |
-| `secrets` | Abrir archivos `.env`, claves SSH y credenciales de AWS o GPG |
+| `secrets` | Abrir los archivos `.env` habituales, claves SSH y credenciales de AWS o GPG |
 | `discard` | Comandos que tiran trabajo sin guardar, como `git reset --hard` o `git clean` |
 
 ```bash
@@ -40,7 +40,7 @@ bash ~/devline-harness/install.sh --guards merge,secrets   # añade esos dos gru
 bash ~/devline-harness/install.sh --remove-guards          # quita los que añadió
 ```
 
-Valen para todas las sesiones de Claude Code de tu máquina, no solo para el harness; por eso no se añade ninguno si no lo pides. Miran el texto del comando: un script que haga lo mismo se les escapa. Para una barrera de verdad, activa el [sandbox de Claude Code](https://code.claude.com/docs/en/sandboxing).
+Valen para todas las sesiones de Claude Code de tu máquina, no solo para el harness; por eso no se añade ninguno si no lo pides. Miran el texto del comando: un script que haga lo mismo se les escapa. [Qué no cubren, y cómo poner una barrera de verdad](limites.md).
 
 ## Comprobar que funciona
 
