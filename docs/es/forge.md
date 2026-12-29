@@ -12,8 +12,10 @@ flowchart TD
   B --> C["Plan con criterios numerados"]
   C --> D{"Apruebas"}
   D -- "cámbialo" --> C
-  D -- sí --> E["Bloques de código"]
-  D -- sí --> F["Pruebas, escritas<br/>por otro"]
+  D -- sí --> T["Pruebas de aceptación,<br/>una por criterio"]
+  T --> L["Deben fallar,<br/>y entonces se bloquean"]
+  L --> E["Bloques de código"]
+  L --> F["Pruebas unitarias,<br/>escritas por otro"]
   E --> G["Comprobación final:<br/>puertas, criterios, líneas rotas"]
   F --> G
   G -- "algo falla" --> H["Un arreglo concreto<br/>vuelta N de 4"]
@@ -56,12 +58,27 @@ Trabajo
 ¿Apruebas este plan o cambiarías algo?
 ```
 
+## Qué comprueba un programa, para que nadie tenga que acordarse
+
+Una instrucción se puede olvidar en una sesión larga. Estas tres cosas no dependen de que Claude se acuerde:
+
+| Qué | Cómo | Qué no cubre |
+|---|---|---|
+| Las pruebas de aceptación no cambian para que el código pase | Un hook impide editarlas. Además, `trust.mjs checks` las compara con el commit que ves en la rama, porque un comando de terminal no pasa por el hook | Una prueba mal escrita desde el principio: léelas, son cortas |
+| «Terminado» quiere decir comprobado | Cuando Claude va a parar, otro hook mira si el código actual pasó las comprobaciones. Si no, vuelve al trabajo | Tras 3 veces seguidas lo deja parar y te avisa, para que no dé vueltas sin fin |
+| Una prueba que no comprueba nada | Las pruebas de aceptación tienen que fallar antes de que exista el código; si no, no se aceptan | Una prueba que falla por otro motivo. La comprobación final rompe líneas a propósito para encontrarlas |
+
+Si una prueba bloqueada está mal, Claude te explica por qué y espera tu sí. El motivo queda escrito en el pull request.
+
+El segundo hook solo actúa en la sesión que lleva ese `/forge`. También deja parar a Claude mientras hay agentes trabajando o mientras espera una decisión tuya.
+
 ## Qué te pedirá
 
 - Aprobar el plan. Antes no se escribe ni se ejecuta nada. Con un ticket, su tarjeta puede pasar antes a «In progress».
 - Aceptar las reglas que traiga el repositorio, si las hay.
 - Permiso para instalar dependencias o levantar servicios.
 - Una decisión, si se acaban las 4 vueltas o dos reglas se contradicen.
+- Tu sí para cambiar una prueba de aceptación que resultó estar mal.
 
 No pide un ticket. Si tu repositorio lo exige, el plan lo dice y se ofrece a crearlo.
 
@@ -72,6 +89,7 @@ No pide un ticket. Si tu repositorio lo exige, el plan lo dice y se ofrece a cre
 | Dice que ha usado sus 4 vueltas de 4 | Está atascado. Dice qué criterio falla, por qué y qué propone | Aprobar la propuesta o cambiar el criterio |
 | «OUT OF QUOTA» | Un proveedor se quedó sin cuota | Nada: sigue otro |
 | «Over the ceiling (800/30)» | Más de 800 líneas reales o 30 archivos | Aceptar que se divida en varios pull requests |
+| «Work is NOT checked» | Claude intentó terminar 3 veces sin pasar las comprobaciones | Pregúntale qué falla o dile que abandone el trabajo |
 | Una rotura que nadie nota | Las pruebas no comprueban esa línea | Añade una prueba o explica por qué no importa |
 
 Esta es una parada real al llegar al tope, traducida:

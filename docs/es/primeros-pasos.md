@@ -10,7 +10,7 @@ Los programas del harness escriben en inglés. Los agentes te responden en tu id
 |---|---|
 | Claude Code, con la sesión iniciada | Orquesta. Sin él no funciona nada |
 | Node 22.13 o posterior | Los comandos del harness |
-| git y Python 3 | Las ramas y el hook que congela las pruebas |
+| git | Las ramas y saber si el código ha cambiado |
 | `gh`, con la sesión iniciada (opcional) | Pull requests y tickets de GitHub |
 | `gitleaks` (opcional) | Una segunda búsqueda de secretos antes de publicar |
 | Codex y su plugin de Claude Code (opcional) | Para que GPT pueda escribir y revisar |
@@ -23,6 +23,24 @@ bash ~/devline-harness/install.sh
 ```
 
 No lo clones en `~/.claude`: el instalador enlaza desde ahí a tu clon. Para actualizar, haz `git pull` en el clon. Repite el instalador si pide algo nuevo.
+
+### Bloqueos opcionales
+
+El harness nunca mergea, pero eso es una instrucción. Si quieres que sea Claude Code quien se niegue, añade uno o varios grupos de reglas:
+
+| Grupo | Qué impide |
+|---|---|
+| `merge` | Mergear un pull request con `gh` |
+| `secrets` | Abrir archivos `.env`, claves SSH y credenciales de AWS o GPG |
+| `discard` | Comandos que tiran trabajo sin guardar, como `git reset --hard` o `git clean` |
+
+```bash
+bash ~/devline-harness/install.sh --guards                 # enseña las reglas, no cambia nada
+bash ~/devline-harness/install.sh --guards merge,secrets   # añade esos dos grupos
+bash ~/devline-harness/install.sh --remove-guards          # quita los que añadió
+```
+
+Valen para todas las sesiones de Claude Code de tu máquina, no solo para el harness; por eso no se añade ninguno si no lo pides. Miran el texto del comando: un script que haga lo mismo se les escapa. Para una barrera de verdad, activa el [sandbox de Claude Code](https://code.claude.com/docs/en/sandboxing).
 
 ## Comprobar que funciona
 
@@ -73,4 +91,4 @@ Esos comandos son las **puertas**: las comprobaciones automáticas que un cambio
 
 ## Desinstalar
 
-Borra los enlaces `forge`, `land`, `polish` y `calibrate` de `~/.claude/skills`, los de los agentes en `~/.claude/agents` y `~/.claude/harness`. Quita el hook `protect-tests.sh` de `~/.claude/settings.json`. Tus datos están en `~/.local/share/devline-harness/`: bórralos solo si no quieres tus mediciones.
+Borra los enlaces `forge`, `land`, `polish` y `calibrate` de `~/.claude/skills`, los de los agentes en `~/.claude/agents` y `~/.claude/harness`. Si añadiste bloqueos, ejecuta antes `install.sh --remove-guards`, y quita los hooks `protect-tests.sh` y `stop-check.sh` de `~/.claude/settings.json`. Tus datos están en `~/.local/share/devline-harness/`: bórralos solo si no quieres tus mediciones.

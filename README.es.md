@@ -31,14 +31,14 @@ flowchart TD
 
 ## Instalación
 
-Necesitas [Claude Code](https://code.claude.com/docs), Node 22.13 o posterior, git y Python 3. Para trabajar con pull requests, también [`gh`](https://cli.github.com) con la sesión iniciada.
+Necesitas [Claude Code](https://code.claude.com/docs), Node 22.13 o posterior y git. Para trabajar con pull requests, también [`gh`](https://cli.github.com) con la sesión iniciada.
 
 ```bash
 git clone https://github.com/JvegaG/devline-harness ~/devline-harness
 bash ~/devline-harness/install.sh
 ```
 
-El instalador enlaza las skills y los agentes en `~/.claude`, añade un hook que congela las pruebas durante `/polish` y te dice qué falta. Si ya había algo con el mismo nombre, guarda una copia.
+El instalador enlaza las skills y los agentes en `~/.claude`, añade dos hooks (uno protege las pruebas y el otro no deja a Claude terminar sin comprobar) y te dice qué falta. Si ya había algo con el mismo nombre, guarda una copia.
 
 ## Tu primera petición
 

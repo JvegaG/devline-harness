@@ -2,19 +2,21 @@
 
 [English](../en/evolution.md) · [Volver al README](../../README.es.md)
 
-Este harness se usó en privado durante un mes antes de publicarse. Aquí se conservan los números de versión de esa época para contar qué cambió y por qué. La 3.3 es la primera pública, publicada como `v1.0.0`.
+Este harness se usó en privado durante un mes antes de publicarse. Aquí se conservan los números de versión de esa época para contar qué cambió y por qué. La 3.4 es la primera pública, publicada como `v1.0.0`.
 
 ## De un vistazo
 
-| | v1 | v2 | v3 | v3.1 | v3.2 | v3.3 |
-|---|---|---|---|---|---|---|
-| Fecha (2026) | 27 nov | 6 dic | 11 dic | 22 dic | 22 dic | 28 dic |
-| Revisión al construir | cada bloque | cada bloque | solo si algo falla | igual | igual | igual |
-| Revisores en `/land` | 2 | 2 | 1, o 2 si hace falta | igual | igual, también sin GPT | igual |
-| Cuándo termina GPT | acaba el proceso | igual | igual | igual | lo confirma y se comprueba | igual, para cualquier proveedor |
-| La precisión sale de | etiquetas de Claude | tuyas y automáticas | igual | igual | solo lo que juzgas tú | igual |
-| Seguridad | rutas sensibles | igual | igual | más caminos de fallo | diez áreas, siempre | también secretos escritos en un merge |
-| Ticket | se esperaba | se esperaba | se esperaba | se esperaba | se esperaba | opcional |
+| | v1 | v2 | v3 | v3.1 | v3.2 | v3.3 | v3.4 |
+|---|---|---|---|---|---|---|---|
+| Fecha (2026) | 27 nov | 6 dic | 11 dic | 22 dic | 22 dic | 28 dic | 30 dic |
+| Revisión al construir | cada bloque | cada bloque | solo si algo falla | igual | igual | igual | igual |
+| Revisores en `/land` | 2 | 2 | 1, o 2 si hace falta | igual | igual, también sin GPT | igual | igual |
+| Cuándo termina GPT | acaba el proceso | igual | igual | igual | lo confirma y se comprueba | igual, para cualquier proveedor | igual |
+| La precisión sale de | etiquetas de Claude | tuyas y automáticas | igual | igual | solo lo que juzgas tú | igual | igual |
+| Seguridad | rutas sensibles | igual | igual | más caminos de fallo | diez áreas, siempre | también secretos escritos en un merge | también bloqueos opcionales |
+| Ticket | se esperaba | se esperaba | se esperaba | se esperaba | se esperaba | opcional | opcional |
+| Pruebas de aceptación | con el código | igual | igual | igual | igual | igual | antes del código, y bloqueadas |
+| «Terminado» lo comprueba | Claude | Claude | Claude | Claude | Claude | Claude | un programa |
 
 ## v1: trabajar con método
 
@@ -51,6 +53,12 @@ Este harness se usó en privado durante un mes antes de publicarse. Aquí se con
 **Problema.** Esperaba un ticket, solo conocía a GPT, estaba en español y guardaba sus datos junto al código.
 **Cambio.** Vale cualquier petición, con o sin ticket. Los proveedores se pueden cambiar. El código está en inglés. Tus datos viven fuera del repositorio. Las reglas del repositorio de otra persona se aceptan antes de usarse. `/forge` y `/land` tienen sus propios casos de prueba.
 **Resultado.** Los seis casos sacan 1,00 ([tabla](../../evals/README.md), en inglés). Sirven para ver que algo se rompe; no miden mejoras pequeñas.
+
+## v3.4: lo importante lo comprueba un programa
+
+**Problema.** Tres promesas eran solo instrucciones: no cambiar las pruebas para que pasen, no decir «terminado» sin comprobar y no mergear nunca. Una instrucción se puede olvidar en una sesión larga.
+**Cambio.** Las pruebas de aceptación se escriben antes del código, tienen que fallar y se bloquean. Un hook no deja terminar a Claude mientras el código actual no haya pasado las comprobaciones. Quien quiera puede hacer además que Claude Code se niegue a mergear, abrir secretos o tirar trabajo.
+**Resultado.** Comprobado con sesiones de verdad y con sus propias pruebas. Aún no se ha medido si reduce los fallos que se escapan.
 
 ## Qué queda
 

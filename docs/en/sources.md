@@ -19,8 +19,8 @@ Lance Martin, 2026. [claude.dev](https://claude.dev/blog/unhobbling-agent-harnes
 Lydia Hallie, 2026. [claude.dev](https://claude.dev/blog/rethinking-claude-code-best-practices/)
 
 - **It says:** what matters has moved from how you write the prompt to how you set up permissions, isolation and automatic checks. Remove instructions in capitals, write the acceptance tests first and protect the checks.
-- **We took:** rules with their reason instead of capitals, and protected tests in `/polish`.
-- **Differently:** we do not block the acceptance tests during `/forge` yet. It is one of the next improvements.
+- **We took:** rules with their reason instead of capitals, the acceptance tests written first and frozen, a hook that does not let Claude finish unchecked work, and optional rules against what cannot be undone.
+- **Differently:** their hook runs all the checks each time Claude stops; ours only looks at whether the current code already passed them, so it is immediate. We do not use cloud sessions, because this has to work on anyone's machine.
 
 ## From Anthropic
 
