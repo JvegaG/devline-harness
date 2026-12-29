@@ -1,4 +1,5 @@
 import { samePr } from './ledger.mjs';
+import { visible } from './visible.mjs';
 import { SEVERITIES } from './vocabulary.mjs';
 
 const PR_IN_SUBJECT = /\(#(\d+)\)$/;
@@ -61,7 +62,7 @@ export function isPlannedFix(states, { repo, pr, subject }) {
 }
 
 const place = (file, line) => `${file ?? ''}${line ? `:${line}` : ''}`;
-const describe = ({ finding: f }) => `${f.id} ${f.severity} ${place(f.file, f.line)} ${f.title}`;
+const describe = ({ finding: f }) => `${f.id} ${f.severity} ${visible(place(f.file, f.line))} ${visible(f.title)}`;
 const targetText = ({ finding, to, resolvedBy }, target = resolvedBy ?? to) => `${target.repo === finding.repo ? '' : target.repo}#${target.number}`;
 export const deferralStatus = (d) => `${d.resolvedBy ? 'fixed in' : 'deferred to'} ${targetText(d)}`;
 const originText = ({ finding }) => `${finding.repo}#${finding.pr}`;

@@ -13,6 +13,7 @@ import { POLICY, append, readEvents } from '../lib/ledger.mjs';
 import { PROVIDERS, providerOf } from '../lib/providers.mjs';
 import { externalProviders, isOff } from '../lib/provider-choice.mjs';
 import { providerStatus, quotaClear } from '../lib/quota.mjs';
+import { baseRef } from '../lib/refs.mjs';
 import { findReuse } from '../lib/reuse.mjs';
 import { changedAcceptance, currentBranch, currentSession, readJson, registerRun, runLocation, saveRun } from '../lib/run-record.mjs';
 import { budgetText, iterationBudget } from '../lib/runs.mjs';
@@ -30,11 +31,14 @@ function sizeReport({ dir, base }) {
 
 /** Our own findings plus gitleaks', without repeating the same line. */
 function leaksOf(target) {
-  const own = findSecrets(publishedBy({ ...target, exec: runCommand }));
+  const published = publishedBy({ ...target, exec: runCommand });
+  const own = findSecrets(published);
   const other = gitleaksFindings({ ...target, exec: runCommand });
   const seen = new Set(own.secrets.map(({ file, line }) => `${file}:${line}`));
-  return { ...own, secrets: [...own.secrets, ...(other ?? []).filter(({ file, line }) => !seen.has(`${file}:${line}`))], onlyOwn: !other };
+  return { ...own, secrets: [...own.secrets, ...(other ?? []).filter(({ file, line }) => !seen.has(`${file}:${line}`))], onlyOwn: !other, unread: published.unread };
 }
+
+const comparison = ({ dir, base = 'main' }) => ({ dir, base: baseRef(base, { dir, exec: runCommand }) });
 
 /** `bite` was cut and left a broken line in the code: publishing it would publish the failure. */
 function interruptedBite(dir) {
@@ -42,12 +46,13 @@ function interruptedBite(dir) {
   return existsSync(backup) ? `⚠ bite.mjs was cut and may have left a broken line in ${JSON.parse(readFileSync(backup, 'utf8')).path}. Run it again before publishing: it restores the file or says which line to fix.` : null;
 }
 
-function secretsReport({ secrets, toConfirm, onlyOwn }) {
+function secretsReport({ secrets, toConfirm, onlyOwn, unread }) {
   const place = ({ file, line, kind, commit }) => `  - ${safePath(file)}:${line} ${kind}${commit ? ` (commit ${commit})` : ''}`;
   return [
     secrets.length ? `⚠ ${secrets.length} possible secret(s). Nothing is pushed until they are also out of the branch history:` : 'No secrets in what will be published, nor in the commits in between.',
     ...secrets.map(place),
     ...(onlyOwn ? ['gitleaks is not installed: only our own patterns were used, and they see less.'] : []),
+    ...(unread.length ? [`⚠ Git treats these as binary, so nobody searched them for secrets. If one is text, look at it and at .gitattributes:`, ...unread.map((notice) => `  - ${safePath(notice)}`)] : []),
     ...(toConfirm.length ? [`⚠ ${toConfirm.length} item(s) to confirm: that they are examples and not real addresses or passwords:`, ...toConfirm.map(place)] : []),
   ].join('\n');
 }
@@ -62,7 +67,7 @@ function reuseReport({ created, repeated }) {
 export const forgeCommands = {
   size({ flags }) {
     requiredText(flags, 'dir');
-    const { over, text } = sizeReport({ dir: flags.dir, base: flags.base ?? 'main' });
+    const { over, text } = sizeReport(comparison(flags));
     console.log(text);
     if (over) process.exitCode = 2;
   },
@@ -81,9 +86,9 @@ export const forgeCommands = {
     const branch = entries.length && currentBranch(dir);
     for (const entry of entries.filter((entry) => entry.branch === branch)) {
       const event = entry.abandoned ? 'A run with frozen acceptance tests was abandoned' : 'The acceptance tests were unfrozen';
-      console.log(`⚠ ${event}, say it in the PR: ${entry.reason}`);
+      console.log(`⚠ ${event} (run ${entry.run}, ${entry.at.slice(0, 10)}), say it in the PR: ${entry.reason}`);
     }
-    const target = { dir: flags.dir, base: flags.base ?? 'main' };
+    const target = comparison(flags);
     const tests = (loadProfile(flags.dir).testPatterns ?? []).map((p) => new RegExp(p));
     const { added, removed } = diffAgainst({ ...target, exec: runCommand });
     const size = sizeReport(target);

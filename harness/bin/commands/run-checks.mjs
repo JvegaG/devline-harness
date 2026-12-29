@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { loadProfile } from '../profile.mjs';
 import { UsageError, csv, fail, requiredText } from '../lib/args.mjs';
 import { runCommand } from '../lib/exec.mjs';
+import { baseRef } from '../lib/refs.mjs';
 import { ignoreReports } from '../lib/report-ignore.mjs';
 import { changedAcceptance, currentBranch, currentSession, freezeFiles, git, gitPaths, inside, missingChecks, readJson, registerRun, runLocation, saveRun, writeJson } from '../lib/run-record.mjs';
 import { changedSince, snapshot } from '../lib/snapshot.mjs';
@@ -33,14 +34,15 @@ function changedFromBase(dir, base) {
 function gatesFor(dir, base, acceptance) {
   const changed = changedFromBase(dir, base)?.map((file) => resolve(dir, file));
   const stacks = loadProfile(dir).stacks.map((stack) => ({ ...stack, cwd: resolve(dir, stack.dir) }));
-  const scoped = changed?.length && changed.every((file) => stacks.some(({ cwd }) => inside(cwd, file)));
+  const scoped = changed?.length && changed.every((file) =>
+    stacks.some(({ cwd }) => (cwd !== dir || stacks.length === 1) && inside(cwd, file)));
   const gates = new Map();
   function add(cwd, command) {
     if (command) gates.set(JSON.stringify([cwd, command]), { cwd, command });
   }
-  for (const { cwd, gates } of stacks) {
+  for (const { cwd, gates: commands } of stacks) {
     if (scoped && !changed.some((file) => inside(cwd, file))) continue;
-    for (const name of ['typecheck', 'lint', 'test']) add(cwd, gates[name]);
+    for (const name of ['typecheck', 'lint', 'test']) add(cwd, commands[name]);
   }
   add(dir, acceptance?.command);
   return gates.values();
@@ -63,8 +65,7 @@ function runGate({ cwd, command }) {
   return !error;
 }
 
-function stopHookRegistered() {
-  const settings = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'settings.json');
+function stopHookRegistered(settings) {
   try {
     return readJson(settings)?.hooks?.Stop?.some((group) => group.hooks?.some((hook) => hook.command?.includes('stop-check.sh')));
   } catch {
@@ -107,7 +108,8 @@ const actions = {
       checks: null, pause: null, blocks: 0, opened: treeOf(dir),
     });
     if (!registerRun(dir)) console.warn('⚠ No valid Claude session id. The Stop hook will not watch this run.');
-    if (!stopHookRegistered()) console.warn('⚠ The Stop hook is not registered: run install.sh again');
+    const settings = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'settings.json');
+    if (!stopHookRegistered(settings)) console.warn(`⚠ The Stop hook is not registered in ${settings}: run install.sh again, or copy the hooks there if you use CLAUDE_CONFIG_DIR`);
     console.log(`Run ${flags.run} is open`);
   },
 
@@ -136,7 +138,7 @@ const actions = {
     console.log('Put the reason in the body of the PR. Only the owner can allow unfreezing.');
   },
 
-  checks({ dir, flags, record, save }) {
+  checks({ dir, flags, record, save, validate }) {
     if (flags.base !== undefined) requiredText(flags, 'base');
     if (!record.acceptance && !record.manual) return reject('Freeze acceptance tests or open with manual criteria before running checks');
     const broken = changedAcceptance(dir, record);
@@ -144,10 +146,13 @@ const actions = {
     let checks;
     try {
       save({ checks: null });
-      const result = runChecks(dir, flags.base ?? 'main', record);
+      const result = runChecks(dir, baseRef(flags.base ?? 'main', { dir, exec: runCommand }), record);
       ({ checks } = result);
-      save(checks && { checks, pause: null, blocks: 0 });
-      if (result.error) return reject(result.error);
+      if (result.error) {
+        validate();
+        return reject(result.error);
+      }
+      save({ checks, pause: null, blocks: 0 });
     } catch (error) {
       if (error instanceof UsageError) return reject(error.message);
       throw error;
@@ -185,5 +190,6 @@ export const runCheckCommands = Object.fromEntries(Object.entries(actions).map((
     if (name === 'close' || name === 'checks') return reject(NO_RUN);
     fail(NO_RUN);
   }
-  action({ ...location, flags, record, save: (fields) => saveRun(location.file, record, fields, { checkAcceptance: name === 'checks' }) });
+  const save = (fields) => saveRun(location.file, record, fields, { checkAcceptance: name === 'checks' });
+  action({ ...location, flags, record, save, validate: () => save() });
 }]));

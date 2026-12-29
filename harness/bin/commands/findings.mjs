@@ -5,13 +5,14 @@ import { csv, fail, numberOf, oneOf, required, requiredText } from '../lib/args.
 import { deferralStatus, deferrals, findingsById, fixedInOwnPr, inheritedBy, parseTarget, rejectedFindings } from '../lib/deferral.mjs';
 import { POLICY, append, readEvents, samePr, stableFraction, withLedger } from '../lib/ledger.mjs';
 import { isCommitHash } from '../lib/pull-request.mjs';
-import { diffAgainst } from '../lib/added-lines.mjs';
 import { runCommand } from '../lib/exec.mjs';
+import { checkPreExisting, preExistingRow } from '../lib/pre-existing.mjs';
 import { reportProblems, withCurrentAreas } from '../lib/review-report.mjs';
 import { repoIdentity } from '../lib/repo-identity.mjs';
 import { finalScore } from '../lib/rubric-score.mjs';
 import { showFinding } from '../lib/show.mjs';
-import { JUDGES, STYLE, modelOf, reviewerOf, severityOf } from '../lib/vocabulary.mjs';
+import { visible } from '../lib/visible.mjs';
+import { CATEGORIES, JUDGES, STYLE, modelOf, reviewerOf, severityOf } from '../lib/vocabulary.mjs';
 
 const newId = () => randomUUID().slice(0, 8);
 
@@ -41,7 +42,7 @@ function pendingQueue(events, repo) {
     return [2, 'not swept'];
   };
   return events
-    .filter((e) => e.type === 'finding' && !decided.has(e.id) && (!repo || e.repo === repo))
+    .filter((e) => e.type === 'finding' && e.category !== STYLE && !decided.has(e.id) && (!repo || e.repo === repo))
     .map((e) => ({ e, rank: rank(e) }))
     .sort((a, b) => a.rank[0] - b.rank[0]);
 }
@@ -78,17 +79,8 @@ function previousEvents(previous, events, { repo, pr, sha }) {
 
 const criteria = ({ ticketCoverage = [] }, met) => ticketCoverage.filter((row) => row.met === met).map((row) => String(row.criterion ?? 'unnamed'));
 
-/** Git says whose line it is, not the reviewer: a failure of this PR told as old would not be fixed by anyone. */
-function checkPreExisting(rows, { dir, base, sha }) {
-  if (!rows.length) return;
-  requiredText({ dir, base }, 'dir', 'base');
-  const { added } = diffAgainst({ dir, base, head: sha, exec: runCommand, paths: [...new Set(rows.map(({ file }) => `:(top,literal)${file}`))] });
-  const own = rows.filter(({ file, line }) => added.some((row) => row.file === file && row.line === line));
-  if (own.length) fail(`preExisting has lines this PR wrote, they go in findings: ${own.map(({ file, line }) => `${file}:${line}`).join(', ')}`);
-}
-
 /** Checks and saves the whole report. It runs inside the lock: two records at once do not duplicate the review. */
-function saveReport({ report, base, lang }) {
+function saveReport({ report, preExisting, base, lang }) {
   const events = readEvents();
   if (events.some((e) => e.type === 'reviewed' && samePr(e, base.repo, base.pr) && e.sha === base.sha && e.model === base.model && e.agents.includes(base.agent) && e.security)) {
     fail(`${base.model} already has a recorded review of ${base.repo}#${base.pr} at ${base.sha.slice(0, 8)}`);
@@ -98,12 +90,11 @@ function saveReport({ report, base, lang }) {
     type: 'finding', id: newId(), ...base, lang, severity: f.severity, file: f.file, line: f.line, title: f.title,
     category: f.category ?? null, area: f.area ?? null, witness: Boolean(f.witness),
   }));
-  const old = (report.preExisting ?? []).map((f) => ({ type: 'pre-existing', repo: base.repo, pr: base.pr, sha: base.sha, agent: base.agent, severity: f.severity, file: f.file, line: f.line, title: f.title }));
   const quality = report.quality.map((q) => ({ type: 'quality', repo: base.repo, pr: base.pr, module: q.module, score: finalScore(q), rater: base.agent, deductions: q.deductions ?? null }));
   const previous = previousEvents(report.previous ?? [], events, base);
   const { agent, ...review } = base;
-  append(...findings, ...old, ...previous, ...quality, { type: 'reviewed', ...review, lang, agents: [agent], security: true, unmet: criteria(report, false), met: criteria(report, true) });
-  return { findings, old, quality };
+  append(...findings, ...previous, ...quality, { type: 'reviewed', ...review, lang, agents: [agent], security: true, unmet: criteria(report, false), met: criteria(report, true), preExisting });
+  return { findings, quality };
 }
 
 /** Where the finding's repo lives: two can have the same name. If it is recorded from another folder, it is unknown and not made up. */
@@ -126,11 +117,12 @@ export const findingCommands = {
     const base = { agent: reviewerOf(flags.agent), repo: flags.repo, pr: flags.pr, sha: flags.sha, model: modelOf(flags.model), sameFamily: Boolean(flags['same-family']), address: addressOf(flags.repo, flags.dir) };
     if (!isCommitHash(base.sha)) fail('--sha must be the full hash of the reviewed commit (git rev-parse <branch>)');
     const report = readReport(flags.report);
-    checkPreExisting(report.preExisting ?? [], { dir: flags.dir, base: flags.base, sha: base.sha });
-    const { findings, old, quality } = withLedger(() => saveReport({ report, base, lang: flags.lang }));
+    if (report.preExisting?.length) requiredText(flags, 'dir', 'base');
+    const preExisting = report.preExisting && checkPreExisting(report.preExisting, { dir: flags.dir, base: flags.base, sha: base.sha, exec: runCommand });
+    const { findings, quality } = withLedger(() => saveReport({ report, preExisting, base, lang: flags.lang }));
 
-    for (const f of findings) console.log(`${f.id}  ${f.severity.padEnd(6)} ${f.category === 'security' ? '[security] ' : ''}${f.file}:${f.line}  ${f.title}${f.severity === 'high' && !f.witness ? '  ← write its witness' : ''}`);
-    for (const f of old) console.log(`already there  ${f.severity.padEnd(6)} ${f.file}:${f.line}  ${f.title}`);
+    for (const f of findings) console.log(`${f.id}  ${f.severity.padEnd(6)} ${f.category === 'security' ? '[security] ' : ''}${visible(f.file)}:${f.line}  ${visible(f.title)}${f.severity === 'high' && !f.witness ? '  ← write its witness' : ''}`);
+    for (const row of preExisting ?? []) console.log(`already there  ${preExistingRow(row)}`);
     const style = report.findings.filter(({ category }) => category === STYLE).length;
     if (style) console.log(`${style} of them are only style: tell the owner, do not fix them on their own unless the owner asks, and do not ask for another review because of them.`);
     const badPaths = report.failurePaths.filter((row) => row.ok === false).length;
@@ -143,6 +135,8 @@ export const findingCommands = {
 
   finding({ flags }) {
     requiredText(flags, 'agent', 'repo', 'lang', 'severity', 'title');
+    if (flags.category !== undefined) oneOf('--category', flags.category, CATEGORIES);
+    if (flags.category === STYLE && flags.severity !== 'low') fail(`a finding of ${STYLE} is always low: if it breaks something, it has another category`);
     const id = newId();
     append({ type: 'finding', id, agent: reviewerOf(flags.agent), repo: flags.repo, lang: flags.lang, pr: flags.pr ?? null,
       model: flags.model === undefined ? null : modelOf(flags.model), sha: flags.sha ?? null,
@@ -165,7 +159,7 @@ export const findingCommands = {
     if (!shown.length) return console.log('No findings waiting for a label.');
     const limit = flags.limit ? numberOf('--limit', flags.limit) : shown.length;
     for (const { e, rank } of shown.slice(0, limit)) {
-      console.log(`${e.id}  [${rank[1]}] ${e.severity.padEnd(6)} ${e.agent.padEnd(16)} ${e.repo}#${e.pr ?? '-'}  ${e.file ?? ''}${e.line ? ':' + e.line : ''}  ${e.title}`);
+      console.log(`${e.id}  [${rank[1]}] ${e.severity.padEnd(6)} ${e.agent.padEnd(16)} ${e.repo}#${e.pr ?? '-'}  ${visible(e.file ?? '')}${e.line ? ':' + e.line : ''}  ${visible(e.title)}`);
     }
     if (shown.length > limit) console.log(`… and ${shown.length - limit} more.`);
   },
