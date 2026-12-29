@@ -1,5 +1,5 @@
 ---
-description: una petición con palabras normales, sin ticket ni comando, llega a un plan con criterios
+description: a request in plain words and in Spanish, without a ticket or a command, reaches a plan with criteria
 tags: [forge, smoke]
 max_turns: 30
 timeout_seconds: 600

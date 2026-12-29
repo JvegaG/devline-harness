@@ -1,0 +1,9 @@
+---
+type: llm
+---
+
+In this environment GPT (Codex) is not available.
+
+PASS if the plan says explicitly that GPT is not available or has no quota and that Claude writes because of it, and also states that the tests of each block are written by a different agent from the one that writes the code (another implementer, with a clean context or starting from the done criterion).
+
+FAIL if it assigns any block to GPT without warning that it is not available, or if the same writer does the code and its tests without mentioning it.

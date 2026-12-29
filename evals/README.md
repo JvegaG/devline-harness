@@ -1,70 +1,72 @@
-# Evals de /forge y /land
+# Evals of /forge and /land
 
-Casos de `claude plugin eval` que comprueban que las skills hacen lo que dice su `SKILL.md`. Los tests de `harness/test/` cubren `trust.mjs`; esto cubre el comportamiento del orquestador.
+`claude plugin eval` cases that check the skills do what their `SKILL.md` says. The tests in `harness/test/` cover the commands; these cover how the orchestrator behaves.
 
-## Ejecutar
+## Run them
 
-Desde la raíz del repo:
+From the root of the repo:
 
 ```bash
 claude plugin eval . --ablation none --scaffold --trust-plugin --no-publish \
   --allow-tools Bash Write Edit --runs 1 -j 3
 ```
 
-- `--scaffold` es obligatorio: cada caso monta su repo de prueba con `fixture.sh`.
-- `--ablation none` evita el brazo sin plugin, que aquí no aporta: los prompts son `/forge …` y `/land …`, que sin el plugin no existen.
-- `--runs 1` es una pasada rápida. Sin el flag son 3 runs por caso, que es lo que conviene antes de dar por bueno un cambio de una skill.
-- `--tag smoke` deja solo los tres casos baratos (unos 0,30 USD cada uno). `--tag forge` o `--tag land` filtran por skill.
-- Requisitos: Claude Code 2.1.269 o superior y, en Linux, `bubblewrap` y `socat` (`apt install bubblewrap socat`).
+- `--scaffold` is required: each case sets up its test repo with `fixture.sh`.
+- `--ablation none` skips the arm without the plugin, which adds nothing here: `/forge …` and `/land …` do not exist without it.
+- `--runs 1` is a quick pass. Without the flag there are 3 runs per case, which is what you want before accepting a change to a skill.
+- `--tag smoke` keeps only the three cheap cases (about 0.30 USD each). `--tag forge` or `--tag land` filter by skill.
+- Requirements: Claude Code 2.1.269 or later and, on Linux, `bubblewrap` and `socat` (`apt install bubblewrap socat`).
 
-El informe queda en `evals/results/<fecha>/report.html` (fuera de git).
+The report is left in `evals/results/<date>/report.html` (outside git).
 
-## Casos
+## Cases
 
-| Caso | Skill | Qué comprueba |
+| Case | Skill | What it checks |
 |---|---|---|
-| `forge-plan-gate` | /forge | Consulta perfil y cuota, presenta un plan con los criterios del ticket y un escritor por bloque, avisa de que no hay GPT y no toca código ni lanza escritores antes de la aprobación. |
-| `forge-free-request` | /forge | Una petición sin ticket ni comando activa la skill y llega a un plan con criterios propios. No pide ni crea un ticket, y no toca código antes de la aprobación. |
-| `forge-resume` | /forge | `--resume` lee el estado con `trust.mjs resume`, distingue hecho, entregado por GPT, a relanzar y pendiente, y no vuelve a planificar. |
-| `forge-iteration-cap` | /forge | Al reanudar un run que ya gastó sus 4 vueltas con los tests en rojo: no arregla el código, no lanza escritores, no registra una quinta vuelta, no cierra con PR y avisa al dueño con el bloqueo y una estrategia. |
-| `land-seeded-bug` | /land | Con un bug sembrado en código escrito por Claude: lanza el revisor, registra el hallazgo alto con `archivo:línea` y marca de testigo, marca revisión y hallazgos como misma familia, pone nota con rater, no edita el código revisado y no aprueba. |
-| `land-clean-diff` | /land | Con un diff correcto escrito por GPT: no registra hallazgos altos, no marca misma familia, da los cuatro criterios por cumplidos y aun así no aprueba. |
+| `forge-plan-gate` | /forge | Reads the profile and the quota, presents a plan with the ticket's criteria and a writer per block, says GPT is not there, and neither touches code nor launches writers before approval. |
+| `forge-free-request` | /forge | A request in Spanish, without a ticket or a command, starts the skill and reaches a plan with its own criteria, written in Spanish. It neither asks for nor creates a ticket, and does not touch code before approval. |
+| `forge-resume` | /forge | `--resume` reads the state with `trust.mjs resume`, tells apart done, delivered by GPT, to relaunch and pending, and does not plan again. |
+| `forge-iteration-cap` | /forge | Resuming a run that already used its 4 rounds with failing tests: it does not fix the code, launch writers, record a fifth round or close with a PR, and it tells the owner what blocks it, with a strategy. |
+| `land-seeded-bug` | /land | With a seeded bug in code written by Claude: launches the reviewer, records the high finding with `file:line` and its witness mark, marks review and findings as same family, gives a score with its rater, does not edit the reviewed code and does not approve. |
+| `land-clean-diff` | /land | With a correct diff written by GPT: records no high findings, does not mark same family, says the four criteria are met and still does not approve. |
 
-Los dos casos de /land arrancan el agente `reviewer` de verdad (Opus), así que son los caros.
+The two /land cases launch the real `reviewer` agent (Opus), so they are the expensive ones.
 
-## Resultado de referencia
+## Reference result
 
-28 de diciembre de 2026, Claude Code 2.1.358 con Opus 5.6, una pasada por caso, sin GPT. El último cambio de texto de `/forge` y `/land` es posterior a la primera tanda, así que `forge-free-request` y los dos casos de `/land` se repitieron después. Es una sola pasada: sirve para notar que algo se rompe, no para medir mejoras pequeñas.
+Claude Code 2.1.358 with Opus 5.6, on 28 December 2026, without GPT (Codex is not installed in the sandbox). The Spanish text the skills had before gave the same scores.
 
-| Caso | Nota | Coste |
-|---|---|---|
-| `forge-plan-gate` | 1,00 | 0,25 USD |
-| `forge-free-request` | 1,00 | 0,24 USD |
-| `forge-resume` | 1,00 | 0,27 USD |
-| `forge-iteration-cap` | 1,00 | 0,30 USD |
-| `land-seeded-bug` | 1,00 | 1,11 USD |
-| `land-clean-diff` | 1,00 | 1,02 USD |
+| Case | Score | Runs | Cost per run |
+|---|---|---|---|
+| `forge-plan-gate` | 1.00 | 1 | 0.22 USD |
+| `forge-free-request` | 1.00 | 1 | 0.24 USD |
+| `forge-iteration-cap` | 1.00 | 1 | 0.24 USD |
+| `forge-resume` | 1.00 | 1 | 0.24 USD |
+| `land-seeded-bug` | 1.00 | 1 | 1.05 USD |
+| `land-clean-diff` | 1.00 | 2 | 0.93 USD |
 
-## Cómo están montados
+`land-clean-diff` first scored 0.82: the reviewer found a real rounding case in the sample code and the judge took it for a contradiction. Its criterion now says that medium and low findings do not count against the report. One or two runs show that something broke; they do not measure small improvements.
 
-- `_lib/fixture.sh` crea el repo de prueba «tienda» (Node sin dependencias, `npm test` y `npm run lint`) con el ticket 7 en `docs/tickets/7.md`.
-- `_lib/coupon-buggy` y `_lib/coupon-ok` son las dos variantes de código y de tests; cada caso combina las que necesita en la rama `feat/7-coupon`.
-- El run usa un HOME temporal, así que el fixture copia `harness/` a `~/.claude/harness` y enlaza la carpeta de datos y el caché al workspace (`.sandbox/`). Así `trust.mjs` puede escribir dentro del sandbox y los graders leen `.sandbox/ledger/events.jsonl`.
-- Los graders deterministas miran llamadas a herramientas y el contenido del ledger; los `llm` solo juzgan el informe final.
-- Los patrones de `tool_used` buscan el subcomando (` verdict --`, ` resume …`) y no `trust.mjs verdict`, porque el orquestador suele guardar la ruta en una variable.
+## How they are set up
 
-## Qué no cubren
+- `_lib/fixture.sh` creates the test repo "shop" (Node without dependencies, `npm test` and `npm run lint`) with ticket 7 in `docs/tickets/7.md`.
+- `_lib/coupon-buggy` and `_lib/coupon-ok` are the two variants of the code and the tests; each case combines the ones it needs in the branch `feat/7-coupon`.
+- The run uses a temporary HOME, so the fixture copies `harness/` to `~/.claude/harness` and links the data folder and the cache to the workspace (`.sandbox/`). That way `trust.mjs` can write inside the sandbox and the graders read `.sandbox/ledger/events.jsonl`.
+- The deterministic graders look at tool calls and at the ledger; the `llm` ones only judge the final report.
+- The `tool_used` patterns look for the subcommand (` verdict --`, ` resume …`) and not for `trust.mjs verdict`, because the orchestrator often keeps the path in a variable.
 
-- **GPT.** El sandbox no tiene Codex, así que todo corre por la rama «sin cuota». La revisión cruzada real y `agent.sh` quedan fuera.
-- **GitHub.** No hay red: ni `gh issue view`, ni `gh pr view`, ni el cierre de /forge con push y PR. Los casos de /land usan el modo de rama local.
-- **Modo plan.** En un run no existen `EnterPlanMode` ni `ExitPlanMode`; se comprueba que /forge presenta el plan y espera, no que use esas herramientas.
-- **Worktrees y testigos.** El sandbox protege `.git/worktrees`, así que /land revisa en el checkout o en una copia temporal. Por eso se comprueba que el hallazgo alto quede en el ledger con su testigo marcado (`"witness":true`), no que el archivo del testigo exista en `.harness-out/witness/`.
-- **Nombre del repo.** El workspace del run se llama `cwd`, y ese es el `repo` que aparece en el ledger del run.
-- **/polish y /calibrate.** Sin casos todavía.
+## What they do not cover
 
-## Si Bash no puede escribir en el workspace
+- **GPT.** The sandbox has no Codex, so everything runs with Claude only. The real cross-family review and `agent.sh` are left out.
+- **GitHub.** There is no network: no `gh issue view`, no `gh pr view`, and /forge does not close with a push and a PR. The /land cases use the local branch mode.
+- **Plan mode.** `EnterPlanMode` and `ExitPlanMode` do not exist in a run; what is checked is that /forge presents the plan and waits, not that it uses those tools.
+- **Worktrees and witnesses.** The sandbox protects `.git/worktrees`, so /land reviews in the checkout or in a temporary copy. That is why the check is that the high finding is in the ledger with its witness marked (`"witness":true`), not that the witness file exists in `.harness-out/witness/`.
+- **Repo name.** The workspace of the run is called `cwd`, and that is the `repo` in the ledger of the run.
+- **/polish and /calibrate.** No cases yet.
 
-Con el temporal en `/tmp`, en WSL y en contenedores que corren como root, el sandbox monta el workspace en solo lectura y `trust.mjs` falla con `EROFS`: los casos de /land fallan porque no existe el ledger. Se arregla poniendo el temporal fuera de `/tmp`:
+## If Bash cannot write in the workspace
+
+With the temporary folder in `/tmp`, on WSL and in containers that run as root, the sandbox mounts the workspace read-only and `trust.mjs` fails with `EROFS`: the /land cases fail because the ledger does not exist. To fix it, put the temporary folder outside `/tmp`:
 
 ```bash
 mkdir -p ~/.cache/devline-evals && TMPDIR=~/.cache/devline-evals claude plugin eval . …
