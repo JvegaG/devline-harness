@@ -119,6 +119,7 @@ export const findingCommands = {
     const badPaths = report.failurePaths.filter((row) => row.ok === false).length;
     const looseTests = report.tests.filter((row) => row.bites === false).length;
     console.log(`${findings.length} hallazgo(s), ${report.security.filter((row) => row.applies !== false).length} área(s) de seguridad aplicables, ${badPaths} camino(s) de fallo mal resueltos, ${looseTests} criterio(s) sin prueba que falle.`);
+    if (!report.ticketCoverage.length) console.log('⚠ El informe no comprueba ningún criterio de aceptación: dilo en el veredicto.');
     const low = quality.filter((q) => q.score < POLICY.polish.triggerBelow);
     if (low.length) console.log(`Nota < ${POLICY.polish.triggerBelow}: recomendar /polish para ${low.map((q) => `${q.module} (${q.score})`).join(', ')}.`);
   },

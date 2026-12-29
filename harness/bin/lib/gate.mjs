@@ -138,7 +138,7 @@ function reviewReasons({ reviewed, reviewGap, independence, securityReviewed, op
   if (!reviewed) return ['sin revisión registrada: falta pasar /land (trust.mjs record)', openReason].filter(Boolean);
   return [
     openReason,
-    unmet.length ? `criterio(s) del ticket sin cumplir, según /land: ${unmet.join('; ')}` : null,
+    unmet.length ? `criterio(s) de aceptación sin cumplir, según /land: ${unmet.join('; ')}` : null,
     staleAuthors ? 'hubo correcciones después de la primera revisión y la autoría es anterior: no se sabe quién las escribió (repite trust.mjs authors)' : null,
     independence,
     securityReviewed ? null : 'la última revisión no recorrió las áreas de seguridad (trust.mjs record las exige)',

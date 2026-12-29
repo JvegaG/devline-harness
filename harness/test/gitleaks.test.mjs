@@ -42,3 +42,16 @@ test('secretos: gitleaks desde preflight también lo ve', { skip }, () => {
   const found = gitleaksFindings({ dir, base: 'main', exec: runCommand });
   assert.deepEqual(found.map(({ file, line }) => `${file}:${line}`).sort(), ['a.txt:1', 'b/c.txt:1']);
 });
+
+test('secretos: en un merge sin conflicto, una carpeta que se llama b/ sigue en la ruta', { skip }, () => {
+  const repo = createRepo();
+  repo.git('checkout', '-qb', 'feat/a');
+  repo.commit('a.txt');
+  repo.git('checkout', '-q', 'main');
+  repo.commit('c.txt');
+  repo.git('checkout', '-q', 'feat/a');
+  repo.git('merge', '-q', '--no-commit', 'main');
+  repo.commit('b/z.txt', `token = "${['ghp', 'aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5'].join('_')}"\n`);
+  assert.equal(repo.git('rev-list', '--merges', '--count', 'HEAD'), '1');
+  assert.deepEqual(gitleaksFindings({ dir: repo.dir, base: 'main', exec: runCommand }).map(({ file }) => file), ['b/z.txt']);
+});

@@ -1,5 +1,5 @@
 {
-  "version": 3.2,
+  "version": 3.3,
   "notes": "Política GLOBAL y agnóstica del proyecto. Lo específico de cada repo (rutas sensibles extra, repo siempre humano, comando In Progress, URL de aceptación) va en ~/.local/share/devline-harness/profiles/<servidor>/<dueño>/<repo>.json o en <repo>/.harness.json; profile.mjs lo mezcla con la detección automática. autoMergeEnabled=false: /land solo informa.",
   "dataWindowDays": 90,
   "minRepoLabeled": 15,
@@ -18,7 +18,7 @@
   "forge": {
     "maxIterations": 4,
     "switchStrategyAfter": 2,
-    "notes": "Tope de vueltas de verificación por ticket. Tras switchStrategyAfter correcciones seguidas sin avance se cambia de estrategia; al llegar a maxIterations se para y se avisa al dueño."
+    "notes": "Tope de vueltas de verificación por trabajo. Tras switchStrategyAfter correcciones seguidas sin avance se cambia de estrategia; al llegar a maxIterations se para y se avisa al dueño."
   },
   "bite": {
     "max": 8,
