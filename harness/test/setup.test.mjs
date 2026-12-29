@@ -161,6 +161,24 @@ test('install.sh --guards and --remove-guards do only that', () => {
   assert.equal(existsSync(join(cli.home, '.claude', 'skills')), false);
 });
 
+test('install.sh --help shows the options and installs nothing', () => {
+  for (const option of ['--help', '-h']) {
+    const { status, stdout } = install(option);
+    assert.equal(status, 0);
+    for (const name of ['--guards', '--remove-guards', 'merge, secrets, discard']) assert.ok(stdout.includes(name), name);
+    assert.equal(existsSync(settings), false);
+  }
+});
+
+test('install.sh: an option it does not know installs nothing, so nobody believes they have guards', () => {
+  for (const option of ['--guards=merge', '--uninstall', 'merge']) {
+    const { status, stderr } = install(option);
+    assert.equal(status, 1);
+    assert.ok(stderr.includes(`Unknown option: ${option}`));
+    assert.equal(existsSync(settings), false);
+  }
+});
+
 test('install.sh: a broken settings.json is not overwritten', () => {
   save('{ broken');
   const result = install();

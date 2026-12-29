@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the harness in ~/.claude: links skills, agents and harness to this clone,
 # registers the hooks and checks the dependencies.
-# It is safe to repeat. Usage: bash install.sh [--guards [groups] | --remove-guards]
+# It is safe to repeat. The options are in `usage`.
 set -euo pipefail
 
 src="$(cd "$(dirname "$0")" && pwd -P)"
@@ -15,9 +15,24 @@ if [ "$src" = "$(cd "$dest" 2>/dev/null && pwd -P)" ]; then
   exit 1
 fi
 
+usage() {
+  cat <<'TEXT'
+Usage: bash install.sh [option]
+
+  (nothing)           installs the harness in ~/.claude, or repeats the install after moving the clone
+  --guards            shows the optional permission guards and changes nothing
+  --guards <groups>   adds those groups, separated by commas: merge, secrets, discard
+  --remove-guards     takes out the guards it added
+  --help              shows this
+TEXT
+}
+
 case "${1:-}" in
+  '') ;;
+  -h|--help) usage; exit 0 ;;
   --guards) shift; exec node "$src/harness/bin/setup.mjs" guards "$dest/settings.json" "$@" ;;
   --remove-guards) shift; exec node "$src/harness/bin/setup.mjs" guards "$dest/settings.json" --remove "$@" ;;
+  *) echo "Unknown option: $1. Nothing was installed." >&2; usage >&2; exit 1 ;;
 esac
 
 # Claude orchestrates and is the only one required: without it nobody can use the skills.
