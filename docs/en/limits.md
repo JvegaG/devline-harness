@@ -8,7 +8,7 @@
 |---|---|---|
 | **Instruction** | Claude reads it and almost always follows it, but it can forget it in a long session | "Do not merge" |
 | **Program** | It does not depend on anyone's memory. It checks and answers yes or no | "The tests are the same ones you approved" |
-| **Barrier** | It cannot be crossed even on purpose | The rules of `main` on GitHub, or a sandbox |
+| **Barrier** | It holds even against someone who tries, as far as you have configured it | A required review on GitHub, or a machine without your credentials |
 
 The harness is made of the first two. **It is not a barrier**: it protects you from mistakes and shortcuts, not from a program that wants to do harm. The barriers belong to GitHub and to Claude Code, and [here is how to add them](limits.md#if-you-need-a-real-barrier).
 
@@ -16,12 +16,12 @@ The harness is made of the first two. **It is not a barrier**: it protects you f
 
 | Piece | When it acts | What it stops | What gets through |
 |---|---|---|---|
-| Hook on the tests | When Claude or one of its agents edits a file | Changing a frozen acceptance test, or any test during `/polish` | A change made with a shell command or by another provider |
-| `trust.mjs checks`, `close` and `preflight` | When the work is checked, closed and published | The same, whoever did it and however they did it, because they compare with the commit | The configuration that decides how the tests run. The review looks at it |
+| Hook on the tests | When Claude or one of its agents edits a file | Changing a frozen acceptance test. During `/polish`, also any file with a usual test name, such as `cart.test.js` or `tests/cart.py` | A change made with a shell command or by another provider. During `/polish`, a test with an unusual name |
+| `trust.mjs checks`, `close` and `preflight` | When the work is checked, closed and published | Going on with a frozen acceptance test that has changed, whoever changed it and however, because they compare it with the commit | The configuration that decides how the tests run, which the review looks at. And the tests of `/polish`: there Claude compares them and drops the version that touched one |
 | Hook when finishing | When Claude is about to stop | Saying "finished" with code that has not passed the checks | The fourth time in a row: it lets Claude stop and warns you |
-| `trust.mjs preflight` | Before publishing | Nothing by itself: it warns about secrets, size and repeated code, and Claude has to act on it | A secret with a shape it does not know, or inside a binary file: those it only names |
+| `trust.mjs preflight` | Before publishing | Nothing by itself: it warns about secrets, size and repeated code, and Claude has to act on it | A secret with a shape it does not know: there is no warning. It does not search binary files either, but it tells you which ones they are |
 | `trust.mjs record` | When a review arrives | A report without the ten security areas, with too many comments of taste, or that calls old a line of this pull request | A bug the reviewer did not see |
-| Optional guards | On every command of every session | Merging, opening secrets or discarding work, depending on what you chose | A script that does the same under another name |
+| Optional guards | When Claude Code is about to run a command or open a file, in every session | What you chose: merging with `gh`, opening `.env` files and the keys in `~/.ssh`, `~/.aws` and `~/.gnupg`, or the usual commands that discard work | A secret in any other file, such as `config/credentials.json`, and a script that does the same |
 
 ## How the hook decides when finishing
 
@@ -29,16 +29,18 @@ The harness is made of the first two. **It is not a barrier**: it protects you f
 flowchart TD
   A["Claude is about to stop"] --> B{"Is there a /forge open<br/>in this session?"}
   B -- No --> Z["It stops"]
-  B -- Yes --> C{"Are agents working, or is it<br/>waiting for you?"}
+  B -- Yes --> C{"Are agents working, is it waiting<br/>for you, or is nothing changed yet?"}
   C -- Yes --> Z
   C -- No --> D{"Has this exact code<br/>passed the checks?"}
   D -- Yes --> Z
-  D -- No --> E{"Has it been sent back<br/>3 times in a row?"}
+  D -- No --> H{"Is a terminal command<br/>still running?"}
+  H -- Yes --> I["It stops and warns you:<br/>Work is NOT checked yet"]
+  H -- No --> E{"Has it been sent back<br/>3 times in a row?"}
   E -- No --> F["It goes back to work,<br/>and is told what is missing"]
   E -- Yes --> G["It stops and warns you:<br/>Work is NOT checked"]
 ```
 
-It does not run the tests: it only looks at what was saved, so you do not notice it.
+It does not run the tests: it compares the code you have now with the code that passed them. In a very large repository you may notice the wait.
 
 ## What is still an instruction
 
@@ -53,6 +55,6 @@ It blocks nothing: it writes the error and lets the work continue. A broken safe
 
 ## If you need a real barrier
 
-- **So that nobody merges without review:** protect `main` in the settings of your repository on GitHub. It also works against an agent with your session.
-- **So that a command cannot touch the rest of your machine:** the [sandbox of Claude Code](https://code.claude.com/docs/en/sandboxing).
+- **So that nobody merges without a review:** in the rules of `main` on GitHub, require an approval and allow no exceptions, not even for administrators. Protecting `main` without that does not ask for a review.
+- **So that a command cannot write outside your project or reach any website:** the [sandbox of Claude Code](https://code.claude.com/docs/en/sandboxing). Unless you say otherwise in its settings, a command can still read the rest of your files.
 - **For code you do not trust:** a virtual machine or a container without your credentials.

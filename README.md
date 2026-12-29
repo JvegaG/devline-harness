@@ -12,7 +12,7 @@ A coding agent works fast, but it also says "done" when it is not, and marks its
 
 - **No code is written before you approve the plan.** The plan lists numbered acceptance criteria, and they are the contract until the end.
 - **"Done" has to be proven.** The tests and the other checks of your repository pass, and each criterion has a test or another proof. The harness also breaks some of the new lines on purpose, sees whether the tests notice, and puts them back.
-- **Whoever writes does not review.** Every reviewer starts from zero, without the conversation or the author's opinion. It comes from another model family when you have one. [What that solves and what it does not](docs/en/land.md#every-reviewer-starts-from-zero).
+- **Whoever writes does not review.** The reviewer took no part in the work, and it comes from another model family when you have one. [What it receives, and what that does not solve](docs/en/land.md#every-reviewer-starts-from-zero).
 - **The harness never approves or merges.** It gives you the problems found, with evidence, and tells you whether it sees the change ready. It also measures how often each reviewer is right.
 
 It handles one request at a time, without a queue. It also spends more than asking Claude directly, because it plans, tests and reviews: for a change of two lines you can check at a glance, it is not worth it.
@@ -29,8 +29,10 @@ sequenceDiagram
   You->>C: A request or a ticket
   C->>You: Plan with numbered criteria
   You->>C: You approve it
-  C->>W: One acceptance test per criterion
-  Note over W,K: They have to fail,<br/>and then they are frozen
+  opt If the criteria can be tested automatically
+    C->>W: One acceptance test per criterion
+    Note over W,K: Running them has to fail,<br/>and then they are frozen
+  end
   C->>W: The code, in blocks of related files
   loop Up to 4 rounds. If the last one fails, it stops and asks you
     W->>K: Finished work
@@ -52,7 +54,7 @@ The words you will see:
 | Agent | A Claude, or another program such as GPT, that does one part of the work and reports back |
 | Checks | The commands of your own repository: types, style and tests. The harness finds them |
 | Hook | A small program Claude Code runs by itself at certain moments. It can stop an action |
-| Frozen | Nobody can edit that test without your yes: a hook stops Claude, and another check notices if anyone else changed it |
+| Frozen | That test does not change unnoticed: a hook stops Claude from editing it, and another check notices if anyone else did. To unfreeze it, Claude has to ask you and write down why. [What that does not cover](docs/en/limits.md) |
 
 ## Install
 
@@ -110,9 +112,10 @@ Claude is required: it plans and shares out the work. The others are optional, a
 ```mermaid
 flowchart TD
   A{"Is another provider<br/>available?"}
-  A -- Yes --> B{"Who wrote most<br/>of the code?"}
-  B -- "The other provider" --> C["Claude reviews"]
-  B -- Claude --> D["The other provider reviews"]
+  A -- Yes --> B{"Who wrote the code?"}
+  B -- "Almost all, the other provider" --> C["Claude reviews"]
+  B -- "Almost all, Claude" --> D["The other provider reviews"]
+  B -- "A mix, or it touches<br/>something sensitive" --> G["Two reviewers, and neither<br/>sees what the other says"]
   A -- No --> E["Claude Sonnet writes and<br/>Claude Opus reviews"]
   E --> F["The verdict says that<br/>both are the same family"]
 ```

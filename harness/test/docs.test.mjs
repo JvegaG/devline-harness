@@ -32,7 +32,22 @@ const headings = (text) => [...withoutCode(text).matchAll(/^(#+) (.+)$/gm)].map(
 const links = (text) => [...withoutCode(text).matchAll(/\]\(([^)\s]+)[^)]*\)/g)].map(([, target]) => target);
 const anchor = (title) => title.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s/g, '-');
 
-/** What has to match between two languages: the order of titles, code, table rows and list items, and the pages linked. */
+const KEYWORDS = /^(?:actor|participant|state|loop|opt|alt|else|end|note|timeline|title|section|flowchart|sequenceDiagram|stateDiagram-v2)\b/i;
+
+/** What a diagram says without its words: the kind of each line and which box goes to which, numbered as they appear. */
+function skeleton(diagram) {
+  const boxes = new Map();
+  const number = (name) => boxes.get(name) ?? boxes.set(name, boxes.size).get(name);
+  return diagram.trim().split('\n').map((raw) => {
+    const line = raw.trim().replace(/"[^"]*"/g, '');
+    const edge = /^(\w+|\[\*\]).*?(->>|-->)\s*(\w+|\[\*\])/.exec(line);
+    if (edge) return `${number(edge[1])} ${edge[2]} ${number(edge[3])}`;
+    const named = /^(?:actor|participant) (\w+)/.exec(line);
+    return named ? `box ${number(named[1])}` : KEYWORDS.exec(line)?.[0].toLowerCase() ?? 'text';
+  });
+}
+
+/** What has to match between two languages: the order of titles, code, table rows and list items, the pages linked and the arrows of the diagrams. */
 function shape(file, translate) {
   const text = read(file);
   return {
@@ -40,6 +55,7 @@ function shape(file, translate) {
     code: [...text.matchAll(/^```(\w+)/gm)].map(([, language]) => language),
     tableRows: withoutCode(text).split('\n').filter((line) => line.startsWith('|')).length,
     listItems: withoutCode(text).split('\n').filter((line) => /^(?:- |\d+\. )/.test(line)).length,
+    diagrams: [...text.matchAll(/^```mermaid\n([\s\S]*?)^```/gm)].map(([, diagram]) => skeleton(diagram)),
     links: links(text).map((target) => (/^https?:/.test(target) ? target : translate(relative(ROOT, join(ROOT, dirname(file), target))))),
   };
 }

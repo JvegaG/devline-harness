@@ -12,7 +12,7 @@ Claude planifica, decide y habla contigo. Los demás proveedores escriben y revi
 | Claude y uno más | El otro, y Sonnet donde hace falta un navegador o servicios | La familia que no escribió |
 | Claude y dos más | Lo mismo, en tu orden | Lo mismo. Si hace falta un segundo revisor, sale de la tercera familia |
 
-Los modelos tienden a preferir lo que escribieron ellos ([fuentes](fuentes.md)). Por eso el revisor es de otra familia cuando se puede. Sea cual sea, [empieza de cero](land.md#todos-los-revisores-empiezan-de-cero).
+Los modelos tienden a preferir lo que escribieron ellos ([fuentes](fuentes.md)). Por eso el revisor es de otra familia cuando se puede. Sea cual sea, [esto es lo que recibe](land.md#todos-los-revisores-empiezan-de-cero).
 
 ## Elegir el orden
 

@@ -12,7 +12,7 @@ Claude plans, decides and talks to you. The other providers write and review if 
 | Claude and one more | The other one, and Sonnet where a browser or services are needed | The family that did not write |
 | Claude and two more | The same, in your order | The same. If a second reviewer is needed, it comes from the third family |
 
-Models tend to prefer what they wrote themselves ([sources](sources.md)). That is why the reviewer comes from another family when possible. Whichever it is, [it starts from zero](land.md#every-reviewer-starts-from-zero).
+Models tend to prefer what they wrote themselves ([sources](sources.md)). That is why the reviewer comes from another family when possible. Whichever it is, [this is what it receives](land.md#every-reviewer-starts-from-zero).
 
 ## Choose the order
 

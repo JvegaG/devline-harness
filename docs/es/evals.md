@@ -35,13 +35,20 @@ Si ves un descuento mal calculado en `evals/_lib/coupon-buggy`, está puesto a p
 ## Cómo funciona uno
 
 ```mermaid
-flowchart TD
-  A["Se copia la tienda en<br/>una carpeta temporal"] --> B["Claude recibe una petición,<br/>como añadir cupones"]
-  B --> C["Trabaja con la skill,<br/>aislado de tus proyectos"]
-  C --> D["Se comprueba lo que hizo:<br/>comandos, hallazgos, archivos"]
-  C --> E["Un modelo lee<br/>la respuesta final"]
-  D --> F["Nota de 0 a 1"]
-  E --> F
+sequenceDiagram
+  participant E as Examen
+  participant S as Copia de la tienda
+  participant C as Claude
+  participant P as Programa
+  participant M as Otro modelo
+  E->>S: La crea en una carpeta temporal
+  E->>C: Una petición, como añadir cupones
+  C->>S: Trabaja con la skill, aislado de tus proyectos
+  P->>S: Comprueba lo que hizo: comandos, hallazgos y archivos
+  C->>M: Su respuesta final
+  P->>E: Aprobado o suspenso, por cada cosa que comprueba
+  M->>E: Aprobado o suspenso, por cada cosa que lee
+  Note over E: Nota de 0 a 1
 ```
 
 ## Los seis exámenes

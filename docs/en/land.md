@@ -16,12 +16,15 @@ sequenceDiagram
   K->>C: Size, secrets and repeated code
   C->>R: Diff, criteria, rules and checked facts
   Note over R: It does not see the conversation<br/>or the author's opinion
-  R->>C: Findings, with a test that fails if it is a bug
+  R->>C: Findings with evidence
+  opt A serious one comes without a test that proves it
+    C->>C: Writes it, if it can run here
+  end
   C->>K: The complete report
   K->>C: Rejected if something is missing
   opt A high or medium finding is open
     C->>C: Local fixes
-    C->>R: Only what was fixed
+    C->>R: What was fixed and the earlier findings
     R->>C: What is solved and what broke
   end
   C->>You: Verdict and findings
@@ -75,7 +78,7 @@ It does not matter whether it is GPT, Gemini, Grok or another Claude: it receive
 | Not taking "this is already fine" as a fact | A criterion that was wrong from the start |
 | Asking for proof of what it says | Finding everything. A review lowers the risk, it does not remove it |
 
-That is why the reviewer is also from another family when there is one, bugs need a test that proves them, and you decide the merge.
+That is why the reviewer is also from another family when there is one, a serious bug comes with a test that proves it or with the exact way to cause it, and you decide the merge.
 
 **The evidence is weak, and it is better to know it.** [One study](https://arxiv.org/abs/2603.12123) with 30 pieces of code and text and 150 planted errors found that starting from zero was better than reviewing twice in the same conversation (a score of 28.6 against 21.7), but not clearly better than reviewing once (27.1). [Another one](https://arxiv.org/abs/2610.01471) by the same author did not find that changing the model gave a better score, although each model found partly different errors. We do it because it costs little, not because it is proven.
 
@@ -87,6 +90,7 @@ stateDiagram-v2
   state "Open" as Open
   state "Fixed" as Fixed
   state "Left for another pull request" as Deferred
+  state "Discarded, and the verdict says so" as Dismissed
   state "Only told to you" as Told
   [*] --> Reported
   Reported --> Told: taste, or it was already there
@@ -94,8 +98,10 @@ stateDiagram-v2
   Open --> Fixed: the second review confirms it
   Fixed --> Open: a later review finds it again
   Open --> Deferred: you say yes
-  Deferred --> Fixed: the other pull request solves it
+  Open --> Dismissed: you say it does not matter
+  Deferred --> Fixed: the review of the other one confirms it
   Told --> [*]
+  Dismissed --> [*]
   Fixed --> [*]
 ```
 

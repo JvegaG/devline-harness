@@ -8,7 +8,7 @@
 |---|---|---|
 | **Instrucción** | Claude la lee y casi siempre la cumple, pero puede olvidarla en una sesión larga | «No mergees» |
 | **Programa** | No depende de la memoria de nadie. Comprueba y responde sí o no | «Las pruebas son las mismas que aprobaste» |
-| **Barrera** | No se puede cruzar ni a propósito | Las reglas de `main` en GitHub, o un sandbox |
+| **Barrera** | Aguanta incluso contra alguien que lo intente, hasta donde la hayas configurado | Una revisión obligatoria en GitHub, o una máquina sin tus credenciales |
 
 El harness está hecho de las dos primeras. **No es una barrera**: te protege de errores y atajos, no de un programa que quiera hacer daño. Las barreras son de GitHub y de Claude Code, y [aquí se explica cómo ponerlas](limites.md#si-necesitas-una-barrera-de-verdad).
 
@@ -16,12 +16,12 @@ El harness está hecho de las dos primeras. **No es una barrera**: te protege de
 
 | Pieza | Cuándo actúa | Qué impide | Qué se escapa |
 |---|---|---|---|
-| Hook sobre las pruebas | Cuando Claude o uno de sus agentes edita un archivo | Cambiar una prueba de aceptación bloqueada, o cualquier prueba durante `/polish` | Un cambio hecho con un comando de terminal o por otro proveedor |
-| `trust.mjs checks`, `close` y `preflight` | Al comprobar, cerrar y publicar el trabajo | Lo mismo, lo haga quien lo haga y como lo haga, porque comparan con el commit | La configuración que decide cómo se ejecutan las pruebas. La mira la revisión |
+| Hook sobre las pruebas | Cuando Claude o uno de sus agentes edita un archivo | Cambiar una prueba de aceptación bloqueada. Durante `/polish`, también cualquier archivo con nombre habitual de prueba, como `cart.test.js` o `tests/cart.py` | Un cambio hecho con un comando de terminal o por otro proveedor. Durante `/polish`, una prueba con un nombre poco habitual |
+| `trust.mjs checks`, `close` y `preflight` | Al comprobar, cerrar y publicar el trabajo | Seguir con una prueba de aceptación bloqueada que ha cambiado, la cambiara quien la cambiara y como fuera, porque la comparan con el commit | La configuración que decide cómo se ejecutan las pruebas, que la mira la revisión. Y las pruebas de `/polish`: ahí las compara Claude y descarta la versión que tocó una |
 | Hook al terminar | Cuando Claude va a parar | Decir «terminado» con código que no ha pasado las comprobaciones | La cuarta vez seguida: deja parar a Claude y te avisa |
-| `trust.mjs preflight` | Antes de publicar | Nada por sí mismo: avisa de secretos, tamaño y código repetido, y Claude tiene que actuar | Un secreto con una forma que no conoce, o dentro de un archivo binario: esos solo los nombra |
+| `trust.mjs preflight` | Antes de publicar | Nada por sí mismo: avisa de secretos, tamaño y código repetido, y Claude tiene que actuar | Un secreto con una forma que no conoce: no hay aviso. Tampoco busca dentro de los archivos binarios, pero te dice cuáles son |
 | `trust.mjs record` | Cuando llega una revisión | Un informe sin las diez áreas de seguridad, con demasiados comentarios de gusto o que llame antigua a una línea de este pull request | Un fallo que el revisor no vio |
-| Bloqueos opcionales | En cada comando de cada sesión | Mergear, abrir secretos o descartar trabajo, según lo que elegiste | Un script que haga lo mismo con otro nombre |
+| Bloqueos opcionales | Cuando Claude Code va a ejecutar un comando o abrir un archivo, en todas las sesiones | Lo que hayas elegido: mergear con `gh`, abrir archivos `.env` y las claves de `~/.ssh`, `~/.aws` y `~/.gnupg`, o los comandos habituales que tiran trabajo | Un secreto en cualquier otro archivo, como `config/credentials.json`, y un script que haga lo mismo |
 
 ## Cómo decide el hook al terminar
 
@@ -29,16 +29,18 @@ El harness está hecho de las dos primeras. **No es una barrera**: te protege de
 flowchart TD
   A["Claude va a parar"] --> B{"¿Hay un /forge abierto<br/>en esta sesión?"}
   B -- No --> Z["Para"]
-  B -- Sí --> C{"¿Hay agentes trabajando<br/>o te está esperando?"}
+  B -- Sí --> C{"¿Hay agentes trabajando, te está<br/>esperando o aún no cambió nada?"}
   C -- Sí --> Z
   C -- No --> D{"¿Este código exacto pasó<br/>las comprobaciones?"}
   D -- Sí --> Z
-  D -- No --> E{"¿Ya se le devolvió<br/>3 veces seguidas?"}
+  D -- No --> H{"¿Sigue en marcha un<br/>comando de terminal?"}
+  H -- Sí --> I["Para y te avisa:<br/>Work is NOT checked yet"]
+  H -- No --> E{"¿Ya se le devolvió<br/>3 veces seguidas?"}
   E -- No --> F["Vuelve al trabajo,<br/>y se le dice qué falta"]
   E -- Sí --> G["Para y te avisa:<br/>Work is NOT checked"]
 ```
 
-No ejecuta las pruebas: solo mira lo que quedó guardado, así que no lo notas.
+No ejecuta las pruebas: compara el código que tienes ahora con el que las pasó. En un repositorio muy grande quizá notes la espera.
 
 ## Qué sigue siendo una instrucción
 
@@ -49,10 +51,10 @@ No ejecuta las pruebas: solo mira lo que quedó guardado, así que no lo notas.
 
 ## Si un hook falla
 
-No bloquea nada: escribe el error y deja seguir. Una red de seguridad rota no puede dejarte sin trabajar. Para ver cuáles tienes, busca `hooks` en `~/.claude/settings.json`; para quitarlos, sigue [Desinstalar](primeros-pasos.md#desinstalar).
+No bloquea nada: escribe el error y deja seguir. Una red de seguridad rota no debe dejarte sin trabajar. Para ver cuáles tienes, busca `hooks` en `~/.claude/settings.json`; para quitarlos, sigue [Desinstalar](primeros-pasos.md#desinstalar).
 
 ## Si necesitas una barrera de verdad
 
-- **Para que nadie mergee sin revisión:** protege `main` en los ajustes de tu repositorio en GitHub. También sirve contra un agente con tu sesión.
-- **Para que un comando no pueda tocar el resto de tu máquina:** el [sandbox de Claude Code](https://code.claude.com/docs/en/sandboxing).
+- **Para que nadie mergee sin una revisión:** en las reglas de `main` en GitHub, exige una aprobación y no permitas excepciones, tampoco a los administradores. Proteger `main` sin eso no pide ninguna revisión.
+- **Para que un comando no pueda escribir fuera de tu proyecto ni entrar en cualquier web:** el [sandbox de Claude Code](https://code.claude.com/docs/en/sandboxing). Si no dices otra cosa en sus ajustes, un comando todavía puede leer el resto de tus archivos.
 - **Para código del que no te fías:** una máquina virtual o un contenedor sin tus credenciales.

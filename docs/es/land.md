@@ -16,12 +16,15 @@ sequenceDiagram
   K->>C: Tamaño, secretos y código repetido
   C->>R: Diff, criterios, reglas y hechos comprobados
   Note over R: No ve la conversación<br/>ni la opinión del autor
-  R->>C: Hallazgos, con una prueba que falla si es un fallo
+  R->>C: Hallazgos con evidencia
+  opt Uno grave llega sin una prueba que lo demuestre
+    C->>C: La escribe, si se puede ejecutar aquí
+  end
   C->>K: El informe completo
   K->>C: Rechazado si falta algo
   opt Queda un hallazgo grave o medio
     C->>C: Arreglos en local
-    C->>R: Solo lo arreglado
+    C->>R: Lo arreglado y los hallazgos anteriores
     R->>C: Qué quedó resuelto y qué se rompió
   end
   C->>T: Veredicto y hallazgos
@@ -75,7 +78,7 @@ Da igual que sea GPT, Gemini, Grok u otro Claude: recibe los criterios, las regl
 | No dar por cierto un «esto ya está bien» | Un criterio que estaba mal desde el principio |
 | Pedir pruebas de lo que afirma | Encontrarlo todo. Una revisión baja el riesgo, no lo quita |
 
-Por eso el revisor es además de otra familia cuando la hay, los fallos necesitan una prueba que los demuestre y el merge lo decides tú.
+Por eso el revisor es además de otra familia cuando la hay, un fallo grave llega con una prueba que lo demuestra o con la forma exacta de provocarlo, y el merge lo decides tú.
 
 **La evidencia es débil, y conviene saberlo.** [Un estudio](https://arxiv.org/abs/2603.12123) con 30 piezas de código y texto y 150 errores puestos a propósito encontró que empezar de cero era mejor que revisar dos veces en la misma conversación (una nota de 28,6 frente a 21,7), pero no claramente mejor que revisar una vez (27,1). [Otro](https://arxiv.org/abs/2610.01471) del mismo autor no encontró que cambiar de modelo diera mejor nota, aunque cada modelo encontró errores en parte distintos. Lo hacemos porque cuesta poco, no porque esté demostrado.
 
@@ -87,6 +90,7 @@ stateDiagram-v2
   state "Abierto" as Open
   state "Arreglado" as Fixed
   state "Para otro pull request" as Deferred
+  state "Descartado, y el veredicto lo dice" as Dismissed
   state "Solo se te cuenta" as Told
   [*] --> Reported
   Reported --> Told: es de gusto, o ya estaba ahí
@@ -94,8 +98,10 @@ stateDiagram-v2
   Open --> Fixed: la segunda revisión lo confirma
   Fixed --> Open: otra revisión lo vuelve a encontrar
   Open --> Deferred: dices que sí
-  Deferred --> Fixed: lo resuelve el otro pull request
+  Open --> Dismissed: dices que no importa
+  Deferred --> Fixed: lo confirma la revisión del otro
   Told --> [*]
+  Dismissed --> [*]
   Fixed --> [*]
 ```
 
