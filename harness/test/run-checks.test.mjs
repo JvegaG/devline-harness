@@ -12,7 +12,7 @@ const FEATURE = 'src/feature.js';
 const SESSION = 'session-1';
 const GATE = `const name = process.argv[2];
 require('fs').appendFileSync(process.env.GATE_LOG, require('path').basename(process.cwd()) + ':' + name + '\\n');
-if (process.env.TOUCH === name) require('fs').appendFileSync(require('path').join(__dirname, 'base.ts'), 'touched\\n');
+if (process.env.MUTATE && name === 'lint') eval(process.env.MUTATE);
 if (process.env.FAIL === name) { for (let i = 1; i <= 60; i++) console.log('out-' + i + '.'); process.exit(1); }
 `;
 const ACCEPTANCE = `require('fs').appendFileSync(process.env.GATE_LOG, 'acceptance\\n');
@@ -35,7 +35,8 @@ beforeEach(() => {
   writeFileSync(join(cli.home, 'bin', 'npm'), NPM, { mode: 0o755 });
   Object.assign(cli.env, { CLAUDE_CODE_SESSION_ID: SESSION, GATE_LOG: gateLog });
   delete cli.env.FAIL;
-  delete cli.env.TOUCH;
+  delete cli.env.MUTATE;
+  delete cli.env.CLAUDE_CONFIG_DIR;
 });
 afterEach(clean);
 
@@ -56,6 +57,8 @@ const green = () => { frozen(); implement(); ok(trust('checks')); };
 const gitDir = (dir = repo.dir) => execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: dir, encoding: 'utf8' }).trim();
 const recordFile = () => join(gitDir(), 'harness-forge.json');
 const record = () => JSON.parse(readFileSync(recordFile(), 'utf8'));
+const unfrozen = () => JSON.parse(readFileSync(join(gitDir(), 'harness-unfrozen.json'), 'utf8'));
+const inGate = (...args) => `require('child_process').execFileSync(process.execPath, ${JSON.stringify([join(BIN, 'trust.mjs'), ...args, '--dir', repo.dir])})`;
 const ran = () => readFileSync(gateLog, 'utf8').split('\n').filter(Boolean);
 
 function hook(script, input) {
@@ -106,7 +109,7 @@ test('freeze: a second one is refused; unfreeze frees the file and clears green'
   assert.match(stdout, /owner/i);
   assert.equal(record().acceptance, null);
   assert.equal(record().checks, null);
-  assert.equal(record().unfrozen[0].reason, 'criterion 2 was wrong');
+  assert.equal(unfrozen()[0].reason, 'criterion 2 was wrong');
   assert.equal(edit(join(repo.dir, TEST_FILE)).status, 0);
 });
 
@@ -144,10 +147,14 @@ test('open: same run keeps the record, another is refused, no usable session id 
   open('--manual', 'by hand');
   open();
   assert.equal(record().manual, 'by hand');
+  assert.match(open('--manual', 'with a script').stdout, /updated|saved/i);
+  assert.equal(record().manual, 'with a script');
+  assert.equal(record().session, SESSION);
   refused(trust('open', '--run', 'T-2'), /T-1/);
   delete cli.env.CLAUDE_CODE_SESSION_ID;
   const result = ok(trust('open', '--run', 'T-1'));
   assert.match(result.stdout + result.stderr, /Stop hook/i);
+  assert.equal(record().session, null);
   cli.env.CLAUDE_CODE_SESSION_ID = '../escape';
   ok(trust('open', '--run', 'T-1'));
   assert.equal(existsSync(join(cli.home, '.cache/devline-harness/escape.json')), false);
@@ -213,14 +220,25 @@ test('checks: a failing gate exits 2 with the tail of its output, and the others
   assert.equal(record().checks, null);
 });
 
-test('checks: a gate that modifies a tracked file does not give green', () => {
+test('checks: any file that changes while they run, tracked or not, gives no green', () => {
   frozen();
   implement();
-  cli.env.TOUCH = 'lint';
-  const result = trust('checks');
-  assert.equal(result.status, 2, result.stdout);
-  assert.match(result.stdout + result.stderr, /base\.ts/);
-  assert.ok(!record().checks);
+  repo.write('notes.txt', 'mine\n');
+  const changes = { 'base.ts': "fs.appendFileSync('base.ts', 'x')", 'notes.txt': "fs.appendFileSync('notes.txt', 'x')", 'born.txt': "fs.writeFileSync('born.txt', 'x')", 'src/feature.js': "fs.rmSync('src/feature.js')" };
+  for (const [file, change] of Object.entries(changes)) {
+    implement();
+    cli.env.MUTATE = `const fs = require('fs'); ${change}`;
+    const result = trust('checks');
+    const output = result.stdout + result.stderr;
+    assert.equal(result.status, 2, output);
+    assert.match(output, /changed while checks ran/i);
+    assert.ok(output.includes(file), `${file} ${output}`);
+    assert.ok(!record().checks);
+  }
+  implement();
+  repo.write('.gitignore', 'out.log\n');
+  cli.env.MUTATE = "require('fs').writeFileSync('out.log', 'x')";
+  ok(trust('checks'));
 });
 
 test('checks: a command shared by a gate and the acceptance runs once', () => {
@@ -250,6 +268,9 @@ test('checks: only the stacks touched against the base run, all of them if there
   repo.commit('a/new.js', '2;\n');
   assert.deepEqual(stacksRun(), ['a'], 'committed file');
   assert.deepEqual(stacksRun('--base', 'no-such-ref'), ['a', 'b']);
+  assert.deepEqual(stacksRun('--base', 'HEAD'), ['a', 'b'], 'nothing changed');
+  repo.write('shared/x.js', '1;\n');
+  assert.deepEqual(stacksRun(), ['a', 'b'], 'a file outside every stack');
 });
 
 test('stop hook: nothing to say without a run or for a run just opened', () => {
@@ -294,11 +315,26 @@ test('stop hook: a frozen test changed after green blocks and is named', () => {
   blocks(stop(), /feature\.test\.js/);
 });
 
-test('stop hook: a running background task lets it stop, a finished one does not', () => {
+test('stop hook: running agents let it stop silently, shells alone with a warning that is no block', () => {
   frozen();
-  lets(stop({ background_tasks: [{ id: '1', type: 'bash', status: 'running' }] }));
-  lets(stop({ background_tasks: [{ id: '1', type: 'bash' }] }));
-  blocks(stop({ background_tasks: [{ id: '1', type: 'bash', status: 'completed' }] }));
+  const command = `npm run dev ${'x'.repeat(100)}`;
+  const shell = { id: '1', type: 'shell', status: 'running', command };
+  const agent = { id: '2', type: 'subagent', status: 'running' };
+  lets(stop({ background_tasks: [agent] }));
+  lets(stop({ background_tasks: [shell, agent] }));
+  lets(stop({ background_tasks: [{ id: '3', type: 'subagent' }] }));
+  const warned = stop({ background_tasks: [shell] });
+  assert.equal(warned.status, 0, warned.stderr);
+  const { systemMessage } = JSON.parse(warned.stdout);
+  assert.match(systemMessage, /NOT checked/);
+  assert.match(systemMessage, /T-1/);
+  assert.ok(systemMessage.includes(command.slice(0, 80)));
+  assert.ok(!systemMessage.includes(command.slice(0, 81)));
+  assert.equal(record().blocks, 0);
+  blocks(stop({ background_tasks: [{ ...shell, status: 'completed' }] }));
+  implement();
+  ok(trust('checks'));
+  lets(stop({ background_tasks: [shell] }));
 });
 
 test('stop hook: paused lets it stop until the code changes', () => {
@@ -365,13 +401,31 @@ test('preflight: warns and exits 2 when a frozen test changed', () => {
   assert.match(result.stdout, /⚠.*feature\.test\.js/);
 });
 
-test('resume: registers the run in the new session', () => {
+test('resume: the run moves to the new session, with or without a saved state', () => {
   repo.write('.harness-out/forge-T-1.json', JSON.stringify({ phase: 'build', blocks: [] }));
   frozen();
   cli.env.CLAUDE_CODE_SESSION_ID = 'session-2';
   lets(stop({ session_id: 'session-2' }));
   ok(trust('resume', '--run', 'T-1'));
   blocks(stop({ session_id: 'session-2' }));
+  lets(stop());
+  rmSync(join(repo.dir, '.harness-out'), { recursive: true });
+  cli.env.CLAUDE_CODE_SESSION_ID = 'session-3';
+  trust('resume', '--run', 'T-1');
+  assert.equal(record().session, 'session-3');
+  blocks(stop({ session_id: 'session-3' }));
+});
+
+test('stop hook: a folder reused by another session does not block the first one', () => {
+  project();
+  open('--manual', 'x');
+  cli.env.CLAUDE_CODE_SESSION_ID = 'session-2';
+  ok(trust('resume', '--run', 'T-1'));
+  ok(trust('close', '--abandon', 'done elsewhere'));
+  ok(trust('open', '--run', 'T-2', '--manual', 'x'));
+  implement();
+  blocks(stop({ session_id: 'session-2' }), /T-2/);
+  lets(stop());
 });
 
 test('freeze: names with spaces and accents are frozen and watched', () => {
@@ -408,4 +462,116 @@ test('stop hook: with a broken policy it says so and does not block', () => {
 test('without an open run, checks and pause say how to start one', () => {
   project();
   for (const args of [['checks'], ['pause', '--reason', 'x']]) refused(trust(...args), /open --run <run>.*--manual/);
+});
+
+test('open: hides .harness-out, so saving the state keeps the green', () => {
+  project();
+  open('--manual', 'x');
+  repo.write('.harness-out/forge-T-1.json', '{"phase":"approved"}');
+  assert.doesNotMatch(repo.git('status', '--porcelain'), /harness-out/);
+  lets(stop());
+  implement();
+  ok(trust('checks'));
+  repo.write('.harness-out/forge-T-1.json', '{"phase":"check"}');
+  lets(stop());
+  ok(trust('close'));
+});
+
+test('a test weakened in HEAD with the folder restored is still caught', () => {
+  green();
+  repo.write(TEST_FILE, '// weaker\n');
+  repo.git('add', '-A');
+  repo.git('commit', '-qm', 'weaker');
+  repo.write(TEST_FILE, ACCEPTANCE);
+  for (const command of ['checks', 'close', 'preflight']) {
+    const result = trust(command);
+    assert.equal(result.status, 2, `${command} ${result.stdout}`);
+    assert.match(result.stdout + result.stderr, /feature\.test\.js/);
+  }
+  blocks(stop(), /feature\.test\.js/);
+});
+
+test('frozen files: line-ending filters of git cause no false alarm', () => {
+  frozen();
+  repo.git('config', 'core.autocrlf', 'true');
+  repo.write(TEST_FILE, ACCEPTANCE.replaceAll('\n', '\r\n'));
+  implement();
+  ok(trust('checks'));
+  ok(trust('close'));
+});
+
+test('freeze: a test that changes while its command runs is refused', () => {
+  project();
+  open();
+  refused(freeze(TEST_FILE, `echo weaker >> ${TEST_FILE}; exit 1`), /feature\.test\.js|changed/i);
+  assert.equal(record().acceptance, null);
+});
+
+test('checks: a run closed or unfrozen while they run is not written back', () => {
+  frozen();
+  implement();
+  cli.env.MUTATE = inGate('unfreeze', '--reason', 'wrong criterion');
+  refused(trust('checks'), /acceptance|frozen|changed/i);
+  assert.equal(record().acceptance, null);
+  assert.ok(!record().checks);
+  ok(freeze(TEST_FILE, 'exit 1'));
+  cli.env.MUTATE = inGate('close', '--abandon', 'dropped');
+  refused(trust('checks'), /closed while/i);
+  assert.equal(existsSync(recordFile()), false);
+});
+
+test('unfreezing and abandoning leave a trace that preflight prints on that branch only', () => {
+  project();
+  open('--manual', 'x');
+  ok(trust('close', '--abandon', 'nothing was frozen'));
+  assert.equal(existsSync(join(gitDir(), 'harness-unfrozen.json')), false);
+  open();
+  ok(freeze());
+  ok(trust('unfreeze', '--reason', 'criterion 2 was wrong'));
+  ok(freeze());
+  ok(trust('close', '--abandon', 'started over'));
+  open('--manual', 'x');
+  assert.deepEqual(unfrozen().map(({ branch, run, reason }) => [branch, run, reason]), [['feat', 'T-1', 'criterion 2 was wrong'], ['feat', 'T-1', 'started over']]);
+  const { stdout } = trust('preflight');
+  assert.match(stdout, /⚠ The acceptance tests were unfrozen.*criterion 2 was wrong/);
+  assert.match(stdout, /⚠ A run with frozen acceptance tests was abandoned.*started over/);
+  repo.git('checkout', '-qb', 'other');
+  assert.doesNotMatch(trust('preflight').stdout, /criterion 2|started over/);
+});
+
+test('a green clears the pause and the count of blocks', () => {
+  frozen();
+  blocks(stop());
+  ok(trust('pause', '--reason', 'which currency'));
+  implement();
+  blocks(stop({ stop_hook_active: true }));
+  ok(trust('checks'));
+  assert.equal(record().pause, null);
+  assert.equal(record().blocks, 0);
+});
+
+test('stop hook: the deleted folder of a run does not hide the others', () => {
+  project();
+  const linked = join(newDir(), 'wt');
+  repo.git('worktree', 'add', '-qb', 'gone', linked);
+  ok(cli.trust('open', '--dir', linked, '--run', 'T-2', '--manual', 'x'));
+  open('--manual', 'x');
+  rmSync(linked, { recursive: true });
+  lets(stop());
+  implement();
+  blocks(stop());
+});
+
+test('open: warns while the Stop hook is not registered', () => {
+  project();
+  const warning = /Stop hook is not registered/;
+  const config = newDir();
+  cli.env.CLAUDE_CONFIG_DIR = config;
+  const opened = () => ok(trust('open', '--run', 'T-1', '--manual', 'x'));
+  const says = () => { const { stdout, stderr } = opened(); return stdout + stderr; };
+  assert.match(says(), warning);
+  writeFileSync(join(config, 'settings.json'), '{ broken');
+  assert.match(says(), warning);
+  writeFileSync(join(config, 'settings.json'), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'bash ~/.claude/harness/bin/stop-check.sh' }] }] } }));
+  assert.doesNotMatch(says(), warning);
 });
