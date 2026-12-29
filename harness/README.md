@@ -13,7 +13,9 @@ It works the same for any repo: web, API, mobile, desktop, CLI, library, infra, 
   - `findings.mjs`: `record` (the reviewer's whole report, or nothing if it is incomplete), `defer`/`resolve` (fixed in another PR), `label`, `dismiss`, `pending`, `show`, `escape`.
   - `measure.mjs`: `sweep` (closing after the merge) and `report` (how far to trust each model).
 - `bin/bite.mjs`: do the tests notice when the code breaks? It breaks new lines one at a time and runs them. It reads TS, JS, Python, Rust, Go, Java, Kotlin, C#, Ruby and PHP (not shell or SQL), and installs nothing. If it is cut halfway, the next run restores the file.
-- `bin/protect-tests.sh`: hook that freezes the tests of any language while `harness-polish.lock` exists.
+- `bin/protect-tests.sh`: hook that freezes the acceptance tests during `/forge` and all the tests, in any language, during `/polish` (while `harness-polish.lock` exists).
+- `bin/stop-check.sh`: hook that does not let Claude finish a `/forge` whose code has not passed `trust.mjs checks`. After 3 times in a row it lets it stop and warns the user.
+- `bin/setup.mjs`: what `install.sh` uses to register the hooks and, only if asked, the guards.
 
 Rules that come from the owner's environment and not from the harness (apply them only if the repo or its AGENTS.md asks for them): moving the ticket to In Progress, where to document, branch and commit conventions, pnpm, ports.
 
