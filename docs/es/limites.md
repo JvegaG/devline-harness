@@ -21,7 +21,7 @@ El harness está hecho de las dos primeras. **No es una barrera**: te protege de
 | Hook al terminar | Cuando Claude va a parar | Decir «terminado» con código que no ha pasado las comprobaciones | La cuarta vez seguida: deja parar a Claude y te avisa |
 | `trust.mjs preflight` | Antes de publicar | Nada por sí mismo: avisa de secretos, tamaño y código repetido, y Claude tiene que actuar | Un secreto con una forma que no conoce: no hay aviso. Tampoco busca dentro de los archivos binarios, pero te dice cuáles son |
 | `trust.mjs record` | Cuando llega una revisión | Un informe sin las diez áreas de seguridad, con demasiados comentarios de gusto o que llame antigua a una línea de este pull request | Un fallo que el revisor no vio |
-| Bloqueos opcionales | Cuando Claude Code va a ejecutar un comando o abrir un archivo, en todas las sesiones | Lo que hayas elegido: mergear con `gh`, abrir archivos `.env` y las claves de `~/.ssh`, `~/.aws` y `~/.gnupg`, o los comandos habituales que tiran trabajo | Un secreto en cualquier otro archivo, como `config/credentials.json`, y un script que haga lo mismo |
+| Bloqueos opcionales | Cuando Claude Code va a ejecutar un comando o abrir un archivo, en todas las sesiones | Lo que hayas elegido: mergear con `gh`, abrir los archivos `.env` habituales (`.env`, `.env.local`, `.env.production` y alguno más) y las claves de `~/.ssh`, `~/.aws` y `~/.gnupg`, o los comandos habituales que tiran trabajo | Un secreto con cualquier otro nombre, como `config/credentials.json` o `.env.integration`, y un script que haga lo mismo |
 
 ## Cómo decide el hook al terminar
 
@@ -56,5 +56,5 @@ No bloquea nada: escribe el error y deja seguir. Una red de seguridad rota no de
 ## Si necesitas una barrera de verdad
 
 - **Para que nadie mergee sin una revisión:** en las reglas de `main` en GitHub, exige una aprobación y no permitas excepciones, tampoco a los administradores. Proteger `main` sin eso no pide ninguna revisión.
-- **Para que un comando no pueda escribir fuera de tu proyecto ni entrar en cualquier web:** el [sandbox de Claude Code](https://code.claude.com/docs/en/sandboxing). Si no dices otra cosa en sus ajustes, un comando todavía puede leer el resto de tus archivos.
+- **Para que un comando no pueda escribir fuera de tu proyecto y de una carpeta temporal, ni entrar en cualquier web:** el [sandbox de Claude Code](https://code.claude.com/docs/en/sandboxing). Si no dices otra cosa en sus ajustes, un comando todavía puede leer el resto de tus archivos.
 - **Para código del que no te fías:** una máquina virtual o un contenedor sin tus credenciales.

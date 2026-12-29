@@ -19,7 +19,9 @@ sequenceDiagram
   T->>L: Si el revisor tenía razón
   T->>C: seed
   C->>R: Una rama con fallos conocidos, puestos a propósito
-  R->>L: Cuántos encontró
+  R->>C: Sus hallazgos, sin saber qué se había puesto
+  C->>T: Cuáles coinciden con los fallos puestos
+  C->>L: Cuántos encontró
   T->>C: report
   L->>T: Nivel N0, N1 o N2, y qué falta para el siguiente
 ```

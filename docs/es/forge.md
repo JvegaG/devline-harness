@@ -33,6 +33,7 @@ stateDiagram-v2
   Manual --> PR: todo pasa, y dice qué tienes que comprobar
   Manual --> Stopped: 4 vueltas usadas
   Stopped --> Frozen: decides cómo seguir
+  Stopped --> Manual: lo mismo, si no había pruebas bloqueadas
   PR --> [*]
 ```
 

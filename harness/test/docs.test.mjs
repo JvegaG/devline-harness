@@ -42,7 +42,7 @@ function skeleton(diagram) {
     const line = raw.trim().replace(/"[^"]*"/g, '');
     const edge = /^(\w+|\[\*\]).*?(->>|-->)\s*(\w+|\[\*\])/.exec(line);
     if (edge) return `${number(edge[1])} ${edge[2]} ${number(edge[3])}`;
-    const named = /^(?:actor|participant) (\w+)/.exec(line);
+    const named = /^(?:actor|participant|state)\s+(?:as\s+)?(\w+)/.exec(line);
     return named ? `box ${number(named[1])}` : KEYWORDS.exec(line)?.[0].toLowerCase() ?? 'text';
   });
 }

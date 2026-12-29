@@ -21,7 +21,7 @@ The harness is made of the first two. **It is not a barrier**: it protects you f
 | Hook when finishing | When Claude is about to stop | Saying "finished" with code that has not passed the checks | The fourth time in a row: it lets Claude stop and warns you |
 | `trust.mjs preflight` | Before publishing | Nothing by itself: it warns about secrets, size and repeated code, and Claude has to act on it | A secret with a shape it does not know: there is no warning. It does not search binary files either, but it tells you which ones they are |
 | `trust.mjs record` | When a review arrives | A report without the ten security areas, with too many comments of taste, or that calls old a line of this pull request | A bug the reviewer did not see |
-| Optional guards | When Claude Code is about to run a command or open a file, in every session | What you chose: merging with `gh`, opening `.env` files and the keys in `~/.ssh`, `~/.aws` and `~/.gnupg`, or the usual commands that discard work | A secret in any other file, such as `config/credentials.json`, and a script that does the same |
+| Optional guards | When Claude Code is about to run a command or open a file, in every session | What you chose: merging with `gh`, opening the usual `.env` files (`.env`, `.env.local`, `.env.production` and a few more) and the keys in `~/.ssh`, `~/.aws` and `~/.gnupg`, or the usual commands that discard work | A secret under any other name, such as `config/credentials.json` or `.env.integration`, and a script that does the same |
 
 ## How the hook decides when finishing
 
@@ -56,5 +56,5 @@ It blocks nothing: it writes the error and lets the work continue. A broken safe
 ## If you need a real barrier
 
 - **So that nobody merges without a review:** in the rules of `main` on GitHub, require an approval and allow no exceptions, not even for administrators. Protecting `main` without that does not ask for a review.
-- **So that a command cannot write outside your project or reach any website:** the [sandbox of Claude Code](https://code.claude.com/docs/en/sandboxing). Unless you say otherwise in its settings, a command can still read the rest of your files.
+- **So that a command cannot write outside your project and a temporary folder, or reach any website:** the [sandbox of Claude Code](https://code.claude.com/docs/en/sandboxing). Unless you say otherwise in its settings, a command can still read the rest of your files.
 - **For code you do not trust:** a virtual machine or a container without your credentials.
