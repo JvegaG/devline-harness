@@ -331,6 +331,66 @@ test('record accepts an old line of a rename-only file with diff.renames off', (
   success(claim(repo, 1, 'src/renamed.js').result);
 });
 
+test('record accepts a line of a squash-merged branch below once main is brought in', () => {
+  const repo = createRepo();
+  repo.git('checkout', '-qb', 'below');
+  repo.commit('a.ts', 'below bug\n');
+  repo.git('checkout', '-qb', 'above');
+  repo.commit('b.ts', 'above\n');
+  repo.git('checkout', '-q', 'main');
+  repo.git('merge', '-q', '--squash', 'below');
+  repo.git('commit', '-qm', 'below (#6)');
+  repo.git('push', '-q', 'origin', 'main');
+  repo.git('checkout', '-q', 'above');
+  repo.git('merge', '-q', '--no-edit', 'origin/main');
+  success(claim(repo, 1, 'a.ts').result);
+});
+test('record accepts a line the PR changed and then put back', () => {
+  const repo = changedRepo('a.ts', 'old bug\nx\n', 'try\nx\n');
+  repo.commit('a.ts', 'old bug\nx\n');
+  repo.commit('b.ts');
+  success(claim(repo, 1, 'a.ts').result);
+});
+test('record rejects a line where merging main undid its fix', () => {
+  const repo = createRepo();
+  repo.commit('a.ts', 'unsafe(input)\n');
+  repo.git('push', '-q', 'origin', 'main');
+  repo.git('checkout', '-qb', 'feature');
+  repo.commit('b.ts');
+  repo.git('checkout', '-q', 'main');
+  repo.commit('a.ts', 'safe(input)\n');
+  repo.git('push', '-q', 'origin', 'main');
+  repo.git('checkout', '-q', 'feature');
+  repo.git('merge', '-q', '-s', 'ours', '--no-edit', 'origin/main');
+  rejectedAsWritten(claim(repo, 1, 'a.ts'));
+});
+test('record tells the edited line of a renamed file from an old one', () => {
+  const repo = createRepo();
+  const lines = Array.from({ length: 10 }, (_, index) => `line ${index + 1}`);
+  repo.commit('a.ts', `${lines.join('\n')}\n`);
+  repo.git('push', '-q', 'origin', 'main');
+  repo.git('checkout', '-qb', 'feature');
+  repo.git('mv', 'a.ts', 'b.ts');
+  repo.commit('b.ts', `${lines.with(1, 'edited').join('\n')}\n`);
+  rejectedAsWritten(claim(repo, 2, 'b.ts'));
+  success(claim(repo, 5, 'b.ts').result);
+});
+for (const [kind, attributes] of [['a new file', ''], ['a new file hidden by -diff', '*.ts -diff\n']]) {
+  test(`record rejects every line of ${kind}`, () => {
+    const repo = reviewBranch();
+    repo.commit('.gitattributes', attributes);
+    repo.commit('new.ts', 'one\ntwo\n');
+    for (const line of [1, 2]) rejectedAsWritten(claim(repo, line, 'new.ts'));
+  });
+}
+test('record --base origin/main is not replaced by a tag of that name', () => {
+  const repo = reviewBranch();
+  repo.commit('evil.ts', 'new bug\n');
+  repo.git('tag', 'origin/main');
+  repo.commit('notes.md');
+  rejectedAsWritten(claim(repo, 1, 'evil.ts'));
+});
+
 const failingInputs = () => reviewReport().security.map((row) => row.area === 'inputs'
   ? { ...row, applies: true, ok: false, evidence: 'Input validation is missing' } : row);
 test('a Spanish area in a preExisting security row covers the failing area', () => {
@@ -548,6 +608,20 @@ test('review-rules --main refuses a tag', () => {
   assert.equal(result.status, 1, output(result));
   assert.match(output(result), /release/);
   assert.doesNotMatch(output(result), /Impostor rule/);
+});
+test('review-rules --main origin/main reads the remote branch, not a local one of that name', () => {
+  const repo = ruledRepo();
+  repo.git('branch', 'origin/main', impostorCommit(repo));
+  assert.match(success(rules(repo, createCli(), '--main', 'origin/main')), /^  \| Main rule$/m);
+});
+test('review-rules --base origin/main still warns with a tag of that name on HEAD', () => {
+  const repo = ruledRepo();
+  repo.git('checkout', '-qb', 'feature');
+  repo.commit('REVIEW.md', 'PR rule\n');
+  repo.git('tag', 'origin/main');
+  const result = rules(repo, createCli(), '--base', 'origin/main');
+  assert.match(success(result), /^  \| Main rule$/m);
+  assert.match(output(result), warning);
 });
 test('review-rules works the same from a subfolder', () => {
   const repo = ruledRepo();
