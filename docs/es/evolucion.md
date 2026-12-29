@@ -10,6 +10,7 @@ Este harness se usó en privado durante un mes antes de publicarse. Aquí se con
 |---|---|---|---|---|---|---|---|
 | Fecha (2026) | 27 nov | 6 dic | 11 dic | 22 dic | 22 dic | 28 dic | 30 dic |
 | Revisión al construir | cada bloque | cada bloque | solo si algo falla | igual | igual | igual | igual |
+| Comentarios de gusto | sin límite | igual | igual | igual | igual | igual | 5 como máximo, sin otra revisión |
 | Revisores en `/land` | 2 | 2 | 1, o 2 si hace falta | igual | igual, también sin GPT | igual | igual |
 | Cuándo termina GPT | acaba el proceso | igual | igual | igual | lo confirma y se comprueba | igual, para cualquier proveedor | igual |
 | La precisión sale de | etiquetas de Claude | tuyas y automáticas | igual | igual | solo lo que juzgas tú | igual | igual |
@@ -57,7 +58,7 @@ Este harness se usó en privado durante un mes antes de publicarse. Aquí se con
 ## v3.4: lo importante lo comprueba un programa
 
 **Problema.** Tres promesas eran solo instrucciones: no cambiar las pruebas para que pasen, no decir «terminado» sin comprobar y no mergear nunca. Una instrucción se puede olvidar en una sesión larga.
-**Cambio.** Las pruebas de aceptación se escriben antes del código, tienen que fallar y se bloquean. Un hook no deja terminar a Claude mientras el código actual no haya pasado las comprobaciones. Quien quiera puede hacer además que Claude Code se niegue a mergear, abrir secretos o tirar trabajo.
+**Cambio.** Las pruebas de aceptación se escriben antes del código, tienen que fallar y se bloquean. Un hook no deja terminar a Claude mientras el código actual no haya pasado las comprobaciones. Quien quiera puede hacer además que Claude Code se niegue a mergear, abrir secretos o tirar trabajo. La revisión recibe hechos y no opiniones, limita los comentarios de gusto, separa los fallos que ya estaban y lee el `REVIEW.md` del repositorio desde su rama principal.
 **Resultado.** Comprobado con sesiones de verdad y con sus propias pruebas. Aún no se ha medido si reduce los fallos que se escapan.
 
 ## Qué queda
