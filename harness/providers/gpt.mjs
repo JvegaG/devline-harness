@@ -24,7 +24,7 @@ export default {
   models: { write: 'gpt-6.2-sol', review: 'gpt-6.2-astra', read: 'gpt-6.2-astra' },
   /** Without `--write`, Codex works in a read-only sandbox. */
   readOnly: true,
-  install: '/plugin install codex@openai-codex',
+  install: '/plugin marketplace add openai/codex-plugin-cc and then /plugin install codex@openai-codex',
   installed: () => companion() !== null,
   command: ({ mode, model, effort, requestFile }) => ({
     cmd: process.execPath,

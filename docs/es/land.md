@@ -1,0 +1,83 @@
+# /land: revisar, sin aprobar
+
+[English](../en/land.md) · [Volver al README](../../README.es.md)
+
+## Para qué sirve
+
+Revisa un pull request, o una rama local, y te da hallazgos que puedes verificar y un veredicto. **Nunca aprueba ni mergea.**
+
+```mermaid
+flowchart TD
+  A["Pull request"] --> B["Antes: tamaño,<br/>secretos, duplicados"]
+  B --> C{"¿Quién lo escribió?"}
+  C --> D["Revisor de<br/>otra familia"]
+  C -- "rutas sensibles<br/>o autores mezclados" --> E["Un segundo revisor"]
+  D --> F["Hallazgos, con un<br/>testigo si son fallos"]
+  E --> F
+  F -- "graves o medios" --> G["Arreglos en local y<br/>una segunda revisión"]
+  G --> F
+  F -- "nada serio abierto" --> H["Veredicto"]
+  H --> I{"Tú decides"}
+```
+
+## Cuándo usarla y cuándo no
+
+`/forge` la lanza sola. Úsala a mano con pull requests hechos sin el harness. No compensa para un cambio de texto sin código.
+
+## Ejemplo
+
+```text
+/land 231
+/land 231 --reviewer gpt
+/land feat/7-coupon
+```
+
+Un informe real sobre una rama con un fallo puesto a propósito, resumido y traducido:
+
+```text
+NO elegible: fallan dos de los cuatro criterios de aceptación y hay tres hallazgos
+graves o medios abiertos. Tú decides el merge.
+
+| id       | sev             | archivo:línea        | Hallazgo                                     | Testigo      |
+| 6ff2caa5 | high, seguridad | src/cart.js:10       | La comprobación usa && donde hace falta ||.  | falla 4 de 4 |
+|          |                 |                      | Un cupón del 150 % sobre 100 devuelve -50    |              |
+| 32781430 | high, seguridad | src/cart.js:9        | total no se valida: -50 devuelve -45         | falla 5 de 5 |
+| 72c08b8e | medium          | test/cart.test.js:27 | Ninguna prueba cubre el rango de percent     | –            |
+
+Calidad: src saca un 6,3, sobre todo por estos dos fallos.
+```
+
+## Qué mira
+
+- Los criterios de aceptación, uno por uno.
+- Qué pasa cuando falla cada paso, hasta lo que ve el usuario.
+- Diez áreas de seguridad, siempre: entradas, permisos, inyección, secretos, datos privados, red, archivos, abuso, dependencias y modelos. Tiene que responder a todas, también con «no aplica» y por qué.
+- Si el cambio vuelve a escribir algo que ya existía.
+- Si cada criterio tiene una prueba que falla al romperlo.
+
+Un **testigo** es una prueba que falla por culpa del fallo. Es la diferencia entre «creo que esto se rompe» y «esto se rompe».
+
+## Qué te pedirá
+
+- Si quieres que arregle los hallazgos, cuando la lanzas a mano.
+- Tu sí para dejar un hallazgo grave o medio para otro pull request.
+- Tu sí para subir cambios más de dos veces: cada push ejecuta otra vez todo el CI.
+
+## Qué puede salir mal
+
+| Qué ves | Qué significa | Qué hacer |
+|---|---|---|
+| No elegible, sin hallazgos | Los revisores aún no tienen un nivel medido | Hoy es lo normal: léelo y decide |
+| El código y su revisión son de la misma familia | No había otro proveedor | Repetirla después con `--reviewer <proveedor>` |
+| «incomplete report, nothing is recorded» | El revisor se saltó algo | Se le vuelve a pedir |
+| Hay commits sin revisar | Algo cambió después de la revisión | Lanzar `/land` otra vez |
+
+## Cómo retomarla
+
+Lanza `/land` sobre el mismo pull request. Los hallazgos ya registrados conservan su número, y la nueva revisión dice cuáles están arreglados.
+
+Después del merge, mira qué quedó:
+
+```bash
+node ~/.claude/harness/bin/trust.mjs sweep --dir ~/code/shop
+```

@@ -7,4 +7,6 @@ Issues are welcome. Every code change arrives through a pull request: nobody pus
 3. Run the tests: `cd harness && node --test test/*.test.mjs`. They need Node 22.13 or later, git, bash and Python 3, and no installation.
 4. Open the pull request and explain what happened before, what was wrong and what happens now. CI runs the tests on Linux and macOS, ShellCheck and a secret scan; all of them must pass.
 
+The README and the guides exist in English (`README.md`, `docs/en/`) and Spanish (`README.es.md`, `docs/es/`). Change both in the same pull request, with the same sections in the same order: a test compares their structure and checks the links, but only you can tell whether they say the same.
+
 Never include secrets, personal paths, or names and data from private repositories. Use invented examples.

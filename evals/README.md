@@ -1,6 +1,6 @@
 # Evals of /forge and /land
 
-`claude plugin eval` cases that check the skills do what their `SKILL.md` says. The tests in `harness/test/` cover the commands; these cover how the orchestrator behaves.
+`claude plugin eval` cases that check the skills do what their `SKILL.md` says. The tests in `harness/test/` cover the commands; these cover how the orchestrator behaves. [What they are and why they use a shop](../docs/en/evals.md).
 
 ## Run them
 

@@ -1,0 +1,96 @@
+# /forge: que funcione
+
+[English](../en/forge.md) · [Volver al README](../../README.es.md)
+
+## Para qué sirve
+
+Convierte una petición en un pull request que cumple los criterios que aprobaste.
+
+```mermaid
+flowchart TD
+  A["Petición o ticket"] --> B["Lee el repo:<br/>reglas, código, puertas"]
+  B --> C["Plan con criterios numerados"]
+  C --> D{"Apruebas"}
+  D -- "cámbialo" --> C
+  D -- sí --> E["Bloques de código"]
+  D -- sí --> F["Pruebas, escritas<br/>por otro"]
+  E --> G["Comprobación final:<br/>puertas, criterios, líneas rotas"]
+  F --> G
+  G -- "algo falla" --> H["Un arreglo concreto<br/>vuelta N de 4"]
+  H --> G
+  G -- "4 vueltas usadas" --> I["Para y te dice por qué"]
+  G -- "todo en verde" --> J["Pull request y /land"]
+```
+
+## Cuándo usarla y cuándo no
+
+Úsala para una función nueva, un arreglo o un refactor que querrías revisar. Un cambio de una o dos líneas que compruebas de un vistazo va más rápido pidiéndoselo a Claude directamente: aquí el plan y la revisión costarían más que el cambio.
+
+## Ejemplo
+
+```text
+/forge Necesito que el carrito acepte cupones de descuento en porcentaje
+/forge #212
+/forge https://github.com/ana/shop/issues/212 ~/code/shop
+```
+
+Este es un plan real, resumido y traducido, para el primero:
+
+```text
+Qué existe ya
+- src/cart.js:1 tiene roundMoney y src/cart.js:5 tiene subtotal(items).
+- AGENTS.md pide funciones puras y sin dependencias. Una entrada no válida lanza RangeError.
+
+Criterios de aceptación
+1. applyCoupon(100, 15) devuelve 85.
+2. Un percent menor que 0, mayor que 100, NaN, infinito o que no sea un número lanza RangeError.
+3. Los límites son válidos: 0 % deja el total igual y 100 % devuelve 0.
+4. Un total negativo, no finito o que no sea un número lanza RangeError.
+5. El resultado se redondea a 2 decimales: applyCoupon(19.99, 10) devuelve 17.99.
+
+Trabajo
+| Bloque  | Archivos          | Quién escribe             |
+| Función | src/cart.js       | implementer de Sonnet     |
+| Pruebas | test/cart.test.js | otro implementer de Sonnet|
+
+¿Apruebas este plan o cambiarías algo?
+```
+
+## Qué te pedirá
+
+- Aprobar el plan. Antes no se escribe ni se ejecuta nada. Con un ticket, su tarjeta puede pasar antes a «In progress».
+- Aceptar las reglas que traiga el repositorio, si las hay.
+- Permiso para instalar dependencias o levantar servicios.
+- Una decisión, si se acaban las 4 vueltas o dos reglas se contradicen.
+
+No pide un ticket. Si tu repositorio lo exige, el plan lo dice y se ofrece a crearlo.
+
+## Qué puede salir mal
+
+| Qué ves | Qué significa | Qué hacer |
+|---|---|---|
+| Dice que ha usado sus 4 vueltas de 4 | Está atascado. Dice qué criterio falla, por qué y qué propone | Aprobar la propuesta o cambiar el criterio |
+| «OUT OF QUOTA» | Un proveedor se quedó sin cuota | Nada: sigue otro |
+| «Over the ceiling (800/30)» | Más de 800 líneas reales o 30 archivos | Aceptar que se divida en varios pull requests |
+| Una rotura que nadie nota | Las pruebas no comprueban esa línea | Añade una prueba o explica por qué no importa |
+
+Esta es una parada real al llegar al tope, traducida:
+
+```text
+Qué bloquea
+- Criterio 2: src/cart.js:10 usa percent < 0 && percent > 100, que nunca puede
+  cumplirse. Debería ser ||.
+- Criterio 3: total no se valida nunca.
+
+Por qué se atascó: las cuatro vueltas mandaron el mismo encargo al mismo agente.
+```
+
+## Cómo retomarla
+
+Si se acaba la cuota de Claude o cierras la sesión, el estado queda guardado en el repositorio, en `.harness-out/`:
+
+```text
+/forge --resume forge-shop-212
+```
+
+Dice qué está hecho, qué confirmó su autor mientras tanto y qué falta. No vuelve a planificar.

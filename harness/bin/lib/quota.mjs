@@ -39,7 +39,7 @@ export const quotaClear = (provider) => rmSync(quotaFile(provider.id), { force: 
 
 /** Can it take work now? If not, `reason` says why. */
 export function providerStatus(provider, now = Date.now()) {
-  if (!provider.installed()) return { available: false, until: null, reason: `${provider.tool} is not installed on this machine` };
+  if (!provider.installed()) return { available: false, until: null, reason: `${provider.tool} is not installed on this machine${provider.install ? `. To add it: ${provider.install}` : ''}` };
   if (!existsSync(quotaFile(provider.id))) return { available: true, until: null, reason: null };
   const { until } = JSON.parse(readFileSync(quotaFile(provider.id), 'utf8'));
   return Date.parse(until) <= now ? { available: true, until: null, reason: null } : { available: false, until, reason: `out of quota until ${until}` };

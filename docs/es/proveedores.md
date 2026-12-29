@@ -1,0 +1,53 @@
+# Proveedores
+
+[English](../en/providers.md) · [Volver al README](../../README.es.md)
+
+## Quién hace qué
+
+Claude planifica, decide y habla contigo. Los demás proveedores escriben y revisan si los tienes. Una **familia** son todos los modelos de una empresa: GPT es una, Claude es otra.
+
+| Tienes | Quién escribe | Quién revisa |
+|---|---|---|
+| Solo Claude | Sonnet | Opus con el contexto limpio. El veredicto dice que es la misma familia |
+| Claude y uno más | El otro, y Sonnet donde hace falta un navegador o servicios | La familia que no escribió |
+| Claude y dos más | Lo mismo, en tu orden | Lo mismo. Si hace falta un segundo revisor, sale de la tercera familia |
+
+Los modelos tienden a preferir lo que escribieron ellos ([fuentes](fuentes.md)). Por eso el revisor es de otra familia cuando se puede.
+
+## Elegir el orden
+
+Crea `~/.local/share/devline-harness/policy.json` solo con lo que cambias:
+
+```json
+{ "providers": { "order": ["gpt"], "exclude": ["grok"] } }
+```
+
+`order` dice quién va primero. `exclude` dice a quién no usar nunca, aunque esté instalado. Comprueba el resultado:
+
+```bash
+node ~/.claude/harness/bin/trust.mjs quota
+```
+
+## Cuando uno se queda sin cuota
+
+El harness lee el aviso, guarda hasta cuándo y le da el trabajo al siguiente. Quien sigue recibe el encargo original, los archivos que quedaron y lo que falta. Pasada la hora, el proveedor se vuelve a usar. Para probarlo antes: `trust.mjs quota --clear gpt`.
+
+## Los experimentales
+
+Gemini y Grok están escritos desde su documentación oficial y probados con programas de mentira, no con una cuenta real. Están apagados hasta que los añades a `order`:
+
+```json
+{ "providers": { "order": ["gemini"] } }
+```
+
+Google dice que Antigravity CLI sustituyó a Gemini CLI en junio de 2026. Este adaptador es para Gemini CLI; para Antigravity todavía no hay.
+
+Si pruebas uno, cuéntanos cómo fue con la plantilla de issue «Provider report».
+
+## Revisar sin poder escribir
+
+Codex garantiza que solo lee. Para los demás, el harness hace una copia desechable del repositorio, le quita las carpetas de configuración de los agentes que conoce (`.claude`, `.codex`, `.cursor`, `.gemini`, `.grok`, `.agents`, `.mcp.json`) y los `.env` reales, y comprueba después que no cambió nada. Es una comprobación, no una jaula: el programa corre con tus permisos y sigue leyendo el `AGENTS.md`, el `CLAUDE.md` o el `GEMINI.md` del código. No lo uses para revisar código de alguien en quien no confías.
+
+## Añadir el tuyo
+
+Basta con un archivo en `~/.local/share/devline-harness/providers/`. [La guía explica cada campo](../../harness/providers/README.md) (en inglés).
