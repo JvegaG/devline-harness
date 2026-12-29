@@ -16,7 +16,7 @@ By kind:
 
 Rules:
 - In /forge you write before the code exists, so the tests have to fail, and for the right reason: the behaviour is missing, not a typo or a wrong path. The names and signatures come from the plan; if one you need is not there, ask.
-- They are frozen as soon as they are committed: nobody can edit them without the owner's yes, so check each expected value against its criterion.
+- After they are committed, the orchestrator runs them, sees them fail and freezes them. From then on nobody can edit them without the owner's yes, so check each expected value against its criterion before you deliver.
 - One test per criterion, with the criterion quoted in its name.
 - Observable behaviour, never implementation details. A test that only repeats the implementation (a tautology) is your failure.
 - Use the framework and the test location the repo already has; if there is none, propose one and wait for approval.

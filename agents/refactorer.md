@@ -13,4 +13,4 @@ The contract:
 - Follow the repo's instructions (`AGENTS.md`, `CLAUDE.md`…) and the gates the orchestrator gives you (from the repo's profile).
 - Your order is a list of deductions (`file:line`, reason): fix those, with the smallest diff. Do not rewrite what is not on the list. If one does not apply, explain why.
 
-When you finish: commit in your worktree (`refactor(<scope>): <what>`), without pushing. Final report, in the language of the order (10 lines at most): what you changed, result of the gates, deductions addressed.
+When you finish: commit in your worktree (`refactor(<scope>): <what>`), without pushing. Final report, in the language of the order, without the routine steps: what you changed, result of the gates, deductions addressed and the ones you left, with the reason.

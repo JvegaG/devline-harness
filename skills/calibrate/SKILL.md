@@ -1,6 +1,6 @@
 ---
 name: calibrate
-description: Measures how far to trust each agent of the harness. It seeds known bugs in a disposable branch to measure the reviewers' recall, collects pending labels and shows the trust report (precision, recall, agreement of the judges with the owner, escapes and level N0/N1/N2 per agent, repo and language) with the modules that could use /polish. Use it with /calibrate [seed|report|label] [repo], or when the user asks in any language "how much can I trust the reviewer?", "measure the agents", "trust level", "¿cuánto confío en el revisor?", "mide a los agentes", "nivel de confianza".
+description: Measures how far to trust each agent of the harness. It seeds known bugs in a disposable branch to measure the reviewers' recall, collects pending labels and shows the trust report (precision, recall, agreement of the judges with the owner, escapes and level N0/N1/N2 per agent, repo and language) with the modules that could use /polish. Use it with /calibrate [seed|report|sweep|label] [repo], or when the user asks in any language "how much can I trust the reviewer?", "measure the agents", "trust level", "¿cuánto confío en el revisor?", "mide a los agentes", "nivel de confianza".
 argument-hint: "seed <repo> [--n 8] | report [repo] | sweep [repo] | label  e.g. /calibrate sweep shop"
 ---
 
@@ -43,7 +43,7 @@ It comes from whatever /polish runs there are: each blind vote by the owner (`pr
 4. Count the found ones: a finding counts if it points to the same file ±5 lines and the same cause. You propose the matching and show it to the owner in a table.
 5. Record per reviewer: `trust.mjs seed --agent <a> --repo <r> --lang <l> --run <run> --model <model> --seeded N --found K --seeded-high H --found-high Kh`.
    - Severe recall is evaluated with the Wilson lower bound and needs at least `minSeededHigh` severe bugs in total (12 at N1): it takes several runs.
-   - With the N1 threshold (0.85, z = 1.28) 12/12 passes and 11/12 does not; one miss is tolerated from 21 severe bugs and two from 31. The threshold is not lowered because bugs seeded by an LLM are easier to find than real ones and the measured recall is already optimistic; with 5 severe ones per run, 21 are reached in about 4–5 runs.
+   - With the N1 threshold (0.85, z = 1.28) 12/12 passes and 11/12 does not; one miss is tolerated from 21 severe bugs and two from 31. The threshold is not lowered because bugs seeded by an LLM are easier to find than real ones and the measured recall is already optimistic; with 5 severe ones per run, 21 are reached in 5 runs.
    - Graded difficulty: if a reviewer finds everything two runs in a row, the next seeder is asked for subtler bugs (business logic, interaction between two files, failure only with specific data), because a sustained 100% measures the seeding and not the reviewer.
    - Cadence: one run per week and active repo, alternating the family that seeds. It costs tokens; the owner only spends ~3 min confirming the matching.
 6. Clean up: `git worktree remove` and delete the branch. `calib/*` branches are not pushed to the remote.
