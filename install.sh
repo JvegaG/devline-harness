@@ -1,8 +1,29 @@
 #!/usr/bin/env bash
 # Installs the harness in ~/.claude: links skills, agents and harness to this clone,
 # registers the hooks and checks the dependencies.
-# It is safe to repeat. Usage: bash install.sh [--guards [groups] | --remove-guards]
+# It is safe to repeat. The options are in `usage`.
 set -euo pipefail
+
+usage() {
+  cat <<'TEXT'
+Usage: bash install.sh [option]
+
+  (nothing)           installs the harness in ~/.claude, or repeats the install after moving the clone
+  --guards            shows the optional permission guards and changes nothing
+  --guards <groups>   adds those groups, separated by commas: merge, secrets, discard
+  --remove-guards     takes out the guards it added
+  --help              shows this
+TEXT
+}
+
+# Before looking at the machine: a doubt about the options must not depend on it, nor install anything.
+unknown() { echo "Unknown option: '$1'. Nothing was installed." >&2; usage >&2; exit 1; }
+action="${1-install}"
+case "$action" in
+  --guards | --remove-guards) ;;
+  -h | --help) [ $# -eq 1 ] || unknown "$2"; usage; exit 0 ;;
+  *) [ $# -eq 0 ] || unknown "$1" ;;
+esac
 
 src="$(cd "$(dirname "$0")" && pwd -P)"
 dest="$HOME/.claude"
@@ -15,7 +36,7 @@ if [ "$src" = "$(cd "$dest" 2>/dev/null && pwd -P)" ]; then
   exit 1
 fi
 
-case "${1:-}" in
+case "$action" in
   --guards) shift; exec node "$src/harness/bin/setup.mjs" guards "$dest/settings.json" "$@" ;;
   --remove-guards) shift; exec node "$src/harness/bin/setup.mjs" guards "$dest/settings.json" --remove "$@" ;;
 esac
