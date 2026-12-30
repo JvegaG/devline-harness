@@ -337,7 +337,8 @@ test('if whoever launched it is killed, a provider that is still writing is not 
   const state = () => cli.trust('delivery', '--dir', repo.dir, '--label', 'b1').stdout;
   assert.match(state(), /running/);
   process.kill(-JSON.parse(readFileSync(join(repo.dir, '.harness-out', 'b1.delivery.json'), 'utf8')).providerPid, 'SIGKILL');
-  await sleep(200);
+  // A killed process still counts as alive until the system collects it, and a container can take seconds.
+  for (let tries = 0; tries < 50 && /running/.test(state()); tries++) await sleep(100);
   assert.match(state(), /was cut(?!; it)/);
   const file = join(repo.dir, '.harness-out', 'b1.delivery.json');
   writeFileSync(file, readFileSync(file, 'utf8').replace('"write"', '"review"'));
