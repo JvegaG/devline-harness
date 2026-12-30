@@ -9,7 +9,7 @@ Only the latest version receives fixes.
 ## What this project runs on your machine
 
 - Claude Code and the agent CLIs you have installed, with your own accounts and permissions.
-- The checks of the repository you point it at (tests, linters, builds). Running a repository's tests runs its code: do it only with repositories you trust, or inside a sandbox.
+- The checks of the repository you point it at (tests, linters, builds). Running a repository's tests runs its code: do it only with repositories you trust, or inside a container or virtual machine.
 - `git` and `gh`, with your session. The harness never approves or merges a pull request.
 
 ## Repositories you did not write

@@ -7,12 +7,23 @@
 Responde con datos a «¿cuánto puedo fiarme de este revisor?». [Medir la confianza](medir-la-confianza.md) explica los números.
 
 ```mermaid
-flowchart LR
-  A["Pull requests mergeados"] --> B["sweep:<br/>qué se arregló,<br/>qué se escapó"]
-  B --> C["label:<br/>dices si el revisor<br/>tenía razón"]
-  D["seed:<br/>fallos conocidos puestos<br/>a propósito"] --> E["report"]
-  C --> E
-  E --> F["Nivel N0, N1 o N2"]
+sequenceDiagram
+  actor T as Tú
+  participant C as Claude
+  participant L as Registro
+  participant R as Revisor
+  T->>C: sweep
+  C->>L: Pull requests mergeados: qué se arregló y qué se escapó
+  T->>C: label
+  C->>T: Unos pocos hallazgos, con su código
+  T->>L: Si el revisor tenía razón
+  T->>C: seed
+  C->>R: Una rama con fallos conocidos, puestos a propósito
+  R->>C: Sus hallazgos, sin saber qué se había puesto
+  C->>T: Cuáles coinciden con los fallos puestos
+  C->>L: Cuántos encontró
+  T->>C: report
+  L->>T: Nivel N0, N1 o N2, y qué falta para el siguiente
 ```
 
 ## Cuándo usarla y cuándo no

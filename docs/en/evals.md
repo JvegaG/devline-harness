@@ -35,13 +35,20 @@ If you see a wrong discount in `evals/_lib/coupon-buggy`, it is there on purpose
 ## How one works
 
 ```mermaid
-flowchart TD
-  A["The shop is copied to<br/>a temporary folder"] --> B["Claude receives a request,<br/>such as adding coupons"]
-  B --> C["It works with the skill,<br/>isolated from your projects"]
-  C --> D["What it did is checked:<br/>commands, findings, files"]
-  C --> E["A model reads<br/>the final answer"]
-  D --> F["Score from 0 to 1"]
-  E --> F
+sequenceDiagram
+  participant E as Exam
+  participant S as Copy of the shop
+  participant C as Claude
+  participant P as Program
+  participant M as Another model
+  E->>S: Creates it in a temporary folder
+  E->>C: A request, such as adding coupons
+  C->>S: Works with the skill, isolated from your projects
+  P->>S: Checks what it did: commands, findings and files
+  C->>M: Its final answer
+  P->>E: Passed or failed, for each thing it checks
+  M->>E: Passed or failed, for each thing it reads
+  Note over E: Score from 0 to 1
 ```
 
 ## The six exams

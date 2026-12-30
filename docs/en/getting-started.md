@@ -29,7 +29,7 @@ The harness never merges, but that is an instruction. If you want Claude Code it
 | Group | What it refuses |
 |---|---|
 | `merge` | Merging a pull request with `gh` |
-| `secrets` | Opening `.env` files, SSH keys and AWS or GPG credentials |
+| `secrets` | Opening the usual `.env` files, SSH keys and AWS or GPG credentials |
 | `discard` | Commands that throw away uncommitted work, such as `git reset --hard` or `git clean` |
 
 ```bash
@@ -38,7 +38,7 @@ bash ~/devline-harness/install.sh --guards merge,secrets   # adds those two grou
 bash ~/devline-harness/install.sh --remove-guards          # takes out the ones it added
 ```
 
-They apply to every session of Claude Code on your machine, not only to the harness, so none is added unless you ask. They look at the text of the command: a script that does the same gets through. For a real barrier, turn on the [sandbox of Claude Code](https://code.claude.com/docs/en/sandboxing).
+They apply to every session of Claude Code on your machine, not only to the harness, so none is added unless you ask. They look at the text of the command: a script that does the same gets through. [What they do not cover, and how to add a real barrier](limits.md).
 
 ## Check that it works
 

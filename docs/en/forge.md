@@ -7,21 +7,34 @@
 It turns a request into a pull request that meets criteria you approved.
 
 ```mermaid
-flowchart TD
-  A["Request or ticket"] --> B["Reads the repo:<br/>rules, code, gates"]
-  B --> C["Plan with numbered criteria"]
-  C --> D{"You approve"}
-  D -- "change it" --> C
-  D -- yes --> T["Acceptance tests,<br/>one per criterion"]
-  T --> L["They must fail,<br/>and then they are frozen"]
-  L --> E["Blocks of code"]
-  L --> F["Unit tests, written by<br/>someone else"]
-  E --> G["Final check:<br/>gates, criteria, broken lines"]
-  F --> G
-  G -- "something fails" --> H["A specific fix<br/>round N of 4"]
-  H --> G
-  G -- "4 rounds used" --> I["It stops and tells you why"]
-  G -- "all green" --> J["Pull request and /land"]
+stateDiagram-v2
+  state "Plan with numbered criteria" as Plan
+  state "Acceptance tests" as Tests
+  state "Acceptance tests frozen" as Frozen {
+    state "Writing code and unit tests" as Build
+    state "Final check" as Check
+    state "A specific fix" as Fix
+    [*] --> Build
+    Build --> Check
+    Check --> Fix: something fails
+    Fix --> Check: round 2, 3 or 4
+  }
+  state "Code and final check, without frozen tests" as Manual
+  state "It stops and tells you why" as Stopped
+  state "Pull request and /land" as PR
+  [*] --> Plan
+  Plan --> Plan: you ask for changes
+  Plan --> Tests: you approve it
+  Plan --> Manual: you approve it, and only a person can check it
+  Tests --> Frozen: running them fails, as it should
+  Frozen --> Tests: one is wrong and you say yes
+  Frozen --> Stopped: 4 rounds used
+  Frozen --> PR: everything passes
+  Manual --> PR: everything passes, and it says what you have to check
+  Manual --> Stopped: 4 rounds used
+  Stopped --> Frozen: you decide how to go on
+  Stopped --> Manual: the same, if there were no frozen tests
+  PR --> [*]
 ```
 
 ## When to use it and when not
@@ -71,6 +84,8 @@ An instruction can be forgotten in a long session. These three things do not dep
 If a frozen test is wrong, Claude tells you why and waits for your yes. The reason stays written in the pull request.
 
 The second hook only acts in the session that is running that `/forge`. It also lets Claude stop while agents are working or while it waits for a decision of yours. If all that is left running is a command, such as a development server, it lets Claude stop too, but tells you that the work is not checked yet.
+
+[What a program can prevent](limits.md) has the complete list, with what gets through.
 
 ## What it will ask you
 

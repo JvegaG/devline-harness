@@ -6,6 +6,20 @@ Este harness se usó en privado durante un mes antes de publicarse. Aquí se con
 
 ## De un vistazo
 
+```mermaid
+timeline
+  title Del uso privado a la primera versión pública (2026)
+  section Trabajar con método
+    27 nov : v1, criterios como contrato
+    6 dic : v2, al revisor solo lo juzgan personas
+  section Hacer menos, pero demostrarlo
+    11 dic : v3, una comprobación al final
+    22 dic : v3.1, un revisor que no se salta nada : v3.2, nada está bien hasta comprobarlo
+  section Para cualquiera
+    28 dic : v3.3, cualquier petición y proveedor
+    30 dic : v3.4, un programa comprueba lo importante
+```
+
 | | v1 | v2 | v3 | v3.1 | v3.2 | v3.3 | v3.4 |
 |---|---|---|---|---|---|---|---|
 | Fecha (2026) | 27 nov | 6 dic | 11 dic | 22 dic | 22 dic | 28 dic | 30 dic |

@@ -4,7 +4,7 @@
 
 Qué leímos, qué tomamos y qué hacemos distinto. Se releyó cada página en diciembre de 2026 para comprobar lo que se dice aquí. Las cifras que una empresa da sobre sí misma son suyas y nadie más las ha confirmado.
 
-## Las dos que más cambiaron el harness
+## Las tres que más cambiaron el harness
 
 ### Unhobbling agent harnesses
 
@@ -21,6 +21,14 @@ Lydia Hallie, 2026. [claude.dev](https://claude.dev/blog/rethinking-claude-code-
 - **Dice:** lo importante ha pasado de cómo escribes la petición a cómo preparas los permisos, el aislamiento y las comprobaciones automáticas. Quitar instrucciones en mayúsculas, escribir antes las pruebas de aceptación y proteger las comprobaciones.
 - **Tomamos:** reglas con su motivo en vez de mayúsculas, las pruebas de aceptación escritas antes y bloqueadas, un hook que no deja a Claude terminar sin comprobar, y reglas opcionales contra lo que no se puede deshacer.
 - **Distinto:** su hook ejecuta todas las comprobaciones cada vez que Claude para; el nuestro solo mira si el código actual ya las pasó, así que es inmediato. No usamos sesiones en la nube, porque esto tiene que funcionar en la máquina de cualquiera.
+
+### How the Claude Code team does code review
+
+Addy Osmani, Morgan Westlee Lunt y Qing Wang, 2026. [claude.dev](https://claude.dev/blog/solving-code-review-at-anthropic)
+
+- **Dice:** el revisor mira el cambio con un contexto nuevo, un segundo grupo vota cada hallazgo y los comentarios de estilo se descartan. Los fallos que ya estaban se marcan como tales. Un `REVIEW.md` dice qué importa. Según sus propias cifras, entre junio y septiembre mergearon más del doble de pull requests y la parte que se revirtió bajó más de un 40 %.
+- **Tomamos:** un límite para los comentarios de gusto, una lista aparte para lo que ya estaba y `REVIEW.md`.
+- **Distinto:** ellos dejan pasar los cambios de poco riesgo sin una persona; nosotros no, porque nuestros revisores aún no tienen un nivel medido. Tampoco votamos cada hallazgo: un segundo grupo cuesta más de lo que puede pagar el proyecto de una persona, así que pedimos una prueba que demuestre el fallo.
 
 ## De Anthropic
 
@@ -55,6 +63,8 @@ Lydia Hallie, 2026. [claude.dev](https://claude.dev/blog/rethinking-claude-code-
 | [Judging LLM-as-a-Judge](https://arxiv.org/abs/2306.05685), 2023 | Los jueces prefieren una posición y las respuestas largas. Preguntar dos veces con el orden cambiado ayuda. No pudo determinar si prefieren sus propias respuestas | El juez de `/polish` compara en los dos órdenes |
 | [LLM evaluators recognize and favor their own generations](https://arxiv.org/abs/2404.13076), 2024 | Cuanto mejor reconoce un modelo su propio texto, más lo prefiere | El revisor es de otra familia |
 | [Who judges matters](https://arxiv.org/abs/2609.17857), 2026 | Los jueces prefieren las respuestas de su familia entre 3 y 8 puntos. No trata de código | Lo mismo, y el veredicto dice cuándo no se pudo |
+| [Cross-Context Review](https://arxiv.org/abs/2603.12123), 2026 | Revisar desde cero fue mejor que revisar dos veces en la misma conversación, pero no claramente mejor que una. Pequeño, 30 piezas, y de un solo autor | [Qué recibe cada revisor, y qué no resuelve eso](land.md#todos-los-revisores-empiezan-de-cero) |
+| [When does a second model help?](https://arxiv.org/abs/2610.01471), 2026 | Un modelo potente de otra empresa no sacó una nota claramente mejor, pero encontró errores en parte distintos. Del mismo autor, también con 30 piezas | Otra familia cuando la hay, sin prometer que sea mejor |
 | [Comparing developer and LLM biases in code evaluation](https://arxiv.org/abs/2603.24586), 2026 | Los mejores jueces automáticos lo hacen un 12–23 % peor que las personas | Un juez cuenta solo cuando coincide contigo |
 | [Human-in-the-loop patch evaluation](https://arxiv.org/abs/2511.10865), 2025 | Una rúbrica común acerca el juez a las personas: kappa 0,75 donde las personas coincidían entre sí, 0,57 en todos los casos | Una sola rúbrica para el juez, el revisor y tú |
 | [BitsAI-CR](https://arxiv.org/abs/2501.15134), 2025 | En ByteDance, un segundo paso que filtra avisos llega al 75 % de precisión | Los hallazgos serios necesitan evidencia y un testigo |

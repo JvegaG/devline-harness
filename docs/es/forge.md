@@ -7,21 +7,34 @@
 Convierte una petición en un pull request que cumple los criterios que aprobaste.
 
 ```mermaid
-flowchart TD
-  A["Petición o ticket"] --> B["Lee el repo:<br/>reglas, código, puertas"]
-  B --> C["Plan con criterios numerados"]
-  C --> D{"Apruebas"}
-  D -- "cámbialo" --> C
-  D -- sí --> T["Pruebas de aceptación,<br/>una por criterio"]
-  T --> L["Deben fallar,<br/>y entonces se bloquean"]
-  L --> E["Bloques de código"]
-  L --> F["Pruebas unitarias,<br/>escritas por otro"]
-  E --> G["Comprobación final:<br/>puertas, criterios, líneas rotas"]
-  F --> G
-  G -- "algo falla" --> H["Un arreglo concreto<br/>vuelta N de 4"]
-  H --> G
-  G -- "4 vueltas usadas" --> I["Para y te dice por qué"]
-  G -- "todo en verde" --> J["Pull request y /land"]
+stateDiagram-v2
+  state "Plan con criterios numerados" as Plan
+  state "Pruebas de aceptación" as Tests
+  state "Pruebas de aceptación bloqueadas" as Frozen {
+    state "Escribir código y pruebas unitarias" as Build
+    state "Comprobación final" as Check
+    state "Un arreglo concreto" as Fix
+    [*] --> Build
+    Build --> Check
+    Check --> Fix: algo falla
+    Fix --> Check: vuelta 2, 3 o 4
+  }
+  state "Código y comprobación final, sin pruebas bloqueadas" as Manual
+  state "Para y te dice por qué" as Stopped
+  state "Pull request y /land" as PR
+  [*] --> Plan
+  Plan --> Plan: pides cambios
+  Plan --> Tests: lo apruebas
+  Plan --> Manual: lo apruebas, y solo lo puede comprobar una persona
+  Tests --> Frozen: al ejecutarlas falla, como debe ser
+  Frozen --> Tests: una está mal y dices que sí
+  Frozen --> Stopped: 4 vueltas usadas
+  Frozen --> PR: todo pasa
+  Manual --> PR: todo pasa, y dice qué tienes que comprobar
+  Manual --> Stopped: 4 vueltas usadas
+  Stopped --> Frozen: decides cómo seguir
+  Stopped --> Manual: lo mismo, si no había pruebas bloqueadas
+  PR --> [*]
 ```
 
 ## Cuándo usarla y cuándo no
@@ -71,6 +84,8 @@ Una instrucción se puede olvidar en una sesión larga. Estas tres cosas no depe
 Si una prueba bloqueada está mal, Claude te explica por qué y espera tu sí. El motivo queda escrito en el pull request.
 
 El segundo hook solo actúa en la sesión que lleva ese `/forge`. También deja parar a Claude mientras hay agentes trabajando o mientras espera una decisión tuya. Si lo único que sigue en marcha es un comando, como un servidor de desarrollo, también lo deja parar, pero te avisa de que el trabajo aún no está comprobado.
+
+[Qué puede impedir un programa](limites.md) tiene la lista completa, con lo que se escapa.
 
 ## Qué te pedirá
 

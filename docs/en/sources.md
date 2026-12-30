@@ -4,7 +4,7 @@
 
 What we read, what we took and what we do differently. Every page was read again in December 2026 to check what is said here. Figures a company gives about itself are its own and nobody else has confirmed them.
 
-## The two that changed the most
+## The three that changed the most
 
 ### Unhobbling agent harnesses
 
@@ -21,6 +21,14 @@ Lydia Hallie, 2026. [claude.dev](https://claude.dev/blog/rethinking-claude-code-
 - **It says:** what matters has moved from how you write the prompt to how you set up permissions, isolation and automatic checks. Remove instructions in capitals, write the acceptance tests first and protect the checks.
 - **We took:** rules with their reason instead of capitals, the acceptance tests written first and frozen, a hook that does not let Claude finish unchecked work, and optional rules against what cannot be undone.
 - **Differently:** their hook runs all the checks each time Claude stops; ours only looks at whether the current code already passed them, so it is immediate. We do not use cloud sessions, because this has to work on anyone's machine.
+
+### How the Claude Code team does code review
+
+Addy Osmani, Morgan Westlee Lunt and Qing Wang, 2026. [claude.dev](https://claude.dev/blog/solving-code-review-at-anthropic)
+
+- **It says:** the reviewer looks at the change with a fresh context, a second group votes on each finding, and comments of style are dropped. Failures that were already there are marked as such. A `REVIEW.md` says what matters. In their own figures, between June and September they merged more than twice as many pull requests, and the part that was reverted fell by more than 40%.
+- **We took:** a limit for comments of taste, a separate list for what was already there, and `REVIEW.md`.
+- **Differently:** they let low-risk changes through without a person; we do not, because our reviewers have no measured level yet. We do not vote on each finding either: a second group costs more than one person's project can pay, so we ask for a test that proves the bug.
 
 ## From Anthropic
 
@@ -55,6 +63,8 @@ Lydia Hallie, 2026. [claude.dev](https://claude.dev/blog/rethinking-claude-code-
 | [Judging LLM-as-a-Judge](https://arxiv.org/abs/2306.05685), 2023 | Judges prefer a position and longer answers. Asking twice with the order swapped helps. It could not tell whether they prefer their own answers | The judge of `/polish` compares in both orders |
 | [LLM evaluators recognize and favor their own generations](https://arxiv.org/abs/2404.13076), 2024 | The better a model recognises its own text, the more it prefers it | The reviewer comes from another family |
 | [Who judges matters](https://arxiv.org/abs/2609.17857), 2026 | Judges prefer answers from their own family by 3 to 8 points. It is not about code | The same, and the verdict says when it could not be done |
+| [Cross-Context Review](https://arxiv.org/abs/2603.12123), 2026 | Reviewing from zero was better than reviewing twice in the same conversation, but not clearly better than once. Small, 30 pieces, and by a single author | [What each reviewer receives, and what that does not solve](land.md#every-reviewer-starts-from-zero) |
+| [When does a second model help?](https://arxiv.org/abs/2610.01471), 2026 | A strong model from another company did not score clearly better, but it found partly different errors. By the same author, also with 30 pieces | Another family when there is one, without promising that it is better |
 | [Comparing developer and LLM biases in code evaluation](https://arxiv.org/abs/2603.24586), 2026 | The best model judges do 12–23% worse than people | A judge counts only when it agrees with you |
 | [Human-in-the-loop patch evaluation](https://arxiv.org/abs/2511.10865), 2025 | A shared rubric brings the judge closer to people: kappa 0.75 where the people agreed with each other, 0.57 in all cases | One rubric for the judge, the reviewer and you |
 | [BitsAI-CR](https://arxiv.org/abs/2501.15134), 2025 | At ByteDance, a second step that filters warnings reaches 75% precision | Serious findings need evidence and a witness |

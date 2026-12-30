@@ -6,6 +6,20 @@ This harness was used in private for a month before being published. The version
 
 ## At a glance
 
+```mermaid
+timeline
+  title From private use to the first public version (2026)
+  section Working with a method
+    27 Nov : v1, criteria as a contract
+    6 Dec : v2, only people judge the reviewer
+  section Doing less, but proving it
+    11 Dec : v3, one check at the end
+    22 Dec : v3.1, a reviewer that skips nothing : v3.2, nothing is good until it is checked
+  section For anyone
+    28 Dec : v3.3, any request and any provider
+    30 Dec : v3.4, a program checks what matters
+```
+
 | | v1 | v2 | v3 | v3.1 | v3.2 | v3.3 | v3.4 |
 |---|---|---|---|---|---|---|---|
 | Date (2026) | 27 Nov | 6 Dec | 11 Dec | 22 Dec | 22 Dec | 28 Dec | 30 Dec |

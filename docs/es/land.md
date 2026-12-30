@@ -7,17 +7,28 @@
 Revisa un pull request, o una rama local, y te da hallazgos que puedes verificar y un veredicto. **Nunca aprueba ni mergea.**
 
 ```mermaid
-flowchart TD
-  A["Pull request"] --> B["Antes: tamaño,<br/>secretos, duplicados"]
-  B --> C{"¿Quién lo escribió?"}
-  C --> D["Revisor de<br/>otra familia"]
-  C -- "rutas sensibles<br/>o autores mezclados" --> E["Un segundo revisor"]
-  D --> F["Hallazgos, con un<br/>testigo si son fallos"]
-  E --> F
-  F -- "graves o medios" --> G["Arreglos en local y<br/>una segunda revisión"]
-  G --> F
-  F -- "nada serio abierto" --> H["Veredicto"]
-  H --> I{"Tú decides"}
+sequenceDiagram
+  actor T as Tú
+  participant C as Claude
+  participant K as Programa
+  participant R as Revisor
+  C->>K: El pull request
+  K->>C: Tamaño, secretos y código repetido
+  C->>R: Diff, criterios, reglas y hechos comprobados
+  Note over R: No ve la conversación<br/>ni la opinión del autor
+  R->>C: Hallazgos con evidencia
+  opt Uno grave llega sin una prueba que lo demuestre
+    C->>C: La escribe, si se puede ejecutar aquí
+  end
+  C->>K: El informe completo
+  K->>C: Rechazado si falta algo
+  opt Queda un hallazgo grave o medio
+    C->>C: Arreglos en local
+    C->>R: Lo arreglado y los hallazgos anteriores
+    R->>C: Qué quedó resuelto y qué se rompió
+  end
+  C->>T: Veredicto y hallazgos
+  Note over T: Tú decides el merge
 ```
 
 ## Cuándo usarla y cuándo no
@@ -57,7 +68,44 @@ Calidad: src saca un 6,3, sobre todo por estos dos fallos.
 
 Un **testigo** es una prueba que falla por culpa del fallo. Es la diferencia entre «creo que esto se rompe» y «esto se rompe».
 
-Todo revisor empieza de cero: recibe los criterios, las reglas y los hechos, pero no la conversación ni la opinión de quien lo escribió. Así lee lo que el código hace, no lo que alguien quería hacer.
+## Todos los revisores empiezan de cero
+
+Da igual que sea GPT, Gemini, Grok u otro Claude: recibe los criterios, las reglas y los hechos, pero no la conversación ni la opinión del autor. Así lee lo que hace el código, no lo que alguien quería hacer.
+
+| Ayuda a | No resuelve |
+|---|---|
+| No heredar las razones que convencieron al autor | Los puntos ciegos del modelo: si es el mismo, puede pasar por alto lo mismo |
+| No dar por cierto un «esto ya está bien» | Un criterio que estaba mal desde el principio |
+| Pedir pruebas de lo que afirma | Encontrarlo todo. Una revisión baja el riesgo, no lo quita |
+
+Por eso el revisor es además de otra familia cuando la hay, un fallo grave llega con una prueba que lo demuestra o con la forma exacta de provocarlo, y el merge lo decides tú.
+
+**La evidencia es débil, y conviene saberlo.** [Un estudio](https://arxiv.org/abs/2603.12123) con 30 piezas de código y texto y 150 errores puestos a propósito encontró que empezar de cero era mejor que revisar dos veces en la misma conversación (una nota de 28,6 frente a 21,7), pero no claramente mejor que revisar una vez (27,1). [Otro](https://arxiv.org/abs/2610.01471) del mismo autor no encontró que cambiar de modelo diera mejor nota, aunque cada modelo encontró errores en parte distintos. Lo hacemos porque cuesta poco, no porque esté demostrado.
+
+## La vida de un hallazgo
+
+```mermaid
+stateDiagram-v2
+  state "Informado, con evidencia" as Reported
+  state "Abierto" as Open
+  state "Arreglado" as Fixed
+  state "Para otro pull request" as Deferred
+  state "Descartado, y el veredicto lo dice" as Dismissed
+  state "Solo se te cuenta" as Told
+  [*] --> Reported
+  Reported --> Told: es de gusto, o ya estaba ahí
+  Reported --> Open: un fallo de este pull request
+  Open --> Fixed: la segunda revisión lo confirma
+  Fixed --> Open: otra revisión lo vuelve a encontrar
+  Open --> Deferred: dices que sí
+  Open --> Dismissed: dices que no importa
+  Deferred --> Fixed: lo confirma la revisión del otro
+  Told --> [*]
+  Dismissed --> [*]
+  Fixed --> [*]
+```
+
+Mientras haya un hallazgo grave o medio abierto, el veredicto no puede ser favorable.
 
 ## Qué no convierte en ruido
 
