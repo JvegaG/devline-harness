@@ -57,9 +57,9 @@ Each push runs the whole CI of the PR again and spends GitHub Actions minutes. T
 
 ## Report to the owner (in the chat, short)
 - The first line is the verdict: "NOT eligible: <reason>. You decide the merge" or, if `verdict` says it is eligible, "Eligible according to the measured level. You decide the merge". It goes before "ready to merge" even if there are no findings, because someone who reads only that line must not take it for an approval. If the reviewer is from the author's family, say so there and offer to repeat it with `/land <PR> --reviewer <provider>` when another one is available.
-- The second line, if there are deferred failures: "if it is merged, this known failure remains: <what the user notices>; #N fixes it". Repeat it next to the PR every time you list it for merging: having it in the plan is not enough, because whoever merges may not remember it.
+- Right below the verdict, the serious failures that were already there, if `verdict` lists any: say that they are not from this PR and offer to create a ticket.
+- Then the deferred failures, if there are any: "if it is merged, this known failure remains: <what the user notices>; #N fixes it". Repeat it next to the PR every time you list it for merging: having it in the plan is not enough, because whoever merges may not remember it.
 - The verdict comes from `trust.mjs verdict --pr <n> --dir <repo> --lang <l> --kind <kind>`. It reads from the ledger who reviewed, measures only real lines and uses the authorship /forge recorded (`--author-lines <provider>=…,claude=…` only if the PR does not come from /forge and you know who wrote what). If it is over 800/30, say so and propose the stack; it is a process finding and does not go to the ledger. `kind`: `docs`, `tests-only`, `polish-refactor-tests-intact`, `ui-with-screenshots`, `lint-fix` (N1) or `feature`, `fix`, `refactor` (N2).
-- If there are failures that were already there, `verdict` lists them after the deferred ones, and that is their place here too: under the verdict and the known failures, saying they are not from this PR. Offer to create a ticket.
 - Table: id | sev | who (family, or both if they agree) | `file:line` | finding | witness.
 - Coverage of the criteria: criterion → ✅/❌ with evidence.
 - Security: which areas applied and their result, in one line; failures, in the table marked as security.

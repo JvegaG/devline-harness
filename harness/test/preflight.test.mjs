@@ -124,6 +124,16 @@ test('preflight preserves a leading space in the path to an empty .env backup', 
   assert.match(stdout, /^  -  config\/\.env\.backup:1 real \.env file$/m);
 });
 
+for (const name of [' .env', '.env ']) {
+  test(`preflight warns about "${name}", an .env with a space`, () => {
+    onBranch();
+    repo.commit(name, '');
+    const { status, stdout } = preflight();
+    assert.equal(status, 2);
+    assert.match(stdout, /real \.env file/);
+  });
+}
+
 const unsearched = /⚠[^\n]*(?:binary|secrets)/i;
 
 test('secrets: warns that nobody searched a file git treats as binary', () => {
