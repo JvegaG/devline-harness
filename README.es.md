@@ -136,7 +136,7 @@ flowchart TD
 
 ## Qué puede hacer en tu máquina
 
-- Ejecuta Claude Code y los demás programas con **tus** cuentas y permisos, y ejecuta las pruebas del repositorio que le indiques. Úsalo en repositorios de confianza o dentro de un sandbox.
+- Ejecuta Claude Code y los demás programas con **tus** cuentas y permisos, y ejecuta las pruebas del repositorio que le indiques. Úsalo en repositorios de confianza o dentro de un contenedor o una máquina virtual.
 - Crea ramas, commits y pull requests con tu sesión de git. Nunca aprueba ni mergea. Eso es una instrucción, no un candado: [qué impide de verdad un programa](docs/es/limites.md).
 - Un repositorio puede traer sus propias reglas en `.harness.json`, como qué comando ejecuta sus pruebas. No se usan hasta que las veas y las aceptes.
 - Tus mediciones y ajustes se quedan en `~/.local/share/devline-harness/`. No hay telemetría. Los agentes sí envían código a sus proveedores.
