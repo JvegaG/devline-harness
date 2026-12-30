@@ -325,9 +325,37 @@ test('record rejects a preExisting row on a submodule', () => {
   repo.git('commit', '-qm', 'Add submodule entry');
   repo.git('push', '-q', 'origin', 'main');
   repo.git('checkout', '-qb', 'feature');
+  // Without its folder, the `git add -A` of the next commit would take the submodule out.
+  mkdirSync(join(repo.dir, file), { recursive: true });
   repo.commit('notes.md');
+  assert.match(repo.git('ls-tree', 'HEAD', '--', file), /^160000 /);
   const { cli, result } = claim(repo, 1, file);
   assert.match(rejected(cli, result), /vendor\/lib[^\n]*is not a file of/);
+});
+test('record rejects a line of a file that takes the place of a submodule, without an error of git', () => {
+  const repo = createRepo();
+  repo.git('update-index', '--add', '--cacheinfo', `160000,${'a'.repeat(40)},lib`);
+  repo.git('commit', '-qm', 'Add submodule entry');
+  repo.git('push', '-q', 'origin', 'main');
+  repo.git('checkout', '-qb', 'feature');
+  repo.commit('lib', 'new\n');
+  rejectedAsWritten(claim(repo, 1, 'lib'));
+});
+test('record rejects a folder even if it holds a file whose name ends like it', () => {
+  const repo = createRepo();
+  repo.commit('d/x\td', 'old\n');
+  repo.git('push', '-q', 'origin', 'main');
+  repo.git('checkout', '-qb', 'feature');
+  repo.commit('notes.md');
+  const { cli, result } = claim(repo, 1, 'd');
+  assert.match(rejected(cli, result), /is not a file of/);
+});
+test('a policy.json with null says which file is broken', () => {
+  const cli = createCli();
+  const path = cli.file('.local/share/devline-harness/policy.json', 'null');
+  const result = cli.trust('pending');
+  assert.equal(result.status, 1);
+  assert.match(output(result), /broken policy: [^\n]*policy\.json/);
 });
 test('record names exactly the 25 PR-written lines among 50 preExisting rows', () => {
   const lines = Array.from({ length: 50 }, (_, index) => index + 1);
