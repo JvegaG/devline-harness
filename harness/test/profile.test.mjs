@@ -341,7 +341,9 @@ test('install.sh: without Claude Code it stops, explains it and touches nothing'
   rmSync(join(cli.home, 'bin', 'claude'));
   const only = join(cli.home, 'only');
   mkdirSync(only);
-  for (const name of ['bash', 'sh', 'dirname', 'date', 'mkdir', 'ln', 'mktemp', 'rm', 'sed', 'env', 'node', 'git', 'basename', 'mv', 'readlink', 'cat', 'grep', 'chmod', 'python3']) symlinkSync(execFileSync('which', [name], { encoding: 'utf8' }).trim(), join(only, name));
+  for (const name of ['bash', 'sh', 'dirname', 'date', 'mkdir', 'ln', 'mktemp', 'sed', 'env', 'node', 'git', 'basename', 'mv', 'readlink', 'cat', 'grep', 'chmod', 'python3']) symlinkSync(execFileSync('which', [name], { encoding: 'utf8' }).trim(), join(only, name));
+  // Inside Claude Code `rm` is a wrapper that looks for the real one on the PATH, so a link to it alone would find nothing.
+  writeFileSync(join(only, 'rm'), `#!/bin/sh\nPATH='${process.env.PATH}'; exec rm "$@"\n`, { mode: 0o755 });
   const alone = spawnSync('bash', [join(BIN, '..', '..', 'install.sh')], { env: { ...cli.env, PATH: only, CLAUDECODE: '' }, encoding: 'utf8' });
   assert.equal(alone.status, 1);
   assert.match(alone.stderr, /Claude Code is missing/);
