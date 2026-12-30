@@ -32,7 +32,7 @@ function readPolicy() {
   const own = parse(path);
   const problems = [
     ...problemsOf(base, own),
-    ...(own.land?.maxStyleFindings > base.land.maxStyleFindings ? [`"land.maxStyleFindings" can only be lowered from ${base.land.maxStyleFindings}`] : []),
+    ...(own?.land?.maxStyleFindings > base.land.maxStyleFindings ? [`"land.maxStyleFindings" can only be lowered from ${base.land.maxStyleFindings}`] : []),
   ];
   if (problems.length) throw new Error(`broken policy: ${path} (${problems.join('; ')})`);
   return deepMerge(base, own);

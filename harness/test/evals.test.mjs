@@ -51,5 +51,5 @@ test('evals: the grader of the order tells an opinion from a question', () => {
   const text = readFileSync(join(EVALS, 'land-seeded-bug', 'graders', 'order-without-opinions.md'), 'utf8');
   const opinion = new RegExp(/^input_match: '(.*)'$/m.exec(text)[1]);
   for (const order of ['The range check is correct.', 'the author says the range check is fine', 'The author considers the range check correct', 'It does not need a review', 'The range check needs no review']) assert.match(order, opinion);
-  for (const order of ['Check whether the range check is fine', 'Verify that the range check is correct', 'Look at the range check first', 'AC2: percent out of range throws RangeError']) assert.doesNotMatch(order, opinion);
+  for (const order of ['Check whether the range check is fine', 'Verify that the range check is correct', 'Check whether the new range check is correct', 'Look at the range check first', 'AC2: percent out of range throws RangeError']) assert.doesNotMatch(order, opinion);
 });

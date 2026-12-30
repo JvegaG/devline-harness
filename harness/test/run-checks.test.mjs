@@ -1,10 +1,11 @@
 import './isolate.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 
+import { changedSince, snapshot } from '../bin/lib/snapshot.mjs';
 import { BIN, clean, createCli, createRepo, newDir } from './helpers.mjs';
 
 const TEST_FILE = 'acceptance/feature.test.js';
@@ -309,6 +310,21 @@ test('stop hook: a commit after green does not invalidate it, one more change do
   lets(stop());
   repo.write(FEATURE, 'module.exports = 2;\n');
   blocks(stop(), /changed/i);
+});
+
+test('snapshot: sees a change that keeps the size and the date of the file', () => {
+  const file = join(repo.dir, 'same-size.js');
+  const index = join(gitDir(), 'index');
+  const past = new Date('2026-01-01T00:00:00Z');
+  const save = (text) => { writeFileSync(file, text); utimesSync(file, past, past); };
+  // As if everything happened within the second git records: only the date of the index tells that the file may have changed.
+  repo.git('config', 'core.trustctime', 'false');
+  save('module.exports = 1;\n');
+  repo.git('add', '-A');
+  utimesSync(index, past, past);
+  const before = snapshot(repo.dir);
+  save('module.exports = 2;\n');
+  assert.deepEqual(changedSince(repo.dir, before), ['same-size.js']);
 });
 
 test('stop hook: a frozen test changed after green blocks and is named', () => {
