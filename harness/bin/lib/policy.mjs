@@ -9,6 +9,7 @@ const kindOf = (value) => (Array.isArray(value) ? 'list' : value === null ? 'nul
 /** What the user changes must exist in the policy and have the same type: a misspelled threshold would stop being enforced. */
 function problemsOf(base, own, path = '') {
   if (kindOf(base) !== kindOf(own)) return [`"${path || 'policy.json'}" must be ${kindOf(base)}`];
+  if (own < 0) return [`"${path}" cannot be negative`];
   // Lists in the policy hold texts: an item of another type is reported with its position.
   if (kindOf(base) === 'list') return own.flatMap((item, index) => problemsOf('', item, `${path}[${index}]`));
   if (kindOf(base) !== 'object') return [];
@@ -29,7 +30,10 @@ function readPolicy() {
   // Without a file of its own the base is enough; if someone asks for one with the variable and it is missing, so are its protections.
   if (!process.env.HARNESS_POLICY && !existsSync(path)) return base;
   const own = parse(path);
-  const problems = problemsOf(base, own);
+  const problems = [
+    ...problemsOf(base, own),
+    ...(own?.land?.maxStyleFindings > base.land.maxStyleFindings ? [`"land.maxStyleFindings" can only be lowered from ${base.land.maxStyleFindings}`] : []),
+  ];
   if (problems.length) throw new Error(`broken policy: ${path} (${problems.join('; ')})`);
   return deepMerge(base, own);
 }

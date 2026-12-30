@@ -57,6 +57,29 @@ Calidad: src saca un 6,3, sobre todo por estos dos fallos.
 
 Un **testigo** es una prueba que falla por culpa del fallo. Es la diferencia entre «creo que esto se rompe» y «esto se rompe».
 
+Todo revisor empieza de cero: recibe los criterios, las reglas y los hechos, pero no la conversación ni la opinión de quien lo escribió. Así lee lo que el código hace, no lo que alguien quería hacer.
+
+## Qué no convierte en ruido
+
+Una revisión con veinte detalles tapa el que importa. Y aquí cada detalle tiene un precio: un agente lo arregla, eso es otro commit, y ese commit pide otra revisión.
+
+| Qué encuentra | Qué pasa |
+|---|---|
+| Un fallo real, grande o pequeño | Siempre se informa, sin límite |
+| Una cuestión de gusto, como un nombre mejor | 5 como máximo ([puedes cambiarlo](configuracion.md)), y no provocan otra revisión |
+| Un fallo que ya estaba ahí | Va en una lista aparte y no cuenta contra el pull request. Git comprueba que esa línea no es suya, y el revisor tiene que decir por qué el cambio no lo empeora |
+
+## Tus propias reglas de revisión
+
+Si tu repositorio tiene un `REVIEW.md`, el revisor lo lee. Escribe lo que importa en tu proyecto:
+
+```markdown
+- En `src/billing/`, cualquier redondeo que no use `roundMoney` es un fallo.
+- No comentes el estilo de `src/legacy/`: se va a reescribir.
+```
+
+Siempre se lee **de la rama principal**, no del pull request, para que un cambio no pueda elegir cómo se le juzga. No puede quitar un área de seguridad, bajar una gravedad ni pedir que se ejecuten comandos.
+
 ## Qué te pedirá
 
 - Si quieres que arregle los hallazgos, cuando la lanzas a mano.

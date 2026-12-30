@@ -30,6 +30,7 @@
 | `forge.maxIterations` | 4 | Rounds before stopping |
 | `forge.switchStrategyAfter` | 2 | Fixes in a row before changing who does it |
 | `push.maxPerPr` | 2 | Pushes with changes per pull request |
+| `land.maxStyleFindings` | 5 | Comments of taste accepted in each review. It can only be lowered |
 | `polish.triggerBelow` | 7 | Score below which `/polish` is recommended |
 | `alwaysHuman` | access, payments, migrations, CI, dependencies… | Paths a person always reviews. Yours are added |
 

@@ -57,6 +57,29 @@ Quality: src scores 6.3, mostly because of these two bugs.
 
 A **witness** is a test that fails because of the bug. It is the difference between "I think this breaks" and "this breaks".
 
+Every reviewer starts from zero: it receives the criteria, the rules and the facts, but not the conversation or the author's opinion. That way it reads what the code does, not what somebody meant to do.
+
+## What it does not turn into noise
+
+A review with twenty details hides the one that matters. And here each detail has a price: an agent fixes it, that is another commit, and that asks for another review.
+
+| What it finds | What happens |
+|---|---|
+| A real failure, big or small | Always reported, without a limit |
+| A matter of taste, such as a better name | 5 at most ([you can change it](configuration.md)), and they do not cause another review |
+| A failure that was already there | Listed apart, and it does not count against the pull request. Git checks that the line is not from it, and the reviewer has to say why the change does not make it worse |
+
+## Your own review rules
+
+If your repository has a `REVIEW.md`, the reviewer reads it. Write what matters in your project:
+
+```markdown
+- In `src/billing/`, any rounding that is not done with `roundMoney` is a failure.
+- Do not comment on the style of `src/legacy/`: it will be rewritten.
+```
+
+It is always read **from the main branch**, not from the pull request, so that a change cannot choose how it is judged. It cannot remove a security area, lower a severity or ask to run commands.
+
 ## What it will ask you
 
 - Whether to fix the findings, if you started it by hand.

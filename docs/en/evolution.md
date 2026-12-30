@@ -10,6 +10,7 @@ This harness was used in private for a month before being published. The version
 |---|---|---|---|---|---|---|---|
 | Date (2026) | 27 Nov | 6 Dec | 11 Dec | 22 Dec | 22 Dec | 28 Dec | 30 Dec |
 | Review while building | every block | every block | only if something fails | same | same | same | same |
+| Comments of taste | no limit | same | same | same | same | same | 5 at most, without another review |
 | Reviewers in `/land` | 2 | 2 | 1, or 2 if needed | same | same, also without GPT | same | same |
 | When GPT is done | the process ends | same | same | same | it confirms it and it is checked | same, for any provider | same |
 | Precision comes from | Claude's labels | yours and automatic | same | same | only what you judge | same | same |
@@ -57,7 +58,7 @@ This harness was used in private for a month before being published. The version
 ## v3.4: what matters is checked by a program
 
 **Problem.** Three promises were only instructions: not changing the tests to make them pass, not saying "finished" without checking, and never merging. An instruction can be forgotten in a long session.
-**Change.** The acceptance tests are written before the code, have to fail and are frozen. A hook does not let Claude finish while the current code has not passed the checks. Whoever wants to can also make Claude Code refuse to merge, open secrets or discard work.
+**Change.** The acceptance tests are written before the code, have to fail and are frozen. A hook does not let Claude finish while the current code has not passed the checks. Whoever wants to can also make Claude Code refuse to merge, open secrets or discard work. The review gets facts and not opinions, limits the comments of taste, tells apart the failures that were already there and reads the repository's `REVIEW.md` from its main branch.
 **Result.** Checked with real sessions and with tests of its own. Whether it reduces the bugs that get through is not measured yet.
 
 ## What is left

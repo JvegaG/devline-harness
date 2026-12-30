@@ -44,8 +44,9 @@
   },
   "land": {
     "secondReviewerWhen": ["sensitive", "mixedAuthors"],
+    "maxStyleFindings": 5,
     "securityAreas": ["inputs", "permissions", "injection", "secrets", "private-data", "network", "files", "abuse", "dependencies", "models"],
-    "notes": "securityAreas: trust.mjs record rejects a report that does not answer all of them; what to look at in each one is in security.md. The reviewer from a family other than the author's always runs; the second one only in these cases."
+    "notes": "securityAreas: trust.mjs record rejects a report that does not answer all of them; what to look at in each one is in security.md. The reviewer from a family other than the author's always runs; the second one only in these cases. maxStyleFindings: only for findings of taste (category style); real failures have no limit."
   },
   "levels": {
     "N1": {

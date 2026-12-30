@@ -62,7 +62,7 @@ La línea plana es el mínimo para N1. Encontrarlos todos lo pasa a partir de 10
 
 «Elegible» es solo lo que dice el veredicto. El harness no mergea en ningún nivel. Las rutas sensibles, como el acceso o los pagos, siempre necesitan a una persona.
 
-Los niveles son por revisor, modelo y lenguaje. Un modelo nuevo empieza en N0.
+Los comentarios de gusto (`style`) no cuentan: no aciertan ni fallan. Los niveles son por revisor, modelo y lenguaje. Un modelo nuevo empieza en N0.
 
 ## Qué falta hoy
 

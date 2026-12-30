@@ -6,7 +6,9 @@ import { runCommand } from '../lib/exec.mjs';
 import { POLICY, append, readEvents } from '../lib/ledger.mjs';
 import { countPushes, isCommitHash, pendingPush, pushBudget, pushHistory, readPullRequest, reviewGap } from '../lib/pull-request.mjs';
 import { availableProviders, externalProviders } from '../lib/provider-choice.mjs';
+import { preExistingText } from '../lib/pre-existing.mjs';
 import { providerStatus } from '../lib/quota.mjs';
+import { reviewRules, reviewRulesText } from '../lib/review-rules.mjs';
 import { latestQuality } from '../lib/runs.mjs';
 import { computeStats } from '../lib/stats.mjs';
 import { FAMILIES, modelOf, reviewerOf } from '../lib/vocabulary.mjs';
@@ -40,6 +42,7 @@ function gateInput(flags) {
   return {
     size,
     known: flags.pr ? knownFailuresText(events, profile.repo, flags.pr) : '',
+    old: flags.pr ? preExistingText(events, profile.repo, flags.pr) : '',
     input: {
       profile, lang: flags.lang, kind: flags.kind, files, reviewers, authorLines, stats: computeStats(events).stats,
       reviewed: passes.length > 0,
@@ -113,11 +116,19 @@ export const reviewCommands = {
     console.log(score < POLICY.polish.triggerBelow ? `score ${score} (${flags.rater}) < ${POLICY.polish.triggerBelow}: recommend /polish <branch> ${flags.module}` : 'score recorded');
   },
 
+  /** The repo's own review rules, always from its main branch. */
+  'review-rules'({ flags }) {
+    requiredText(flags, 'dir');
+    for (const name of ['main', 'base']) if (flags[name] !== undefined) requiredText(flags, name);
+    console.log(reviewRulesText(reviewRules({ dir: flags.dir, exec: runCommand, main: flags.main, base: flags.base }), POLICY.land.maxStyleFindings));
+  },
+
   verdict({ flags }) {
-    const { input, size, known } = gateInput(flags);
+    const { input, size, known, old } = gateInput(flags);
     const result = evaluateGate(input);
-    if (flags.json) return console.log(JSON.stringify({ ...result, knownFailures: known ? known.split('\n') : [] }, null, 2));
+    if (flags.json) return console.log(JSON.stringify({ ...result, knownFailures: known ? known.split('\n') : [], preExisting: old ? old.split('\n').slice(1) : [] }, null, 2));
     console.log(verdictText(result, { pr: flags.pr, kind: flags.kind }));
+    if (old) console.log(old);
     if (known) console.log(known);
     if (size) console.log(`Size: ${size.lines} real lines in ${size.files} files (raw: ${size.rawLines} in ${size.rawFiles}; tests, lockfiles, generated code, data and docs do not count).\n${sourceText(size.source)}`);
   },

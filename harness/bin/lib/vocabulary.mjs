@@ -2,6 +2,10 @@ import { fail, oneOf } from './args.mjs';
 import { PROVIDERS } from './providers.mjs';
 
 export const SEVERITIES = ['high', 'medium', 'low'];
+export const STYLE = 'style';
+export const CATEGORIES = ['security', 'bug', 'rule', 'design', STYLE];
+/** Taste is always low. A serious one saved before that was required is a real failure with the wrong name. */
+export const isTaste = ({ category, severity }) => category === STYLE && severity === 'low';
 export const REVIEWERS = PROVIDERS.map(({ id }) => `reviewer-${id}`);
 const judgeOf = ({ id, judge = id }) => `judge-${judge}`;
 export const JUDGES = PROVIDERS.map(judgeOf);
