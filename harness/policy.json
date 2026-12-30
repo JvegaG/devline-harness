@@ -1,5 +1,5 @@
 {
-  "version": 3.3,
+  "version": 3.4,
   "notes": "GLOBAL, project-agnostic policy. What belongs to one repo (extra sensitive paths, always-human repo, In Progress command, acceptance URL) goes in ~/.local/share/devline-harness/profiles/<server>/<owner>/<repo>.json or in <repo>/.harness.json; profile.mjs merges it with the automatic detection. autoMergeEnabled=false: /land only informs.",
   "dataWindowDays": 90,
   "minRepoLabeled": 15,
@@ -17,8 +17,9 @@
   "mixedAuthorShare": 0.2,
   "forge": {
     "maxIterations": 4,
+    "maxStopBlocks": 3,
     "switchStrategyAfter": 2,
-    "notes": "Limit of check rounds per piece of work. After switchStrategyAfter fixes in a row without progress, the strategy changes; at maxIterations it stops and the owner is told."
+    "notes": "Limit of check rounds per piece of work. After switchStrategyAfter fixes in a row without progress, the strategy changes; at maxIterations it stops and the owner is told. After maxStopBlocks consecutive Stop blocks, the hook lets Claude stop and tells the owner the work is unchecked."
   },
   "bite": {
     "max": 8,

@@ -19,8 +19,8 @@ Lance Martin, 2026. [claude.dev](https://claude.dev/blog/unhobbling-agent-harnes
 Lydia Hallie, 2026. [claude.dev](https://claude.dev/blog/rethinking-claude-code-best-practices/)
 
 - **Dice:** lo importante ha pasado de cómo escribes la petición a cómo preparas los permisos, el aislamiento y las comprobaciones automáticas. Quitar instrucciones en mayúsculas, escribir antes las pruebas de aceptación y proteger las comprobaciones.
-- **Tomamos:** reglas con su motivo en vez de mayúsculas, y pruebas protegidas en `/polish`.
-- **Distinto:** todavía no bloqueamos las pruebas de aceptación durante `/forge`. Es una de las próximas mejoras.
+- **Tomamos:** reglas con su motivo en vez de mayúsculas, las pruebas de aceptación escritas antes y bloqueadas, un hook que no deja a Claude terminar sin comprobar, y reglas opcionales contra lo que no se puede deshacer.
+- **Distinto:** su hook ejecuta todas las comprobaciones cada vez que Claude para; el nuestro solo mira si el código actual ya las pasó, así que es inmediato. No usamos sesiones en la nube, porque esto tiene que funcionar en la máquina de cualquiera.
 
 ## De Anthropic
 

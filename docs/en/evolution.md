@@ -2,19 +2,21 @@
 
 [Español](../es/evolucion.md) · [Back to the README](../../README.md)
 
-This harness was used in private for a month before being published. The version numbers of that time are kept here to tell what changed and why. Version 3.3 is the first public one, published as `v1.0.0`.
+This harness was used in private for a month before being published. The version numbers of that time are kept here to tell what changed and why. Version 3.4 is the first public one, published as `v1.0.0`.
 
 ## At a glance
 
-| | v1 | v2 | v3 | v3.1 | v3.2 | v3.3 |
-|---|---|---|---|---|---|---|
-| Date (2026) | 27 Nov | 6 Dec | 11 Dec | 22 Dec | 22 Dec | 28 Dec |
-| Review while building | every block | every block | only if something fails | same | same | same |
-| Reviewers in `/land` | 2 | 2 | 1, or 2 if needed | same | same, also without GPT | same |
-| When GPT is done | the process ends | same | same | same | it confirms it and it is checked | same, for any provider |
-| Precision comes from | Claude's labels | yours and automatic | same | same | only what you judge | same |
-| Security | sensitive paths | same | same | more failure paths | ten areas, always | also secrets written in a merge |
-| Ticket | expected | expected | expected | expected | expected | optional |
+| | v1 | v2 | v3 | v3.1 | v3.2 | v3.3 | v3.4 |
+|---|---|---|---|---|---|---|---|
+| Date (2026) | 27 Nov | 6 Dec | 11 Dec | 22 Dec | 22 Dec | 28 Dec | 30 Dec |
+| Review while building | every block | every block | only if something fails | same | same | same | same |
+| Reviewers in `/land` | 2 | 2 | 1, or 2 if needed | same | same, also without GPT | same | same |
+| When GPT is done | the process ends | same | same | same | it confirms it and it is checked | same, for any provider | same |
+| Precision comes from | Claude's labels | yours and automatic | same | same | only what you judge | same | same |
+| Security | sensitive paths | same | same | more failure paths | ten areas, always | also secrets written in a merge | also optional guards |
+| Ticket | expected | expected | expected | expected | expected | optional | optional |
+| Acceptance tests | with the code | same | same | same | same | same | before the code, and frozen |
+| "Finished" is checked by | Claude | Claude | Claude | Claude | Claude | Claude | a program |
 
 ## v1: working with a method
 
@@ -51,6 +53,12 @@ This harness was used in private for a month before being published. The version
 **Problem.** It expected a ticket, only knew GPT, was in Spanish and kept its data next to the code.
 **Change.** Any request works, with or without a ticket. Providers can be swapped. The code is in English. Your data lives outside the repository. The rules of someone else's repository are accepted before being used. `/forge` and `/land` have their own test cases.
 **Result.** The six cases score 1.00 ([table](../../evals/README.md)). They show that something breaks; they do not measure small improvements.
+
+## v3.4: what matters is checked by a program
+
+**Problem.** Three promises were only instructions: not changing the tests to make them pass, not saying "finished" without checking, and never merging. An instruction can be forgotten in a long session.
+**Change.** The acceptance tests are written before the code, have to fail and are frozen. A hook does not let Claude finish while the current code has not passed the checks. Whoever wants to can also make Claude Code refuse to merge, open secrets or discard work.
+**Result.** Checked with real sessions and with tests of its own. Whether it reduces the bugs that get through is not measured yet.
 
 ## What is left
 

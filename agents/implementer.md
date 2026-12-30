@@ -10,6 +10,7 @@ Rules:
 - Read `~/.claude/harness/principles.md` before writing: reusing what exists comes first. Use the "What is reused" list in the order and search yourself for what is missing.
 - If you continue a block another agent left half done, check what is there criterion by criterion; do not take it as good, and do not rewrite it without a reason.
 - Follow the repo's `AGENTS.md`/`CLAUDE.md` (architecture, conventions, package manager, style): the final check and /land verify it.
+- The acceptance tests are frozen: read them to know what is expected and make them pass with the code. If one looks wrong, say so in your report.
 - Touch only the allowed files, because another agent may be in the rest. If you need another one, stop and say so in your report.
 - If the orchestrator gives you lessons from the repo, follow them: they are mistakes that were already corrected before.
 - If your block is the tests of code another agent wrote, write them from the definition of done and the contracts, not by copying what the implementation does: look for the edge cases that break it.

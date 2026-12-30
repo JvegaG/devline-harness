@@ -12,8 +12,10 @@ flowchart TD
   B --> C["Plan with numbered criteria"]
   C --> D{"You approve"}
   D -- "change it" --> C
-  D -- yes --> E["Blocks of code"]
-  D -- yes --> F["Tests, written by<br/>someone else"]
+  D -- yes --> T["Acceptance tests,<br/>one per criterion"]
+  T --> L["They must fail,<br/>and then they are frozen"]
+  L --> E["Blocks of code"]
+  L --> F["Unit tests, written by<br/>someone else"]
   E --> G["Final check:<br/>gates, criteria, broken lines"]
   F --> G
   G -- "something fails" --> H["A specific fix<br/>round N of 4"]
@@ -56,12 +58,27 @@ Work
 Do you approve this plan, or would you change anything?
 ```
 
+## What a program checks, so that nobody has to remember it
+
+An instruction can be forgotten in a long session. These three things do not depend on Claude remembering them:
+
+| What | How | What it does not cover |
+|---|---|---|
+| The acceptance tests do not change to make the code pass | A hook stops any edit. `trust.mjs checks` also compares them with the commit you can see in the branch, because a shell command does not go through the hook | A test that was badly written from the start: read them, they are short. And what decides how they run, such as the script in `package.json` or the configuration of the test tool: only the files named are frozen, and the rest is seen in the review |
+| "Finished" means checked | When Claude is about to stop, another hook looks at whether the current code passed the checks. If not, it goes back to work | After 3 times in a row it lets Claude stop and warns you, so that it does not go round in circles |
+| A test that checks nothing | The acceptance tests have to fail before the code exists, or they are not accepted | A test that fails for the wrong reason. The final check breaks lines on purpose to find these |
+
+If a frozen test is wrong, Claude tells you why and waits for your yes. The reason stays written in the pull request.
+
+The second hook only acts in the session that is running that `/forge`. It also lets Claude stop while agents are working or while it waits for a decision of yours. If all that is left running is a command, such as a development server, it lets Claude stop too, but tells you that the work is not checked yet.
+
 ## What it will ask you
 
 - To approve the plan. Nothing is written or run before that. With a ticket, its card can move to "In progress" first.
 - To accept the rules the repository brings, if there are any.
 - Permission to install dependencies or start services.
 - A decision, if the 4 rounds run out or two rules contradict each other.
+- Your yes to change an acceptance test that turned out to be wrong.
 
 It does not ask for a ticket. If your repository requires one, the plan says so and offers to create it.
 
@@ -72,6 +89,7 @@ It does not ask for a ticket. If your repository requires one, the plan says so 
 | It says it has used its 4 of 4 rounds | It is stuck. It says which criterion fails, why, and what it proposes | Approve the proposal or change the criterion |
 | "OUT OF QUOTA" | A provider ran out | Nothing: another one continues |
 | "Over the ceiling (800/30)" | More than 800 real lines or 30 files | Accept splitting it into several pull requests |
+| "Work is NOT checked" | Claude tried to finish 3 times without the checks passing | Ask it what fails, or tell it to drop the work |
 | A break nobody notices | The tests do not check that line | It adds a test or explains why it does not matter |
 
 This is a real stop at the limit:
