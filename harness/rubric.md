@@ -1,7 +1,7 @@
 # Quality rubric (reviewer in /land and judge in /polish)
 
-Score each dimension from 0 to 10 and give the final score as a weighted average (rounded to 1 decimal).
-Cite `file:line` for every deduction. You do not know which agent wrote each candidate; guessing biases the score.
+Score each dimension from 0 to 10. The final score is the average with these weights, rounded to 1 decimal: in /land `record` computes it; in /polish you do.
+Cite `file:line` for every deduction. In /polish you do not know which agent wrote each candidate; guessing biases the score.
 
 | Dimension | Weight | 10 means | Typical deductions |
 |---|---|---|---|
@@ -13,13 +13,15 @@ Cite `file:line` for every deduction. You do not know which agent wrote each can
 | Comments | 0.5 | Only decisions or complex algorithms | Comments that narrate the code |
 | Size of the change | 0.5 | Smallest diff for the goal | Massive cosmetic changes without a reason |
 
-Output format (JSON and nothing else, because a script reads it):
+In a /land review, use the reviewer's JSON: the scores go in its `quality` field.
+
+When /polish asks you to score a single version, answer with this JSON and nothing else:
 
 ```json
-{"candidate":"A","scores":{"correctness":9,"design":8,"readability":8,"dry":9,"conventions":10,"comments":10,"size":9},"final":8.7,"deductions":[{"file":"src/x.ts","line":12,"dim":"design","why":"..."}],"verdict":"keep|improve|discard"}
+{"candidate":"A","scores":{"correctness":9,"design":8,"readability":8,"dry":9,"conventions":10,"comments":10,"size":9},"final":8.8,"deductions":[{"file":"src/x.ts","line":12,"dim":"design","why":"..."}],"verdict":"keep|improve|discard"}
 ```
 
 How to read the scale (the owner uses the same one when scoring blind for the kappa):
 - 0–6 bad · 7–8 acceptable · 9–10 good. Below 7, /land recommends /polish for that module.
 
-Pairwise comparison (/polish, step 3): with two versions A and B of the same code, apply the same rubric to both and return `{"winner":"A|B|tie","score":<score of the candidate asked for>,"deductions":[…]}`. `tie` when the weighted difference is < 0.3 or only a matter of taste.
+Pairwise comparison (/polish): with two versions A and B of the same code, apply the same rubric to both and return `{"winner":"A|B|tie","score":<score of the candidate asked for>,"deductions":[…]}`. `tie` when the weighted difference is < 0.3 or only a matter of taste.

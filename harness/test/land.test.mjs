@@ -310,3 +310,46 @@ test('record: the report must say which criteria it checked, and it warns if it 
   assert.match(record(cli, reviewReport()).stdout, /does not check any acceptance criterion/);
   assert.doesNotMatch(record(cli, reviewReport({ ticketCoverage: [{ criterion: 'C1', met: true, evidence: 'a.ts:1' }] })).stdout, /any acceptance criterion/);
 });
+
+test('record: the average of the rubric is computed from the scores, not taken from the reviewer', () => {
+  const scores = { correctness: 9, design: 8, readability: 8, dry: 9, conventions: 10, comments: 10, size: 9 };
+  const cli = createCli();
+  const quality = [{ module: 'src/a', scores, final: 2 }, { module: 'src/b', scores: { ...scores, correctness: 0 } }, { module: 'src/c', final: 7.8 }];
+  const result = record(cli, reviewReport({ quality }));
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(cli.events().filter(({ type }) => type === 'quality').map(({ score }) => score), [8.8, 6.1, 7.8]);
+  assert.match(result.stdout, /recommend \/polish for src\/b \(6\.1\)/);
+});
+
+test('record: decimals in the scores do not take a module under the bar of /polish', () => {
+  const cli = createCli();
+  const scores = { correctness: 6.4, design: 7.7, readability: 8.1, dry: 6.1, conventions: 5.3, comments: 6.4, size: 8.2 };
+  const { status, stdout, stderr } = record(cli, reviewReport({ quality: [{ module: 'src/a', scores }] }));
+  assert.equal(status, 0, stderr);
+  assert.equal(cli.events().find(({ type }) => type === 'quality').score, 7);
+  assert.doesNotMatch(stdout, /recommend \/polish/);
+});
+
+test('record: a score just under the bar of /polish stays under it', () => {
+  const cli = createCli();
+  const scores = Object.fromEntries(['correctness', 'design', 'readability', 'dry', 'conventions', 'comments', 'size'].map((name) => [name, 6.94999999]));
+  assert.match(record(cli, reviewReport({ quality: [{ module: 'src/a', scores }] })).stdout, /recommend \/polish for src\/a \(6\.9\)/);
+});
+
+test('record: a score with a dimension missing or out of range is rejected', () => {
+  const scores = { correctness: 9, design: 8, readability: 8, dry: 9, conventions: 10, comments: 10, size: 9 };
+  for (const wrong of [{ ...scores, dry: undefined }, { ...scores, size: 11 }, { ...scores, design: '8' }, {}, null, false, 0, '']) {
+    const cli = createCli();
+    const result = record(cli, reviewReport({ quality: [{ module: 'src/a', scores: wrong, final: 10 }] }));
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /quality\[0\]/);
+    assert.equal(cli.events().length, 0);
+  }
+});
+
+test('the judges of /polish receive the instructions of a repo that only has CLAUDE.md', () => {
+  const skill = readFileSync(join(BIN, '..', '..', 'skills', 'polish', 'SKILL.md'), 'utf8');
+  const judges = skill.slice(skill.indexOf('## Pairwise judge'));
+  assert.match(judges, /`judge` receives[^\n]*CLAUDE\.md/);
+  assert.match(judges, /paste the rubric and those same instructions/);
+});

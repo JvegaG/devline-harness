@@ -9,6 +9,7 @@ import { runCommand } from '../lib/exec.mjs';
 import { checkPreExisting, preExistingRow } from '../lib/pre-existing.mjs';
 import { reportProblems, withCurrentAreas } from '../lib/review-report.mjs';
 import { repoIdentity } from '../lib/repo-identity.mjs';
+import { finalScore } from '../lib/rubric-score.mjs';
 import { showFinding } from '../lib/show.mjs';
 import { visible } from '../lib/visible.mjs';
 import { CATEGORIES, JUDGES, STYLE, isTaste, modelOf, reviewerOf, severityOf } from '../lib/vocabulary.mjs';
@@ -89,7 +90,7 @@ function saveReport({ report, preExisting, base, lang }) {
     type: 'finding', id: newId(), ...base, lang, severity: f.severity, file: f.file, line: f.line, title: f.title,
     category: f.category ?? null, area: f.area ?? null, witness: Boolean(f.witness),
   }));
-  const quality = report.quality.map((q) => ({ type: 'quality', repo: base.repo, pr: base.pr, module: q.module, score: q.final, rater: base.agent, deductions: q.deductions ?? null }));
+  const quality = report.quality.map((q) => ({ type: 'quality', repo: base.repo, pr: base.pr, module: q.module, score: finalScore(q), rater: base.agent, deductions: q.deductions ?? null }));
   const previous = previousEvents(report.previous ?? [], events, base);
   const { agent, ...review } = base;
   append(...findings, ...previous, ...quality, { type: 'reviewed', ...review, lang, agents: [agent], security: true, unmet: criteria(report, false), met: criteria(report, true), preExisting });
