@@ -9,7 +9,7 @@ const at = ({ file, line }) => `${visible(file)}:${line}`;
 /** How many lines a file of the PR has. The exact name and type: a pattern or a submodule has no lines to point at. */
 function countLines(file, { git, sha }) {
   const entry = git('--literal-pathspecs', 'ls-tree', '-r', '--full-tree', '-z', sha, '--', file);
-  if (!/^\d+ blob /.test(entry) || !entry.endsWith(`\t${file}\0`)) fail(`preExisting: ${visible(file)} is not a file of ${sha.slice(0, 8)}. Use its path from the root of the repo`);
+  if (/^\d+ blob \w+\t([^\0]*)\0$/.exec(entry)?.[1] !== file) fail(`preExisting: ${visible(file)} is not a file of ${sha.slice(0, 8)}. Use its path from the root of the repo`);
   const lines = git('show', `${sha}:${file}`).split('\n');
   return lines.at(-1) === '' ? lines.length - 1 : lines.length;
 }
@@ -19,14 +19,14 @@ function requireRealPlace({ file, line }, count) {
   if (line < 1 || line > count) fail(`preExisting: ${at({ file, line })} does not exist, the file has ${count} lines`);
 }
 
-/** Each file the PR changes, with the name it had in the base; `null` if it is new. */
+/** Each file the PR changes, with the name it had in the base; `null` if it is new or was something else, such as a submodule. */
 function namesInBase(git, before, sha) {
   const parts = git('diff', '-M', '--no-relative', '--name-status', '-z', before, sha).split('\0');
   const files = new Map();
   for (let i = 0; i < parts.length - 1;) {
     const status = parts[i++];
     const old = parts[i++];
-    files.set(/^[RC]/.test(status) ? parts[i++] : old, status === 'A' ? null : old);
+    files.set(/^[RC]/.test(status) ? parts[i++] : old, /^[AT]/.test(status) ? null : old);
   }
   return files;
 }

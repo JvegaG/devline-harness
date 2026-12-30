@@ -54,7 +54,7 @@ export const safePath = (path) => String(path).split('/').map((part) => (hidesSe
 
 /** Secrets, and what could be one, that a push would publish. Says where and of what kind, never the value. */
 export function findSecrets({ added, files }) {
-  const envFiles = files.filter((file) => ENV_FILE.test(basename(file)) && !file.endsWith('.example')).map((file) => ({ file, line: 1, kind: 'real .env file' }));
+  const envFiles = files.filter((file) => ENV_FILE.test(basename(file).trim()) && !file.trim().endsWith('.example')).map((file) => ({ file, line: 1, kind: 'real .env file' }));
   const named = files.filter(hidesSecret).map((file) => ({ file, line: 1, kind: 'secret or address in the name' }));
   const secrets = [...named, ...added.flatMap(({ file, line, text, commit }) => secretKinds(file, text).map((kind) => ({ file, line, kind, commit })))];
   const doubts = (file, text) => [...networkData(text), ...(SHORT_PASSWORD.test(text) && !secretKinds(file, text).length ? ['short password'] : [])];
