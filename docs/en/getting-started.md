@@ -102,4 +102,4 @@ claude plugin uninstall devline@devline
 claude plugin marketplace remove devline
 ```
 
-If you added guards, take them out too with `bash ~/devline-harness/install.sh --remove-guards`. Your data is in `~/.local/share/devline-harness/`: delete it only if you do not want your measurements.
+If you added guards, take them out too with `bash ~/devline-harness/install.sh --remove-guards`. Your data is in `~/.local/share/devline-harness/`: delete it only if you do not want your measurements. The logs and temporary files are in `~/.cache/devline-harness/`, and you can delete them.

@@ -217,9 +217,34 @@ test('install.sh --uninstall: links with our names to somewhere else stay, and i
   for (const path of [claude('skills', 'land'), claude('skills', 'polish'), claude('harness')]) assert.ok(stdout.includes(path), path);
 });
 
+test('install.sh --uninstall: a hook someone wrote in their own way stays, and it says which one', () => {
+  oldInstall();
+  const own = `bash ${claude('harness', 'bin', 'stop-check.sh')}`;
+  save({ hooks: hooksOf({ hooks: [{ type: 'command', command: own }] }) });
+  const { status, stdout, stderr } = script('--uninstall');
+  assert.equal(status, 2, stdout);
+  assert.match(stderr, /NOT finished/);
+  assert.ok(stdout.includes(`      ${own}\n`), stdout);
+  assert.deepEqual(saved(), { hooks: { Stop: [{ hooks: [{ type: 'command', command: own }] }] } });
+  mkdirSync(claude('harness'));
+  const before = state();
+  assert.ok(unfinished(script('--uninstall')).includes(own));
+  assert.deepEqual(state(), before);
+});
+
+test('install.sh --uninstall: odd entries in the hooks do not stop it', () => {
+  const odd = { Stop: [null, 'x', {}, { hooks: 'x' }, { hooks: [null, {}, { command: 7 }] }], PreToolUse: null };
+  save({ hooks: { ...odd, Stop: [...odd.Stop, { hooks: [{ type: 'command', command: STOP }] }] } });
+  ok(script('--uninstall'));
+  assert.deepEqual(saved(), { hooks: odd });
+});
+
 test('install.sh --uninstall: on a clean machine it changes nothing and says there was nothing', () => {
+  rmSync(join(cli.home, '.local'), { recursive: true });
   const before = everything();
-  assert.match(ok(script('--uninstall')).stdout, /Nothing of the old installation/);
+  const { stdout } = ok(script('--uninstall'));
+  assert.match(stdout, /Nothing of the old installation/);
+  assert.doesNotMatch(stdout, /measurements|guards/);
   assert.deepEqual(everything(), before);
 });
 

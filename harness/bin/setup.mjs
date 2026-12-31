@@ -41,13 +41,20 @@ function oldLinks(claudeDir) {
   return found.filter(({ root }) => existsSync(join(root, 'harness', 'bin', 'trust.mjs')) || (!existsSync(root) && together(root) > 1)).map(({ path }) => path);
 }
 
+/** Someone can have written the same hook in their own way: it is not ours to delete, but it runs the old harness too. */
+function handWrittenHooks(settings) {
+  const commands = Object.values(settings.hooks ?? {}).flat().flatMap((group) => group?.hooks ?? []).map((hook) => String(hook?.command ?? ''));
+  return commands.filter((command) => !OLD_HOOKS.includes(command) && /harness\/bin\/(?:protect-tests|stop-check)\.sh/.test(command));
+}
+
 function withoutOldHooks(settings) {
   let removed = 0;
   for (const [event, groups] of Object.entries(settings.hooks ?? {})) {
     if (!Array.isArray(groups)) continue;
     const kept = groups.flatMap((group) => {
-      const rest = group.hooks?.filter((hook) => !OLD_HOOKS.includes(hook.command));
-      if (!rest || rest.length === group.hooks.length) return [group];
+      if (!Array.isArray(group?.hooks)) return [group];
+      const rest = group.hooks.filter((hook) => !OLD_HOOKS.includes(hook?.command));
+      if (rest.length === group.hooks.length) return [group];
       removed += group.hooks.length - rest.length;
       return rest.length ? [{ ...group, hooks: rest }] : [];
     });
@@ -68,6 +75,7 @@ function uninstall(file, settings, path) {
   // The hooks run from this folder: if it is not our link, they protect an installation that stays.
   const harness = join(homedir(), '.claude', 'harness');
   const inUse = there(harness) && !links.includes(harness);
+  const handWritten = handWrittenHooks(settings);
   const hooks = withoutOldHooks(settings);
   if (hooks && !inUse) {
     saveSettings(file, settings);
@@ -78,12 +86,13 @@ function uninstall(file, settings, path) {
     ok(`Link removed: ${link}`);
   }
   const left = LINKS.filter((name) => there(join(claudeDir, name)));
-  if (!hooks && !links.length && !left.length) ok(`Nothing of the old installation in ${claudeDir}`);
+  if (!hooks && !links.length && !left.length && !handWritten.length) ok(`Nothing of the old installation in ${claudeDir}`);
   if (left.length) console.log(`  ⚠ Left as they are, because install.sh did not create them:\n${left.map((name) => `      ${join(claudeDir, name)}`).join('\n')}`);
   if (hooks && inUse) console.log(`  ⚠ ${hooks} hook(s) left in ${file}: they run from ${harness}, which stays`);
+  if (handWritten.length) console.log(`  ⚠ Hook(s) left in ${file}, because install.sh did not write them like this. They run the harness from before the plugin, so take them out by hand:\n${handWritten.map((command) => `      ${command}`).join('\n')}`);
   const skills = SKILLS.filter((name) => left.includes(join('skills', name)));
   if (skills.length) console.log(`  ⚠ With the plugin installed, ${skills.map((name) => `/${name}`).join(', ')} would still run those and not the plugin's: ${skills.map((name) => `/devline:${name}`).join(', ')}`);
-  if (left.length || (hooks && inUse)) process.exitCode = NOT_FINISHED;
+  if (left.length || handWritten.length || (hooks && inUse)) process.exitCode = NOT_FINISHED;
 }
 
 function guards(file, settings, choice) {

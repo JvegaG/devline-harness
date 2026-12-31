@@ -6,7 +6,7 @@
 
 | Carpeta | Qué guarda | ¿Se puede borrar? |
 |---|---|---|
-| `~/devline-harness` | El código | Se puede volver a clonar |
+| `~/.claude/plugins/` | El código. Esta carpeta la gestiona Claude Code | A mano no: [desinstala el plugin](primeros-pasos.md#desinstalar) |
 | `~/.local/share/devline-harness/` | Tus mediciones, lecciones, perfiles y ajustes | No: solo están ahí |
 | `~/.cache/devline-harness/` | Registros, encargos, carpetas de trabajo | Sí, sin nada en marcha |
 | `<repo>/.harness-out/` | Estado e informes de cada trabajo | Cuando el trabajo termine |

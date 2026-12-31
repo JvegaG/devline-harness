@@ -6,7 +6,7 @@
 
 | Folder | What it holds | Can it be deleted? |
 |---|---|---|
-| `~/devline-harness` | The code | It can be cloned again |
+| `~/.claude/plugins/` | The code. Claude Code manages this folder | Not by hand: [uninstall the plugin](getting-started.md#uninstall) |
 | `~/.local/share/devline-harness/` | Your measurements, lessons, profiles and settings | No: they are only there |
 | `~/.cache/devline-harness/` | Logs, orders, working folders | Yes, with nothing running |
 | `<repo>/.harness-out/` | State and reports of each piece of work | When the work is finished |

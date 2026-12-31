@@ -30,7 +30,7 @@ bash install.sh --uninstall
 
 It removes the links and the two hooks that `install.sh` created, and keeps a copy of `settings.json`. Your measurements, in `~/.local/share/devline-harness/`, are not touched, and the plugin uses them. Then [install the plugin](../../README.md#2-install-the-plugin).
 
-If it ends with "NOT finished", it found something it did not create. It tells you what, and leaves it as it was.
+If it ends with "NOT finished", it found something it did not create. It tells you what, and leaves it as it was. If it is a hook you had changed by hand, remove it from `~/.claude/settings.json`: it runs a file that is no longer there.
 
 ## Real folders
 

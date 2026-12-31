@@ -104,4 +104,4 @@ claude plugin uninstall devline@devline
 claude plugin marketplace remove devline
 ```
 
-Si añadiste bloqueos, quítalos también con `bash ~/devline-harness/install.sh --remove-guards`. Tus datos están en `~/.local/share/devline-harness/`: bórralos solo si no quieres tus mediciones.
+Si añadiste bloqueos, quítalos también con `bash ~/devline-harness/install.sh --remove-guards`. Tus datos están en `~/.local/share/devline-harness/`: bórralos solo si no quieres tus mediciones. Los registros y archivos temporales están en `~/.cache/devline-harness/`, y los puedes borrar.

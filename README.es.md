@@ -196,15 +196,15 @@ En tu terminal, fuera de `claude`:
 
 | Para | Escribe |
 |---|---|
-| Actualizar | `claude plugin update devline@devline` |
+| Actualizar | `claude plugin marketplace update devline` y después `claude plugin update devline@devline` |
 | Apagarlo un tiempo | `claude plugin disable devline@devline` (y `enable` para encenderlo otra vez) |
-| Desinstalar | `claude plugin uninstall devline@devline` |
+| Desinstalar | `claude plugin uninstall devline@devline` y después `claude plugin marketplace remove devline` |
 
 Después abre una sesión nueva de `claude`, o escribe `/reload-plugins` en la que tengas abierta.
 
 Para que se actualice solo, escribe `/plugin` en `claude`, entra en **Marketplaces**, elige `devline` y activa la actualización automática (*auto-update*).
 
-Tus mediciones y ajustes no están en el plugin, así que se quedan cuando lo actualizas o lo desinstalas. Para borrarlos también, borra `~/.local/share/devline-harness/`.
+Tus mediciones y ajustes no están en el plugin, así que se quedan cuando lo actualizas o lo desinstalas. Para borrarlos también, borra `~/.local/share/devline-harness/`. Los registros y archivos temporales están en `~/.cache/devline-harness/`, y esa carpeta la puedes borrar siempre que no haya nada en marcha.
 
 ## Límites conocidos
 

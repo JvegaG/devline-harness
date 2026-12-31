@@ -196,15 +196,15 @@ In your terminal, outside `claude`:
 
 | To | Write |
 |---|---|
-| Update | `claude plugin update devline@devline` |
+| Update | `claude plugin marketplace update devline` and then `claude plugin update devline@devline` |
 | Turn it off for a while | `claude plugin disable devline@devline` (and `enable` to turn it on again) |
-| Uninstall | `claude plugin uninstall devline@devline` |
+| Uninstall | `claude plugin uninstall devline@devline` and then `claude plugin marketplace remove devline` |
 
 Then open a new session of `claude`, or write `/reload-plugins` in the one you have open.
 
 To have it update by itself, write `/plugin` in `claude`, go to **Marketplaces**, choose `devline` and turn on auto-update.
 
-Your measurements and settings are not in the plugin, so they stay when you update or uninstall it. To delete them too, delete `~/.local/share/devline-harness/`.
+Your measurements and settings are not in the plugin, so they stay when you update or uninstall it. To delete them too, delete `~/.local/share/devline-harness/`. The logs and temporary files are in `~/.cache/devline-harness/`, and you can delete that folder whenever nothing is running.
 
 ## Known limits
 

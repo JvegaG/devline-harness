@@ -63,6 +63,6 @@ fi
 
 data="${HARNESS_DATA_DIR:-.local/share/devline-harness}"
 case "$data" in /*) ;; *) data="$HOME/$data" ;; esac
-echo "Your measurements, lessons and profiles stay in $data: the plugin uses the same folder."
-echo "If you added guards, they stay too. To take them out: bash install.sh --remove-guards"
+if [ -d "$data" ]; then echo "Your measurements, lessons and profiles stay in $data: the plugin uses the same folder."; fi
+if [ -e "$data/guards.json" ]; then echo "The guards you added stay too. To take them out: bash install.sh --remove-guards"; fi
 echo "Now open claude and write: /plugin install devline --marketplace JvegaG/devline-harness"

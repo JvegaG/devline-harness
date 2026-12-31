@@ -30,7 +30,7 @@ bash install.sh --uninstall
 
 Quita los enlaces y los dos hooks que creó `install.sh`, y guarda una copia de `settings.json`. Tus mediciones, en `~/.local/share/devline-harness/`, no se tocan, y el plugin las usa. Después [instala el plugin](../../README.es.md#2-instala-el-plugin).
 
-Si termina con «NOT finished», encontró algo que no creó él. Te dice qué es y lo deja como estaba.
+Si termina con «NOT finished», encontró algo que no creó él. Te dice qué es y lo deja como estaba. Si es un hook que habías cambiado a mano, quítalo de `~/.claude/settings.json`: ejecuta un archivo que ya no está.
 
 ## Carpetas reales
 
