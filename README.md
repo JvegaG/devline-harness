@@ -77,7 +77,7 @@ The harness is a Claude Code plugin. Open `claude` in any folder and write:
 /plugin install devline --marketplace JvegaG/devline-harness
 ```
 
-If it asks, accept the marketplace and choose "Install for you (user scope)". When it finishes you will see `Installed devline. Plugin is now active`. You do not have to clone anything.
+It can ask you two things. If it says "Add marketplace?", press `y`. If it shows the plugin and where to install it, leave "Install for you (user scope)" and press Enter. When it finishes you will see `Installed devline. Plugin is now active`.
 
 This is what you have now:
 
@@ -112,7 +112,9 @@ I need the cart to accept percentage discount coupons, and it must not be
 possible to enter an impossible percentage. Do it with the harness.
 ```
 
-You get a plan and nothing else until you answer. This is part of a real one:
+While it looks at your repository, Claude Code can ask for your permission to run commands such as `devline trust` or `git status`. That is normal: option 2 lets you accept them once and not be asked again.
+
+Then you get a plan, and nothing is written until you answer. This is part of a real one:
 
 ```text
 Acceptance criteria

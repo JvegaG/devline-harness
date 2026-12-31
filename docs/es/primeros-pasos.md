@@ -23,7 +23,7 @@ Abre `claude` en cualquier carpeta y escribe:
 /plugin install devline --marketplace JvegaG/devline-harness
 ```
 
-Si te pregunta, acepta el marketplace y elige «Install for you (user scope)». Está listo cuando dice `Installed devline. Plugin is now active`. Necesita Claude Code 2.1.275 o posterior; para actualizarlo, `claude update`.
+Si dice «Add marketplace?», pulsa `y`. Si pregunta dónde, elige «Install for you (user scope)». Está listo cuando dice `Installed devline. Plugin is now active`. Necesita Claude Code 2.1.275 o posterior; para actualizarlo, `claude update`.
 
 ### Bloqueos opcionales
 
