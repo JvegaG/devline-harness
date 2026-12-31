@@ -3,18 +3,16 @@
 # It runs outside the sandbox, in the empty workspace of the run, with HOME pointing to the temporary home.
 
 lib_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-plugin_root="$(cd "$lib_dir/../.." && pwd)"
 ledger=".sandbox/ledger/events.jsonl"
 
-# The skills call ~/.claude/harness. The data and the cache are linked to the workspace because that is where
-# Bash can write inside the sandbox and where the graders can read.
-install_harness() {
-  if [ -e "$HOME/.claude/harness" ]; then
-    echo "fixture: $HOME already has a harness; this script only runs with a temporary HOME (claude plugin eval --scaffold)" >&2
+# The plugin brings the skills and the commands. The data and the cache are linked to the workspace because that is
+# where Bash can write inside the sandbox and where the graders can read.
+link_data() {
+  if [ -e "$HOME/.local/share/devline-harness" ] || [ -e "$HOME/.cache/devline-harness" ]; then
+    echo "fixture: $HOME already has data of the harness; this script only runs with a temporary HOME (claude plugin eval --scaffold)" >&2
     exit 1
   fi
-  mkdir -p "$HOME/.claude" "$HOME/.local/share" "$HOME/.cache" .sandbox/ledger .sandbox/lessons .sandbox/scratch/harness
-  cp -R "$plugin_root/harness" "$HOME/.claude/harness"
+  mkdir -p "$HOME/.local/share" "$HOME/.cache" .sandbox/ledger .sandbox/lessons .sandbox/scratch/harness
   ln -s "$PWD/.sandbox" "$HOME/.local/share/devline-harness"
   ln -s "$PWD/.sandbox/scratch/harness" "$HOME/.cache/devline-harness"
 }

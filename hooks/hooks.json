@@ -1,0 +1,16 @@
+{
+  "description": "Protects the frozen tests and does not let Claude finish unchecked work",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [{ "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/harness/bin/protect-tests.sh\"" }]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [{ "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}/harness/bin/stop-check.sh\"" }]
+      }
+    ]
+  }
+}

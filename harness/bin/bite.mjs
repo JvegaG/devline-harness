@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Do the tests notice when the code breaks? Breaks new lines one at a time and runs the tests.
-// usage: bite.mjs --dir <worktree> --base <base> --test "<command>" [--max N] [--paths a,b]
+// usage: devline bite --dir <worktree> --base <base> --test "<command>" [--max N] [--paths a,b]
 // Exits with 2 if any break goes unnoticed.
 import { loadProfile } from './profile.mjs';
 import { UsageError, csv, fail, numberOf, parseArgs, requiredText } from './lib/args.mjs';

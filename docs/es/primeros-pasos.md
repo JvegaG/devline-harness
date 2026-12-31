@@ -17,12 +17,15 @@ Los programas del harness escriben en inglés. Los agentes te responden en tu id
 
 ## Instalar
 
-```bash
-git clone https://github.com/JvegaG/devline-harness ~/devline-harness
-bash ~/devline-harness/install.sh
+Abre `claude` en cualquier carpeta y escribe:
+
+```text
+/plugin install devline --marketplace JvegaG/devline-harness
 ```
 
-No lo clones en `~/.claude`: el instalador enlaza desde ahí a tu clon. Para actualizar, haz `git pull` en el clon y repite el instalador: no pasa nada por repetirlo, y añade los hooks que antes no existían.
+Si te pregunta, acepta el marketplace y elige «Install for you (user scope)». Está listo cuando dice `Installed devline. Plugin is now active`. Necesita Claude Code 2.1.275 o posterior; para actualizarlo, `claude update`.
+
+Si habías instalado el harness clonando el repositorio, [quita antes esa instalación](../../README.es.md#si-lo-instalaste-clonando-el-repositorio).
 
 ### Bloqueos opcionales
 
@@ -34,7 +37,10 @@ El harness nunca mergea, pero eso es una instrucción. Si quieres que sea Claude
 | `secrets` | Abrir los archivos `.env` habituales, claves SSH y credenciales de AWS o GPG |
 | `discard` | Comandos que tiran trabajo sin guardar, como `git reset --hard` o `git clean` |
 
+Un plugin no puede traer estas reglas, así que se añaden con un script del repositorio. Es lo único para lo que necesitas clonarlo:
+
 ```bash
+git clone https://github.com/JvegaG/devline-harness ~/devline-harness
 bash ~/devline-harness/install.sh --guards                 # enseña las reglas, no cambia nada
 bash ~/devline-harness/install.sh --guards merge,secrets   # añade esos dos grupos
 bash ~/devline-harness/install.sh --remove-guards          # quita los que añadió
@@ -44,8 +50,10 @@ Valen para todas las sesiones de Claude Code de tu máquina, no solo para el har
 
 ## Comprobar que funciona
 
-```bash
-node ~/.claude/harness/bin/trust.mjs quota
+En una sesión de `claude`, escribe esto. El `!` del principio lo ejecuta como un comando:
+
+```text
+! devline trust quota
 ```
 
 Dice quién puede trabajar. En una máquina solo con Claude:
@@ -57,8 +65,8 @@ Only Claude: Claude writes and reviews
 
 Ahora mira qué entiende el harness de tu repositorio:
 
-```bash
-node ~/.claude/harness/bin/profile.mjs ~/code/shop
+```text
+! devline profile ~/code/shop
 ```
 
 ```text
@@ -68,7 +76,7 @@ node ~/.claude/harness/bin/profile.mjs ~/code/shop
 - test: npm run test
 ```
 
-Esos comandos son las **puertas**: las comprobaciones automáticas que un cambio tiene que pasar. Si alguna está mal, [corrígela en tu perfil](configuracion.md).
+El comando `devline` solo existe dentro de Claude Code: en tu propia terminal no se encuentra. Los comandos que salen ahí son las **puertas**: las comprobaciones automáticas que un cambio tiene que pasar. Si alguna está mal, [corrígela en tu perfil](configuracion.md).
 
 ## Tu primer trabajo
 
@@ -91,4 +99,11 @@ Esos comandos son las **puertas**: las comprobaciones automáticas que un cambio
 
 ## Desinstalar
 
-Borra los enlaces `forge`, `land`, `polish` y `calibrate` de `~/.claude/skills`, los de los agentes en `~/.claude/agents` y `~/.claude/harness`. Si añadiste bloqueos, ejecuta antes `install.sh --remove-guards`, y quita los hooks `protect-tests.sh` y `stop-check.sh` de `~/.claude/settings.json`. Tus datos están en `~/.local/share/devline-harness/`: bórralos solo si no quieres tus mediciones.
+En tu terminal, fuera de `claude`:
+
+```bash
+claude plugin uninstall devline@devline
+claude plugin marketplace remove devline
+```
+
+Si añadiste bloqueos, quítalos también con `bash ~/devline-harness/install.sh --remove-guards`. Tus datos están en `~/.local/share/devline-harness/`: bórralos solo si no quieres tus mediciones.

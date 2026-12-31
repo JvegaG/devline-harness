@@ -77,7 +77,7 @@ Una instrucción se puede olvidar en una sesión larga. Estas tres cosas no depe
 
 | Qué | Cómo | Qué no cubre |
 |---|---|---|
-| Las pruebas de aceptación no cambian para que el código pase | Un hook impide editarlas. Además, `trust.mjs checks` las compara con el commit que ves en la rama, porque un comando de terminal no pasa por el hook | Una prueba mal escrita desde el principio: léelas, son cortas. Y lo que decide cómo se ejecutan, como el script de `package.json` o la configuración de la herramienta de pruebas: solo se bloquean los archivos nombrados, y lo demás se ve en la revisión |
+| Las pruebas de aceptación no cambian para que el código pase | Un hook impide editarlas. Además, `devline trust checks` las compara con el commit que ves en la rama, porque un comando de terminal no pasa por el hook | Una prueba mal escrita desde el principio: léelas, son cortas. Y lo que decide cómo se ejecutan, como el script de `package.json` o la configuración de la herramienta de pruebas: solo se bloquean los archivos nombrados, y lo demás se ve en la revisión |
 | «Terminado» quiere decir comprobado | Cuando Claude va a parar, otro hook mira si el código actual pasó las comprobaciones. Si no, vuelve al trabajo | Tras 3 veces seguidas lo deja parar y te avisa, para que no dé vueltas sin fin |
 | Una prueba que no comprueba nada | Las pruebas de aceptación tienen que fallar antes de que exista el código; si no, no se aceptan | Una prueba que falla por otro motivo. La comprobación final rompe líneas a propósito para encontrarlas |
 

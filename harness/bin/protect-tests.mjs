@@ -34,7 +34,7 @@ function protect(file) {
   }
   const canonical = existsSync(file) ? realpathSync(file) : resolve(realpathSync(dir), relative(dir, resolve(file)));
   if (frozen(canonical) || (canonical !== resolve(file) && frozen(resolve(file)))) {
-    console.error(`BLOCKED: ${file} is an acceptance test, frozen since the owner approved the plan. If it is wrong, tell the owner. With their yes, use trust.mjs unfreeze.`);
+    console.error(`BLOCKED: ${file} is an acceptance test, frozen since the owner approved the plan. If it is wrong, tell the owner. With their yes, use devline trust unfreeze.`);
     process.exitCode = 2;
   }
 }

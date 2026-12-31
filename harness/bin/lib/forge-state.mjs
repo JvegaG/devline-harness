@@ -12,7 +12,7 @@ const UNPROVEN = { state: 'unconfirmed', reason: 'the state says it is done, but
 
 const KNOWN = ['done', 'running', 'pending'];
 /** For an unknown writer we ask for its delivery: taking it as done without one would let half-finished work through. */
-const CLAUDE_WORDS = new Set(['claude', 'code', 'opus', 'sonnet', 'haiku', 'fable', 'implementer', 'e2e', 'tester', 'refactorer']);
+const CLAUDE_WORDS = new Set(['claude', 'code', 'opus', 'sonnet', 'haiku', 'fable', 'implementer', 'e2e', 'tester', 'refactorer', 'devline']);
 const isClaudeWord = (word) => CLAUDE_WORDS.has(word) || /^\d+m?$/.test(word);
 const wordsOf = (writer) => writer.toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean);
 const isClaude = (words) => words.every(isClaudeWord) && words.some((word) => CLAUDE_WORDS.has(word));

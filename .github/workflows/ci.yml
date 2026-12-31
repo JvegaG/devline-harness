@@ -46,7 +46,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: ShellCheck
-        run: git ls-files -z '*.sh' | xargs -0 shellcheck -x -P SCRIPTDIR -S warning
+        run: git ls-files -z '*.sh' bin/devline | xargs -0 shellcheck -x -P SCRIPTDIR -S warning
       - name: Install gitleaks
         run: |
           curl -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"

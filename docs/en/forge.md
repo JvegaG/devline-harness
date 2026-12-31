@@ -77,7 +77,7 @@ An instruction can be forgotten in a long session. These three things do not dep
 
 | What | How | What it does not cover |
 |---|---|---|
-| The acceptance tests do not change to make the code pass | A hook stops any edit. `trust.mjs checks` also compares them with the commit you can see in the branch, because a shell command does not go through the hook | A test that was badly written from the start: read them, they are short. And what decides how they run, such as the script in `package.json` or the configuration of the test tool: only the files named are frozen, and the rest is seen in the review |
+| The acceptance tests do not change to make the code pass | A hook stops any edit. `devline trust checks` also compares them with the commit you can see in the branch, because a shell command does not go through the hook | A test that was badly written from the start: read them, they are short. And what decides how they run, such as the script in `package.json` or the configuration of the test tool: only the files named are frozen, and the rest is seen in the review |
 | "Finished" means checked | When Claude is about to stop, another hook looks at whether the current code passed the checks. If not, it goes back to work | After 3 times in a row it lets Claude stop and warns you, so that it does not go round in circles |
 | A test that checks nothing | The acceptance tests have to fail before the code exists, or they are not accepted | A test that fails for the wrong reason. The final check breaks lines on purpose to find these |
 

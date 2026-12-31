@@ -350,6 +350,6 @@ test('record: a score with a dimension missing or out of range is rejected', () 
 test('the judges of /polish receive the instructions of a repo that only has CLAUDE.md', () => {
   const skill = readFileSync(join(BIN, '..', '..', 'skills', 'polish', 'SKILL.md'), 'utf8');
   const judges = skill.slice(skill.indexOf('## Pairwise judge'));
-  assert.match(judges, /`judge` receives[^\n]*CLAUDE\.md/);
+  assert.match(judges, /`devline:judge` receives[^\n]*CLAUDE\.md/);
   assert.match(judges, /paste the rubric and those same instructions/);
 });

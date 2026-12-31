@@ -1,9 +1,9 @@
 import './isolate.mjs';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 
 import { showFinding } from '../bin/lib/show.mjs';
 import { BIN, clean, createCli, createRepo, newDir } from './helpers.mjs';
@@ -151,7 +151,7 @@ test('output: the accept command runs nothing even if the folder is named with s
   const dir = join(newDir(), "it's\t$(touch sneaked)\u202e\\x");
   mkdirSync(dir);
   writeFileSync(join(dir, '.harness.json'), JSON.stringify(REPO_RULES));
-  const command = /If they say yes: profile\.mjs (.*)/.exec(show(dir).stdout)[1];
+  const command = /If they say yes: devline profile (.*)/.exec(show(dir).stdout)[1];
   const cwd = newDir();
   const { stdout } = spawnSync('bash', ['-c', `printf '%s' ${command.replace(/ --trust.*/, '')}`], { cwd, encoding: 'utf8' });
   assert.equal(stdout, dir);
@@ -324,45 +324,6 @@ test('show: shows the commit the reviewer read even if there was already a later
   assert.match(shown, /Code when it was reviewed \(aaaaaaa\):\n.*reviewed text/);
   assert.match(shown, /Later commit bbbbbbb/);
   assert.match(shown, /PR queried: https:\/\/github\.com\/ana\/demo\/pull\/1/);
-});
-
-test('install.sh: with the folders already linked to the clone it does not touch the originals', () => {
-  const clone = join(newDir(), 'clone');
-  cpSync(join(BIN, '..', '..'), clone, { recursive: true, filter: (path) => !/[\\/](\.git|node_modules|test)$/.test(path) });
-  mkdirSync(join(cli.home, '.claude'));
-  for (const folder of ['skills', 'agents']) symlinkSync(join(clone, folder), join(cli.home, '.claude', folder));
-  assert.equal(spawnSync('bash', [join(clone, 'install.sh')], { env: cli.env, encoding: 'utf8' }).status, 0);
-  assert.deepEqual(readdirSync(join(clone, 'skills')).sort(), ['calibrate', 'forge', 'land', 'polish']);
-  for (const file of ['skills/forge/SKILL.md', 'agents/reviewer.md']) assert.match(readFileSync(join(clone, file), 'utf8'), /^name: /m);
-  assert.equal(readdirSync(join(clone, 'agents')).filter((name) => name.includes('.bak')).length, 0);
-});
-
-test('install.sh: without Claude Code it stops, explains it and touches nothing', () => {
-  rmSync(join(cli.home, 'bin', 'claude'));
-  const only = join(cli.home, 'only');
-  mkdirSync(only);
-  for (const name of ['bash', 'sh', 'dirname', 'date', 'mkdir', 'ln', 'mktemp', 'sed', 'env', 'node', 'git', 'basename', 'mv', 'readlink', 'cat', 'grep', 'chmod', 'python3']) symlinkSync(execFileSync('which', [name], { encoding: 'utf8' }).trim(), join(only, name));
-  // Inside Claude Code `rm` is a wrapper that looks for the real one on the PATH, so a link to it alone would find nothing.
-  writeFileSync(join(only, 'rm'), `#!/bin/sh\nPATH='${process.env.PATH}'; exec rm "$@"\n`, { mode: 0o755 });
-  const alone = spawnSync('bash', [join(BIN, '..', '..', 'install.sh')], { env: { ...cli.env, PATH: only, CLAUDECODE: '' }, encoding: 'utf8' });
-  assert.equal(alone.status, 1);
-  assert.match(alone.stderr, /Claude Code is missing/);
-  assert.equal(existsSync(join(cli.home, '.claude')), false);
-  // From a clone without tests: with them, install.sh would run this very suite.
-  const clone = join(newDir(), 'clone');
-  cpSync(join(BIN, '..', '..'), clone, { recursive: true, filter: (path) => !/[\\/](\.git|node_modules|test)$/.test(path) });
-  const inSession = spawnSync('bash', [join(clone, 'install.sh')], { env: { ...cli.env, PATH: only, CLAUDECODE: '1' }, encoding: 'utf8' });
-  assert.equal(inSession.status, 0, inSession.stderr);
-});
-
-test('install.sh: if the clone is ~/.claude, it says so and touches nothing', () => {
-  const dir = join(cli.home, '.claude');
-  mkdirSync(join(dir, 'skills', 'forge'), { recursive: true });
-  cpSync(join(BIN, '..', '..', 'install.sh'), join(dir, 'install.sh'));
-  const { status, stderr } = spawnSync('bash', [join(dir, 'install.sh')], { env: cli.env, encoding: 'utf8' });
-  assert.equal(status, 1);
-  assert.match(stderr, /cannot be ~\/\.claude/);
-  assert.deepEqual(readdirSync(dir).sort(), ['install.sh', 'skills']);
 });
 
 test('user data: the folder can be changed and the ledger follows', () => {

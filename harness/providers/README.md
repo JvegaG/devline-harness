@@ -23,7 +23,7 @@ One file per provider. The harness loads the ones in this folder and those the u
 
 1. Copy `gemini.mjs` (takes the order through standard input) or `grok.mjs` (only takes an argument) with the new `id`.
 2. Fill in the fields from its official documentation and leave the link in the comment. What is not documented is not assumed: `readOnly: false` and `experimental: true`.
-3. Add it to `providers.order` in your `policy.json` and check that it appears in `trust.mjs quota`. Then give it something small in a test repo: `agent.sh <id> trial <folder> write low <order.md>`. It has to exit with 0 and leave its report.
+3. Add it to `providers.order` in your `policy.json` and check that it appears in `devline trust quota`. Then give it something small in a test repo: `devline agent <id> trial <folder> write low <order.md>`. It has to exit with 0 and leave its report.
 4. Repeat with `review` and, if you can, with the quota used up: the exact line of the message is what changes most from one program to another.
 5. Add its case to `harness/test/providers.test.mjs` with a fake program, like those of Gemini and Grok.
 

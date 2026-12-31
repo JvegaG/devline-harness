@@ -92,7 +92,7 @@ test('preflight: does not let you publish if bite was cut with a broken line ins
   repo.write('.git/harness-bite.json', JSON.stringify({ path: 'src/a.ts', original: '', broken: '', mutant: '' }));
   const { status, stdout } = preflight();
   assert.equal(status, 2);
-  assert.match(stdout, /bite\.mjs was cut/);
+  assert.match(stdout, /devline bite was cut/);
 });
 
 test('secrets: a .env that was only renamed is published too', () => {

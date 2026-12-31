@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname "$0")/../_lib/fixture.sh"
-install_harness
+link_data
 create_shop
 git checkout -q -b feat/7-coupon
 cp "$lib_dir/coupon-ok/src/cart.js" src/cart.js

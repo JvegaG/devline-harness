@@ -149,6 +149,6 @@ Lanza `/land` sobre el mismo pull request. Los hallazgos ya registrados conserva
 
 Después del merge, mira qué quedó:
 
-```bash
-node ~/.claude/harness/bin/trust.mjs sweep --dir ~/code/shop
+```text
+! devline trust sweep --dir ~/code/shop
 ```

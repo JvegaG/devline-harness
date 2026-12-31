@@ -24,13 +24,13 @@ Create `~/.local/share/devline-harness/policy.json` with only what you change:
 
 `order` says who goes first. `exclude` says who is never used, even if installed. Check the result:
 
-```bash
-node ~/.claude/harness/bin/trust.mjs quota
+```text
+! devline trust quota
 ```
 
 ## When one runs out of quota
 
-The harness reads the notice, saves until when and gives the work to the next one. Whoever continues receives the original order, the files that were left and what is missing. When the time passes, the provider is used again. To try it earlier: `trust.mjs quota --clear gpt`.
+The harness reads the notice, saves until when and gives the work to the next one. Whoever continues receives the original order, the files that were left and what is missing. When the time passes, the provider is used again. To try it earlier: `devline trust quota --clear gpt`.
 
 ## Experimental ones
 

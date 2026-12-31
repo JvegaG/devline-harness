@@ -15,10 +15,10 @@ body:
     attributes:
       label: What worked?
       options:
-        - label: It appears in `trust.mjs quota`
-        - label: "`write`: it finished a small task and `agent.sh` returned 0"
+        - label: It appears in `devline trust quota`
+        - label: "`write`: it finished a small task and `devline agent` returned 0"
         - label: "`review`: it returned a report and changed nothing"
-        - label: "Out of quota: `agent.sh` returned 4 and named the next provider"
+        - label: "Out of quota: `devline agent` returned 4 and named the next provider"
   - type: textarea
     id: output
     attributes:

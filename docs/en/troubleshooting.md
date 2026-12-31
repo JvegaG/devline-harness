@@ -6,26 +6,27 @@
 
 | What you see | What to do |
 |---|---|
-| "Claude Code is missing" | Install it and run `install.sh` again |
-| "The clone cannot be ~/.claude" | Clone it into another folder |
-| "22.13 or later is needed" | Update Node |
-| "already existed: saved as …" | You had something with that name. Compare the copy and delete it if you do not need it |
-| "some tests fail" | `cd ~/devline-harness/harness && node --test test/*.test.mjs` shows which |
+| It does not know `--marketplace`, or does not find the plugin | Update Claude Code with `claude update`: 2.1.275 or later is needed |
+| "Node 22.13 or later is needed" | Install or update Node, and open a new session of `claude` |
+| "each one runs twice" | The installation made with `install.sh` is still there. [Take it out](../../README.md#if-you-installed-it-by-cloning-the-repository) |
+| `devline: command not found` | You are in your own terminal. Write it inside `claude`, with `!` in front: `! devline trust quota` |
 
 ## The skills do not appear
 
-Close and open `claude`. If they are still missing, check the links: `ls -l ~/.claude/skills`. If you moved the clone, run `install.sh` again.
+Write `/reload-plugins`, or close and open `claude`. If they are still missing, write `/plugin`, go to **Installed** and check that `devline` is there and turned on.
+
+If `/forge` opens something else, you have another command with that name. Use the full one: `/devline:forge`.
 
 ## A provider is not used
 
-```bash
-node ~/.claude/harness/bin/trust.mjs quota
+```text
+! devline trust quota
 ```
 
 | It says | Why |
 |---|---|
 | "is not installed on this machine" | The program is not on the `PATH`. For GPT, the Codex plugin for Claude Code is missing, even if `codex` works: in `claude`, run `/plugin marketplace add openai/codex-plugin-cc` and then `/plugin install codex@openai-codex` |
-| "out of quota until …" | It will be used again then. `trust.mjs quota --clear` to try now |
+| "out of quota until …" | It will be used again then. `devline trust quota --clear` to try now |
 | "experimental, off" | Add it to `providers.order` |
 | It does not appear | It is in `providers.exclude` |
 
