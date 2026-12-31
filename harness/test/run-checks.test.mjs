@@ -607,7 +607,7 @@ test('open: warns while the Stop hook is not registered', () => {
   assert.doesNotMatch(says(), warning);
   assert.doesNotMatch(says(), /runs twice/);
   cli.env.DEVLINE_PLUGIN = '1';
-  assert.match(says(), /runs twice.*--uninstall/);
+  assert.match(says(), /runs twice.*migrating\.md/);
   writeFileSync(join(config, 'settings.json'), '{}');
   assert.doesNotMatch(says(), /⚠ .*settings\.json/);
 });

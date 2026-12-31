@@ -11,7 +11,7 @@ The harness is now a Claude Code plugin. To install it, open claude and write:
 
 Usage of this script: bash install.sh <option>
 
-  --uninstall         takes out what earlier versions installed in ~/.claude: links and hooks. Your data stays
+  --uninstall         takes out the links and hooks it used to create in ~/.claude. Your data and everything else stay
   --guards            shows the optional permission guards and changes nothing
   --guards <groups>   adds those groups, separated by commas: merge, secrets, discard
   --remove-guards     takes out the guards it added
@@ -41,11 +41,25 @@ case "$action" in
   --remove-guards) shift; exec node "$setup" guards "$settings" --remove "$@" ;;
 esac
 
-echo "Taking out the old installation"
-node "$setup" uninstall "$settings"
+guide="https://github.com/JvegaG/devline-harness/blob/main/docs/en/migrating.md"
+finished=yes
+# Code 2 says that something was left on purpose; any other one is a failure.
+take_out() {
+  local code=0
+  node "$setup" uninstall "$1" || code=$?
+  case "$code" in 0) ;; 2) finished=no ;; *) exit "$code" ;; esac
+}
+
+echo "Looking for what install.sh created"
+take_out "$settings"
 # Whoever keeps their settings in another folder was told to copy the hooks there.
 other="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
-if ! [ "$other" -ef "$settings" ] && [ "$other" != "$settings" ]; then node "$setup" uninstall "$other"; fi
+if ! [ "$other" -ef "$settings" ] && [ "$other" != "$settings" ]; then take_out "$other"; fi
+
+if [ "$finished" = no ]; then
+  echo "NOT finished: what is listed above is still in place, and this script does not touch it. What to do: $guide" >&2
+  exit 2
+fi
 
 data="${HARNESS_DATA_DIR:-.local/share/devline-harness}"
 case "$data" in /*) ;; *) data="$HOME/$data" ;; esac

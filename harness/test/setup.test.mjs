@@ -1,7 +1,7 @@
 import './isolate.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 
@@ -121,10 +121,7 @@ function oldInstall(clone = ROOT) {
   for (const name of SKILLS) symlinkSync(join(clone, 'skills', name), claude('skills', name));
   for (const name of AGENTS) symlinkSync(join(clone, 'agents', `${name}.md`), claude('agents', `${name}.md`));
   symlinkSync(join(clone, 'harness'), claude('harness'));
-  save({ ...OWN, hooks: {
-    PreToolUse: [{ matcher: 'Edit|Write|MultiEdit|NotebookEdit', hooks: [{ type: 'command', command: PROTECT }] }],
-    Stop: [...OWN.hooks.Stop, { hooks: [{ type: 'command', command: STOP }] }],
-  } });
+  save({ ...OWN, hooks: hooksOf(...OWN.hooks.Stop) });
 }
 
 test('install.sh --uninstall: takes out the links and the hooks, and nothing else', () => {
@@ -156,24 +153,81 @@ test('install.sh --uninstall: also when the clone was deleted before', () => {
   assert.equal(there(claude('harness')), false);
 });
 
-test('install.sh --uninstall: what has our names but is not ours stays, and it says so', () => {
+/** Every path under ~/.claude with its kind, content and date: what has to be the same if nothing was touched. */
+function state(dir = claude()) {
+  return readdirSync(dir, { recursive: true }).sort().map((name) => {
+    const info = lstatSync(join(dir, name));
+    const content = info.isSymbolicLink() ? readlinkSync(join(dir, name)) : info.isFile() ? readFileSync(join(dir, name), 'utf8') : 'folder';
+    return [name, info.mode, info.mtimeMs, content];
+  });
+}
+/** Left on purpose: it says so with its own code, and never tells to go on as if it had finished. */
+function unfinished(result) {
+  assert.equal(result.status, 2, result.stdout + result.stderr);
+  assert.match(result.stderr, /NOT finished/);
+  assert.doesNotMatch(result.stdout, /install the plugin|\/plugin install|✓/);
+  return result.stdout;
+}
+const hooksOf = (...before) => ({
+  PreToolUse: [{ matcher: 'Edit|Write|MultiEdit|NotebookEdit', hooks: [{ type: 'command', command: PROTECT }] }],
+  Stop: [...before, { hooks: [{ type: 'command', command: STOP }] }],
+});
+
+test('install.sh --uninstall: real folders and files stay identical, with their hooks, and it names them', () => {
+  for (const name of SKILLS) { mkdirSync(claude('skills', name), { recursive: true }); writeFileSync(claude('skills', name, 'SKILL.md'), `old ${name}`); }
+  mkdirSync(claude('agents'));
+  for (const name of AGENTS) writeFileSync(claude('agents', `${name}.md`), `old ${name}`);
+  cpSync(join(ROOT, 'harness', 'bin'), claude('harness', 'bin'), { recursive: true });
+  save({ ...OWN, hooks: hooksOf(...OWN.hooks.Stop) });
+  const before = state();
+  const stdout = unfinished(script('--uninstall'));
+  assert.deepEqual(state(), before);
+  for (const path of [claude('harness'), ...SKILLS.map((name) => claude('skills', name)), ...AGENTS.map((name) => claude('agents', `${name}.md`))]) assert.ok(stdout.includes(`${path}\n`), path);
+  assert.match(stdout, /2 hook\(s\) left in .*settings\.json/);
+  assert.match(stdout, /\/forge, \/land, \/polish, \/calibrate would still run those.*\/devline:forge/);
+});
+
+test('install.sh --uninstall: with links and real folders mixed, only the links go', () => {
+  oldInstall();
+  rmSync(claude('skills', 'forge'));
+  mkdirSync(claude('skills', 'forge'));
+  writeFileSync(claude('skills', 'forge', 'SKILL.md'), 'mine');
+  const { status, stdout, stderr } = script('--uninstall');
+  assert.equal(status, 2, stdout);
+  assert.match(stderr, /NOT finished/);
+  assert.deepEqual(readdirSync(claude('skills')), ['forge']);
+  assert.equal(readFileSync(claude('skills', 'forge', 'SKILL.md'), 'utf8'), 'mine');
+  assert.match(stdout, /⚠ .*\/forge would still run/);
+  // Its hooks ran from the link that is gone.
+  assert.equal(there(claude('harness')), false);
+  assert.deepEqual(saved(), OWN);
+});
+
+test('install.sh --uninstall: links with our names to somewhere else stay, and it says so', () => {
   const other = newDir();
-  mkdirSync(join(other, 'skills', 'land'), { recursive: true });
-  mkdirSync(claude('skills', 'forge'), { recursive: true });
+  for (const name of ['skills/land', 'harness']) mkdirSync(join(other, name), { recursive: true });
+  mkdirSync(claude('skills'));
   symlinkSync(join(other, 'skills', 'land'), claude('skills', 'land'));
   symlinkSync(join(other, 'missing', 'skills', 'polish'), claude('skills', 'polish'));
-  const { stdout } = ok(script('--uninstall'));
-  for (const name of ['forge', 'land', 'polish']) {
-    assert.ok(there(claude('skills', name)), name);
-    assert.ok(stdout.includes(claude('skills', name)), name);
-  }
+  symlinkSync(join(other, 'harness'), claude('harness'));
+  save({ hooks: hooksOf() });
+  const before = state();
+  const stdout = unfinished(script('--uninstall'));
+  assert.deepEqual(state(), before);
+  for (const path of [claude('skills', 'land'), claude('skills', 'polish'), claude('harness')]) assert.ok(stdout.includes(path), path);
+});
+
+test('install.sh --uninstall: on a clean machine it changes nothing and says there was nothing', () => {
+  const before = everything();
+  assert.match(ok(script('--uninstall')).stdout, /Nothing of the old installation/);
+  assert.deepEqual(everything(), before);
 });
 
 test('install.sh --uninstall: with the whole folder linked to the clone, the originals stay', () => {
   const clone = join(newDir(), 'clone');
   for (const folder of ['skills', 'agents', 'harness/bin']) cpSync(join(ROOT, folder), join(clone, folder), { recursive: true });
   for (const folder of ['skills', 'agents']) symlinkSync(join(clone, folder), claude(folder));
-  ok(script('--uninstall'));
+  unfinished(script('--uninstall'));
   assert.deepEqual(readdirSync(join(clone, 'skills')).sort(), [...SKILLS].sort());
   assert.deepEqual(readdirSync(join(clone, 'agents')).sort(), AGENTS.map((name) => `${name}.md`));
 });

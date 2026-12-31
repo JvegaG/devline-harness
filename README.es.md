@@ -141,7 +141,7 @@ Esto es lo que pasa después:
 | [`/polish`](docs/es/polish.md) | Mejora código que funciona pero está mal escrito | Tras el merge, si `/land` le puso al código menos de 7 sobre 10 |
 | [`/calibrate`](docs/es/calibrate.md) | Mide cuánto fiarse de cada revisor | Una vez por semana |
 
-Cada uno tiene también un nombre completo, como `/devline:forge`, y así es como sale en el menú. Solo te hace falta si tienes otro comando con el mismo nombre corto.
+Cada uno tiene también un nombre completo, como `/devline:forge`, y así es como sale en el menú. Solo te hace falta si ya tienes una skill tuya con el mismo nombre: el corto ejecuta la tuya.
 
 ## Proveedores
 
@@ -203,18 +203,6 @@ Después abre una sesión nueva de `claude`, o escribe `/reload-plugins` en la q
 Para que se actualice solo, escribe `/plugin` en `claude`, entra en **Marketplaces**, elige `devline` y activa la actualización automática (*auto-update*).
 
 Tus mediciones y ajustes no están en el plugin, así que se quedan cuando lo actualizas o lo desinstalas. Para borrarlos también, borra `~/.local/share/devline-harness/`.
-
-### Si lo instalaste clonando el repositorio
-
-Las versiones anteriores se instalaban con `install.sh`. Quita esa instalación antes de instalar el plugin, o cada hook se ejecutará dos veces:
-
-```bash
-cd ~/devline-harness
-git pull
-bash install.sh --uninstall
-```
-
-Quita solo los enlaces y los dos hooks que había creado, guarda una copia de tu `settings.json` y no toca tus mediciones. Después [instala el plugin](#2-instala-el-plugin).
 
 ## Límites conocidos
 

@@ -6,7 +6,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, sym
 import { join } from 'node:path';
 import { afterEach, test } from 'node:test';
 
-import { BIN, clean, createCli, newDir } from './helpers.mjs';
+import { BIN, clean, createCli, createRepo, newDir } from './helpers.mjs';
 
 const ROOT = join(BIN, '..', '..');
 const read = (...path) => readFileSync(join(ROOT, ...path), 'utf8');
@@ -128,4 +128,17 @@ test('devline: finds the Node of nvm when the one in the PATH does not work', ()
   cli.env.NVM_DIR = newDir();
   writeFileSync(join(cli.env.NVM_DIR, 'nvm.sh'), `nvm() { export PATH="${join(process.execPath, '..')}:$PATH"; }\n`);
   assert.match(devline(cli, ['trust']).stdout, /^usage: devline trust/);
+});
+
+test('on a clean machine nothing talks about earlier installations, and ~/.claude is not touched', () => {
+  const cli = createCli();
+  const repo = createRepo();
+  cli.env.CLAUDE_CODE_SESSION_ID = '0f0e0d0c-1111-4222-8333-444455556666';
+  for (const args of [['trust', 'quota'], ['profile', repo.dir], ['trust', 'open', '--dir', repo.dir, '--run', 'r'], ['trust', 'report']]) {
+    const { status, stdout, stderr } = devline(cli, args);
+    assert.equal(status, 0, stderr);
+    assert.equal(stderr, '', args.join(' '));
+    assert.doesNotMatch(stdout, /install\.sh|migrat|before the plugin|twice/i);
+  }
+  assert.equal(existsSync(join(cli.home, '.claude')), false);
 });

@@ -23,8 +23,6 @@ Open `claude` in any folder and write:
 
 If it asks, accept the marketplace and choose "Install for you (user scope)". It is ready when it says `Installed devline. Plugin is now active`. It needs Claude Code 2.1.275 or later; to update it, `claude update`.
 
-If you had installed the harness by cloning the repository, [take that installation out first](../../README.md#if-you-installed-it-by-cloning-the-repository).
-
 ### Optional guards
 
 The harness never merges, but that is an instruction. If you want Claude Code itself to refuse, add one or more groups of rules:

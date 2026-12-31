@@ -141,7 +141,7 @@ This is what happens next:
 | [`/polish`](docs/en/polish.md) | Improves code that works but is badly written | After the merge, if `/land` gave the code less than 7 out of 10 |
 | [`/calibrate`](docs/en/calibrate.md) | Measures how far to trust each reviewer | Once a week |
 
-Each one also has a full name, such as `/devline:forge`, and that is how the menu shows it. You only need it if you have another command with the same short name.
+Each one also has a full name, such as `/devline:forge`, and that is how the menu shows it. You only need it if you already have a skill of your own with the same name: the short one runs yours.
 
 ## Providers
 
@@ -203,18 +203,6 @@ Then open a new session of `claude`, or write `/reload-plugins` in the one you h
 To have it update by itself, write `/plugin` in `claude`, go to **Marketplaces**, choose `devline` and turn on auto-update.
 
 Your measurements and settings are not in the plugin, so they stay when you update or uninstall it. To delete them too, delete `~/.local/share/devline-harness/`.
-
-### If you installed it by cloning the repository
-
-Earlier versions were installed with `install.sh`. Take that installation out before you install the plugin, or each hook will run twice:
-
-```bash
-cd ~/devline-harness
-git pull
-bash install.sh --uninstall
-```
-
-It removes only the links and the two hooks it had created, keeps a copy of your `settings.json` and does not touch your measurements. Then [install the plugin](#2-install-the-plugin).
 
 ## Known limits
 

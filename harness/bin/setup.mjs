@@ -1,4 +1,5 @@
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readlinkSync, realpathSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 
 import { csv, fail } from './lib/args.mjs';
@@ -57,18 +58,32 @@ function withoutOldHooks(settings) {
   return removed;
 }
 
-/** Takes out what install.sh used to put. The user's data and what is not ours stay. */
+const NOT_FINISHED = 2;
+const there = (path) => Boolean(lstatSync(path, { throwIfNoEntry: false }));
+
+/** Takes out only what install.sh put. Real files and folders are never touched: they may be in use, or be the user's own. */
 function uninstall(file, settings, path) {
   const claudeDir = dirname(path);
-  const hooks = withoutOldHooks(settings);
-  if (hooks) saveSettings(file, settings);
   const links = oldLinks(claudeDir);
-  links.forEach((link) => rmSync(link));
-  if (hooks) ok(`${hooks} hook(s) taken out of ${file}`);
-  links.forEach((link) => ok(`Link removed: ${link}`));
-  if (!hooks && !links.length) ok(`Nothing of the old installation in ${claudeDir}`);
-  const left = LINKS.map((name) => join(claudeDir, name)).filter((link) => lstatSync(link, { throwIfNoEntry: false }));
-  if (left.length) console.log(`  ⚠ Not removed, because these are not links install.sh created: ${left.join(', ')}`);
+  // The hooks run from this folder: if it is not our link, they protect an installation that stays.
+  const harness = join(homedir(), '.claude', 'harness');
+  const inUse = there(harness) && !links.includes(harness);
+  const hooks = withoutOldHooks(settings);
+  if (hooks && !inUse) {
+    saveSettings(file, settings);
+    ok(`${hooks} hook(s) taken out of ${file}`);
+  }
+  for (const link of links) {
+    rmSync(link);
+    ok(`Link removed: ${link}`);
+  }
+  const left = LINKS.filter((name) => there(join(claudeDir, name)));
+  if (!hooks && !links.length && !left.length) ok(`Nothing of the old installation in ${claudeDir}`);
+  if (left.length) console.log(`  ⚠ Left as they are, because install.sh did not create them:\n${left.map((name) => `      ${join(claudeDir, name)}`).join('\n')}`);
+  if (hooks && inUse) console.log(`  ⚠ ${hooks} hook(s) left in ${file}: they run from ${harness}, which stays`);
+  const skills = SKILLS.filter((name) => left.includes(join('skills', name)));
+  if (skills.length) console.log(`  ⚠ With the plugin installed, ${skills.map((name) => `/${name}`).join(', ')} would still run those and not the plugin's: ${skills.map((name) => `/devline:${name}`).join(', ')}`);
+  if (left.length || (hooks && inUse)) process.exitCode = NOT_FINISHED;
 }
 
 function guards(file, settings, choice) {

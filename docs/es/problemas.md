@@ -8,14 +8,14 @@
 |---|---|
 | No conoce `--marketplace`, o no encuentra el plugin | Actualiza Claude Code con `claude update`: hace falta la 2.1.275 o posterior |
 | «Node 22.13 or later is needed» | Instala o actualiza Node, y abre una sesión nueva de `claude` |
-| «each one runs twice» | Sigue puesta la instalación que hizo `install.sh`. [Quítala](../../README.es.md#si-lo-instalaste-clonando-el-repositorio) |
+| «each one runs twice» | Usabas el harness antes de que fuera un plugin, y esos hooks siguen puestos. [Cómo quitarlos](migrar.md) |
 | `devline: command not found` | Estás en tu propia terminal. Escríbelo dentro de `claude`, con `!` delante: `! devline trust quota` |
 
 ## Las skills no aparecen
 
 Escribe `/reload-plugins`, o cierra y abre `claude`. Si siguen sin salir, escribe `/plugin`, entra en **Installed** y comprueba que `devline` está y que está encendido.
 
-Si `/forge` abre otra cosa, tienes otro comando con ese nombre. Usa el completo: `/devline:forge`.
+Si `/forge` ejecuta otra cosa, tienes una skill tuya con ese nombre en `~/.claude/skills`, y la tuya va primero. El nombre completo ejecuta siempre la del plugin: `/devline:forge`. Con las otras tres pasa igual.
 
 ## No se usa un proveedor
 

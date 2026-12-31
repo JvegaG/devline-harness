@@ -25,8 +25,6 @@ Abre `claude` en cualquier carpeta y escribe:
 
 Si te pregunta, acepta el marketplace y elige «Install for you (user scope)». Está listo cuando dice `Installed devline. Plugin is now active`. Necesita Claude Code 2.1.275 o posterior; para actualizarlo, `claude update`.
 
-Si habías instalado el harness clonando el repositorio, [quita antes esa instalación](../../README.es.md#si-lo-instalaste-clonando-el-repositorio).
-
 ### Bloqueos opcionales
 
 El harness nunca mergea, pero eso es una instrucción. Si quieres que sea Claude Code quien se niegue, añade uno o varios grupos de reglas:
