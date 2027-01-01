@@ -35,31 +35,30 @@ El harness nunca mergea, pero eso es una instrucción. Si quieres que sea Claude
 | `secrets` | Abrir los archivos `.env` habituales, claves SSH y credenciales de AWS o GPG |
 | `discard` | Comandos que tiran trabajo sin guardar, como `git reset --hard` o `git clean` |
 
-Un plugin no puede traer estas reglas, así que se añaden con un script del repositorio. Es lo único para lo que necesitas clonarlo:
+Instalar el plugin no las añade: tú eliges. Pídelo con `/devline:setup guards merge,secrets`, o escríbelo tú dentro de `claude`:
 
-```bash
-git clone https://github.com/JvegaG/devline-harness ~/devline-harness
-bash ~/devline-harness/install.sh --guards                 # enseña las reglas, no cambia nada
-bash ~/devline-harness/install.sh --guards merge,secrets   # añade esos dos grupos
-bash ~/devline-harness/install.sh --remove-guards          # quita los que añadió
+```text
+! devline setup --guards                 # enseña las reglas, no cambia nada
+! devline setup --guards merge,secrets   # añade esos dos grupos
+! devline setup --remove-guards          # quita los que añadió
 ```
 
-Valen para todas las sesiones de Claude Code de tu máquina, no solo para el harness; por eso no se añade ninguno si no lo pides. Miran el texto del comando: un script que haga lo mismo se les escapa. [Qué no cubren, y cómo poner una barrera de verdad](limites.md).
+Se guardan en `~/.claude/settings.json`, y al lado queda una copia de cómo estaba. Funcionan al momento, también en la sesión que tengas abierta. Valen para todas las sesiones de Claude Code de tu máquina, no solo para el harness; por eso no se añade ninguno si no lo pides. Miran el texto del comando: un script que haga lo mismo se les escapa. [Qué no cubren, y cómo poner una barrera de verdad](limites.md).
 
 ## Comprobar que funciona
 
-En una sesión de `claude`, escribe esto. El `!` del principio lo ejecuta como un comando:
+En una sesión de `claude`, escribe `/devline:setup`. No cambia nada. Te dice si puedes empezar y cómo arreglar lo que falte:
 
-```text
-! devline trust quota
-```
+| Qué mira | Si falta |
+|---|---|
+| Node y git, y si git sabe tu nombre y tu correo | No puedes empezar: arréglalo antes |
+| `gh` y su sesión | Puedes trabajar, pero sin pull requests ni issues de GitHub |
+| `gitleaks` | El harness busca secretos por su cuenta, sin la segunda búsqueda |
+| Quién puede trabajar además de Claude | Claude escribe y revisa |
+| Los bloqueos opcionales | No hay ninguno puesto |
+| Comandos o skills tuyos que se llamen igual que los del harness | Solo sale si hay alguno. El tuyo va primero, y el del harness es `/devline:<nombre>` |
 
-Dice quién puede trabajar. En una máquina solo con Claude:
-
-```text
-gpt: Codex is not installed on this machine. To add it: /plugin marketplace add openai/codex-plugin-cc and then /plugin install codex@openai-codex
-Only Claude: Claude writes and reviews
-```
+El `!` al principio de una línea la ejecuta como un comando, sin Claude: `! devline setup` enseña lo mismo.
 
 Ahora mira qué entiende el harness de tu repositorio:
 
@@ -97,11 +96,13 @@ El comando `devline` solo existe dentro de Claude Code: en tu propia terminal no
 
 ## Desinstalar
 
-En tu terminal, fuera de `claude`:
+Si añadiste bloqueos, quítalos antes, dentro de `claude`: `! devline setup --remove-guards`. Sin el plugin ese comando ya no existe.
+
+Después, en tu terminal, fuera de `claude`:
 
 ```bash
 claude plugin uninstall devline@devline
 claude plugin marketplace remove devline
 ```
 
-Si añadiste bloqueos, quítalos también con `bash ~/devline-harness/install.sh --remove-guards`. Tus datos están en `~/.local/share/devline-harness/`: bórralos solo si no quieres tus mediciones. Los registros y archivos temporales están en `~/.cache/devline-harness/`, y los puedes borrar.
+Tus datos están en `~/.local/share/devline-harness/`: bórralos solo si no quieres tus mediciones. Los registros y archivos temporales están en `~/.cache/devline-harness/`, y los puedes borrar.

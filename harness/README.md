@@ -16,7 +16,8 @@ It works the same for any repo: web, API, mobile, desktop, CLI, library, infra, 
 - `bin/bite.mjs`: do the tests notice when the code breaks? It breaks new lines one at a time and runs them. It reads TS, JS, Python, Rust, Go, Java, Kotlin, C#, Ruby and PHP (not shell or SQL), and installs nothing. If it is cut halfway, the next run restores the file.
 - `bin/protect-tests.sh`: hook that freezes the acceptance tests during `/forge` and all the tests, in any language, during `/polish` (while `harness-polish.lock` exists).
 - `bin/stop-check.sh`: hook that does not let Claude finish a `/forge` whose code has not passed `devline trust checks`. After 3 times in a row it lets it stop and warns the user.
-- `bin/setup.mjs`: what `install.sh` uses to take out the old installation and, only if asked, to add the guards.
+- `bin/setup.mjs`: what `/devline:setup` runs. It checks the machine and, only if asked, adds or takes out the guards.
+- `bin/uninstall.mjs`: what `install.sh --uninstall` uses to take out the installation from before the plugin.
 - `../bin/devline`: the command the skills use. `devline trust …` runs `bin/trust.mjs …`, and the same with `profile`, `bite` and `agent`. The plugin puts it in the PATH of Claude Code's terminal.
 
 Rules that come from the owner's environment and not from the harness (apply them only if the repo or its AGENTS.md asks for them): moving the ticket to In Progress, where to document, branch and commit conventions, pnpm, ports.

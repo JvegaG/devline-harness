@@ -51,7 +51,7 @@ It does not run the tests: it compares the code you have now with the code that 
 
 ## If a hook fails
 
-It blocks nothing: it writes the error and lets the work continue. A broken safety net must not leave you unable to work. To see which ones you have, look for `hooks` in `~/.claude/settings.json`; to take them out, follow [Uninstall](getting-started.md#uninstall).
+It blocks nothing: it writes the error and lets the work continue. A broken safety net must not leave you unable to work. To see which ones you have, write `/hooks` in `claude`; to turn them off, turn off the plugin: `claude plugin disable devline@devline`.
 
 ## If you need a real barrier
 

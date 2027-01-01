@@ -51,7 +51,7 @@ No ejecuta las pruebas: compara el código que tienes ahora con el que las pasó
 
 ## Si un hook falla
 
-No bloquea nada: escribe el error y deja seguir. Una red de seguridad rota no debe dejarte sin trabajar. Para ver cuáles tienes, busca `hooks` en `~/.claude/settings.json`; para quitarlos, sigue [Desinstalar](primeros-pasos.md#desinstalar).
+No bloquea nada: escribe el error y deja seguir. Una red de seguridad rota no debe dejarte sin trabajar. Para ver cuáles tienes, escribe `/hooks` en `claude`; para apagarlos, apaga el plugin: `claude plugin disable devline@devline`.
 
 ## Si necesitas una barrera de verdad
 

@@ -81,7 +81,7 @@ It can ask you two things. If it says "Add marketplace?", press `y`. If it shows
 
 This is what you have now:
 
-- **Four commands** to ask for work: `/forge`, `/land`, `/polish` and `/calibrate`.
+- **Four commands** to ask for work: `/forge`, `/land`, `/polish` and `/calibrate`. And `/devline:setup`, which checks your machine.
 - **Two hooks.** One protects the tests you approved, and the other does not let Claude finish unchecked work. They only act while the harness is working.
 - **Six agents** that the commands start when they need them. You do not call them.
 
@@ -89,17 +89,34 @@ Installing it does not touch your repositories or your permissions.
 
 ### 3. Check that it works
 
-In that same session, write this. The `!` at the start tells Claude Code to run it as a command:
+In that same session, write:
 
 ```text
-! devline trust quota
+/devline:setup
 ```
 
-It says who can write and who can review. With only Claude, it ends like this, and that is enough to start:
+It looks at your machine, changes nothing, and Claude tells you what is missing and how to fix it. If you prefer to see it without Claude, write `! devline setup`:
 
 ```text
-Only Claude: Claude writes and reviews
+What it needs
+  ✓ Node 24.3.0
+  ✓ git 2.43.0
+
+Optional
+  ✓ gh 2.60.1, logged in
+  · gitleaks is not installed. …
+
+Who can work
+  gpt: Codex is not installed on this machine. …
+  Only Claude: Claude writes and reviews
+
+Optional guards
+  · none. To see what they do: devline setup --guards
+
+Ready. In your repository, write: /forge <what you need>
 ```
+
+`✓` is fine, `✗` has to be fixed before you start, `⚠` is worth a look and `·` is optional. With only Claude you can already work.
 
 If something fails, look in [Troubleshooting](docs/en/troubleshooting.md).
 
@@ -203,6 +220,8 @@ In your terminal, outside `claude`:
 Then open a new session of `claude`, or write `/reload-plugins` in the one you have open.
 
 To have it update by itself, write `/plugin` in `claude`, go to **Marketplaces**, choose `devline` and turn on auto-update.
+
+If you added the [optional guards](docs/en/getting-started.md#optional-guards), take them out **before** uninstalling, with `! devline setup --remove-guards` inside `claude`.
 
 Your measurements and settings are not in the plugin, so they stay when you update or uninstall it. To delete them too, delete `~/.local/share/devline-harness/`. The logs and temporary files are in `~/.cache/devline-harness/`, and you can delete that folder whenever nothing is running.
 

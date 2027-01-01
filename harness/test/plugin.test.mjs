@@ -14,7 +14,7 @@ const json = (...path) => JSON.parse(read(...path));
 const SKILLS = readdirSync(join(ROOT, 'skills'));
 const AGENTS = readdirSync(join(ROOT, 'agents')).map((file) => file.replace(/\.md$/, ''));
 const TEXTS = [...SKILLS.map((name) => `skills/${name}/SKILL.md`), ...AGENTS.map((name) => `agents/${name}.md`)];
-const TOOLS = ['trust', 'profile', 'bite', 'agent'];
+const TOOLS = ['setup', 'trust', 'profile', 'bite', 'agent'];
 afterEach(clean);
 
 const devline = (cli, args, options) => spawnSync(join(ROOT, 'bin', 'devline'), args, { env: cli.env, encoding: 'utf8', ...options });
@@ -101,7 +101,7 @@ test('devline: works through a link, and says what there is when the command is 
   symlinkSync(join(ROOT, 'bin', 'devline'), link);
   assert.match(spawnSync(link, ['trust'], { env: cli.env, encoding: 'utf8' }).stdout, /^usage: devline trust/);
   assert.equal(devline(cli, ['--help']).status, 0);
-  for (const args of [[], ['nope'], ['../setup']]) {
+  for (const args of [[], ['nope'], ['../trust'], ['uninstall']]) {
     const { status, stderr } = devline(cli, args);
     assert.equal(status, 1);
     assert.match(stderr, /usage: devline/);
