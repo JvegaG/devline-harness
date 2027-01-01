@@ -10,12 +10,14 @@ usage() {
   cat <<'TEXT'
 usage: devline <command> [arguments]
 
+  setup     whether this machine has what it needs, and the optional guards
   profile   what the harness understands of a repository
   trust     the state of the work, the reviews and the measurements
   bite      breaks new lines to see whether the tests notice
   agent     gives a task to an external provider
 
-Each one explains its arguments when called without them, except profile, which reads the current folder.
+Each one explains its arguments when called without them, except setup, which checks the machine, and profile, which
+reads the current folder.
 TEXT
 }
 
@@ -23,7 +25,7 @@ command="${1-}"
 [ $# -eq 0 ] || shift
 case "$command" in
   agent) exec bash "$bin/agent.sh" "$@" ;;
-  trust | bite | profile) ;;
+  setup | trust | bite | profile) ;;
   -h | --help) usage; exit 0 ;;
   *) [ -z "$command" ] || echo "devline: there is no command '$command'" >&2; usage >&2; exit 1 ;;
 esac

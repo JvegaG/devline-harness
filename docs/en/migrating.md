@@ -43,4 +43,4 @@ If it ends with "NOT finished", it found something it did not create. It tells y
 
 If those folders had measurements or settings inside, the plugin does not read them: it uses `~/.local/share/devline-harness/`.
 
-While the two are together, `/forge` runs the skill in `~/.claude/skills`, and `/devline:forge` runs the plugin's. The same happens with `/land`, `/polish` and `/calibrate`.
+While the two are together, `/forge` runs the skill in `~/.claude/skills`, and `/devline:forge` runs the plugin's. The same happens with `/land`, `/polish` and `/calibrate`. `/devline:setup` tells you what is still there, and deletes nothing.

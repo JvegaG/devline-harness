@@ -10,9 +10,9 @@ import { loadForgeState, resumePlan } from '../lib/forge-state.mjs';
 import { measureSize, parseNumstat } from '../lib/gate.mjs';
 import { currentDelivery, deliveryText } from '../lib/delivery.mjs';
 import { POLICY, append, readEvents } from '../lib/ledger.mjs';
-import { PROVIDERS, providerOf } from '../lib/providers.mjs';
-import { externalProviders, isOff } from '../lib/provider-choice.mjs';
-import { providerStatus, quotaClear } from '../lib/quota.mjs';
+import { providerOf } from '../lib/providers.mjs';
+import { externalProviders, providersReport } from '../lib/provider-choice.mjs';
+import { quotaClear } from '../lib/quota.mjs';
 import { baseRef } from '../lib/refs.mjs';
 import { findReuse } from '../lib/reuse.mjs';
 import { changedAcceptance, currentBranch, currentSession, readJson, registerRun, runLocation, saveRun } from '../lib/run-record.mjs';
@@ -140,11 +140,8 @@ export const forgeCommands = {
       chosen.forEach(quotaClear);
       return console.log(`quota: state cleared (${chosen.map(({ name }) => name).join(', ')})`);
     }
-    const rows = external.map((provider) => ({ provider, status: providerStatus(provider) }));
-    for (const { provider, status } of rows) console.log(`${provider.id}: ${status.reason ?? 'available'}${provider.experimental ? ' (experimental)' : ''}`);
-    for (const { id } of PROVIDERS.filter((provider) => isOff(provider) && provider.installed())) console.log(`${id}: experimental, off (to use it, add it to providers.order in policy.json)`);
-    const ready = rows.filter(({ status }) => status.available).map(({ provider }) => provider.id);
-    console.log(ready.length ? `Writes first: ${ready[0]}. Then: ${[...ready.slice(1), 'claude'].join(', ')}` : 'Only Claude: Claude writes and reviews');
+    const { lines, ready } = providersReport();
+    lines.forEach((line) => console.log(line));
     if (!ready.length) process.exitCode = 4;
   },
 

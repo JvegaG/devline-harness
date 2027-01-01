@@ -3,6 +3,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { fail } from './args.mjs';
 import { runCommand } from './exec.mjs';
+import { jsonProblem } from './json-problem.mjs';
 import { CACHE_DIR } from './paths.mjs';
 import { snapshot } from './snapshot.mjs';
 
@@ -12,7 +13,7 @@ export const gitPaths = (output) => output.split('\0').filter(Boolean);
 export function readJson(file, fallback = null) {
   try { return JSON.parse(readFileSync(file, 'utf8')); } catch (error) {
     if (error.code === 'ENOENT') return fallback;
-    throw new Error(`Cannot read ${file}: ${error.message.split('\n')[0]}`);
+    throw new Error(`Cannot read ${file}: ${jsonProblem(error)}`);
   }
 }
 

@@ -43,4 +43,4 @@ Si termina con «NOT finished», encontró algo que no creó él. Te dice qué e
 
 Si esas carpetas tenían dentro mediciones o ajustes, el plugin no los lee: usa `~/.local/share/devline-harness/`.
 
-Mientras estén los dos, `/forge` ejecuta la skill de `~/.claude/skills` y `/devline:forge` ejecuta la del plugin. Con `/land`, `/polish` y `/calibrate` pasa igual.
+Mientras estén los dos, `/forge` ejecuta la skill de `~/.claude/skills` y `/devline:forge` ejecuta la del plugin. Con `/land`, `/polish` y `/calibrate` pasa igual. `/devline:setup` te dice qué queda, y no borra nada.

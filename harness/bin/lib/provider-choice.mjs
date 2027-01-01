@@ -21,4 +21,16 @@ export function externalProviders(settings = POLICY.providers) {
   return PROVIDERS.filter((provider) => !provider.required && !exclude.includes(provider.id) && !isOff(provider, settings)).sort((a, b) => place(a) - place(b));
 }
 
+/** Who can work now, as `devline trust quota` and `devline setup` tell it. */
+export function providersReport() {
+  const rows = externalProviders().map((provider) => ({ provider, status: providerStatus(provider) }));
+  const ready = rows.filter(({ status }) => status.available).map(({ provider }) => provider.id);
+  const lines = [
+    ...rows.map(({ provider, status }) => `${provider.id}: ${status.reason ?? 'available'}${provider.experimental ? ' (experimental)' : ''}`),
+    ...PROVIDERS.filter((provider) => isOff(provider) && provider.installed()).map(({ id }) => `${id}: experimental, off (to use it, add it to providers.order in policy.json)`),
+    ready.length ? `Writes first: ${ready[0]}. Then: ${[...ready.slice(1), 'claude'].join(', ')}` : 'Only Claude: Claude writes and reviews',
+  ];
+  return { lines, ready };
+}
+
 export const availableProviders = (now = Date.now()) => externalProviders().filter((provider) => providerStatus(provider, now).available);

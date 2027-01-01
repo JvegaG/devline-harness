@@ -270,6 +270,20 @@ test('user data: a malformed policy.json is reported with its file and field, wi
   }
 });
 
+test('user data: what is not valid JSON is named without showing a piece of it, because it can be a key', () => {
+  const broken = '{"env":{"TOKEN": SECRETO-abc123xyz}}';
+  const report = join(newDir(), 'report.json');
+  writeFileSync(report, broken);
+  const results = [cli.trust('record', '--pr', '1', '--dir', repo.dir, '--agent', 'reviewer-gpt', '--repo', 'r', '--lang', 'ts', '--model', 'gpt-6.2-astra', '--sha', repo.sha(), '--report', report)];
+  policyAfter(broken);
+  results.push(cli.trust('quota'));
+  for (const [index, { status, stdout, stderr }] of results.entries()) {
+    assert.equal(status, 1);
+    assert.match(stderr, [/report\.json: not valid JSON/, /broken policy: .*policy\.json \(not valid JSON\)/][index]);
+    assert.doesNotMatch(stdout + stderr, /SECRET|TOKEN/);
+  }
+});
+
 test("HARNESS_POLICY: checked just like the user's", () => {
   cli.env.HARNESS_POLICY = cli.file('other.json', { alwaysHuman: ['a', 7] });
   assert.match(cli.trust('quota').stderr, /other\.json.*"alwaysHuman\[1\]" must be string/);
