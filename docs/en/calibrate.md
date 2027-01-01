@@ -33,9 +33,9 @@ Once a week, for about five minutes. It says nothing useful in the first days: i
 ## Example
 
 ```text
-/calibrate sweep shop
+/calibrate sweep ~/code/shop
 /calibrate label
-/calibrate seed shop
+/calibrate seed ~/code/shop
 /calibrate report
 ```
 

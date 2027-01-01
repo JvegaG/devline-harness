@@ -37,6 +37,11 @@ test('the plugin and its marketplace have the same name, and only the plugin say
   assert.deepEqual(plugins.map((entry) => [entry.name, entry.source, entry.version]), [['devline', './', undefined]]);
 });
 
+test('the changelog starts with the version people receive', () => {
+  const [latest] = [...read('CHANGELOG.md').matchAll(/^## (\S+) \(/gm)].map(([, version]) => version);
+  assert.equal(latest, json('.claude-plugin', 'plugin.json').version);
+});
+
 test('every skill and agent keeps its name: it is what makes /forge work without the prefix', () => {
   for (const name of SKILLS) assert.equal(frontmatterName(`skills/${name}/SKILL.md`), name);
   for (const name of AGENTS) assert.equal(frontmatterName(`agents/${name}.md`), name);

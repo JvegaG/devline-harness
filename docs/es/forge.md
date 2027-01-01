@@ -89,7 +89,7 @@ El segundo hook solo actúa en la sesión que lleva ese `/forge`. También deja 
 
 ## Qué te pedirá
 
-- Aprobar el plan. Antes no se escribe ni se ejecuta nada. Con un ticket, su tarjeta puede pasar antes a «In progress».
+- Aprobar el plan. Antes no se escribe código, y solo ejecuta comandos para mirar tu repositorio. Con un ticket, su tarjeta puede pasar antes a «In progress».
 - Aceptar las reglas que traiga el repositorio, si las hay.
 - Permiso para instalar dependencias o levantar servicios.
 - Una decisión, si se acaban las 4 vueltas o dos reglas se contradicen.
@@ -125,5 +125,7 @@ Si se acaba la cuota de Claude o cierras la sesión, el estado queda guardado en
 ```text
 /forge --resume forge-shop-212
 ```
+
+`forge-shop-212` es el nombre de ese trabajo, el *run*. `/forge` lo elige con el repositorio y el ticket o la petición. Para encontrarlo, mira el archivo en `.harness-out/` y quítale el primer `forge-` y el `.json`: `forge-forge-shop-212.json` es el run `forge-shop-212`.
 
 Dice qué está hecho, qué confirmó su autor mientras tanto y qué falta. No vuelve a planificar.

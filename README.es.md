@@ -184,7 +184,7 @@ flowchart TD
   E --> F["El veredicto dice que<br/>son de la misma familia"]
 ```
 
-Si otro proveedor se queda sin cuota, el trabajo sigue. Si es Claude, se para, porque es quien dirige: lo hecho queda guardado, y sigues después con `/forge --resume`.
+Si otro proveedor se queda sin cuota, el trabajo sigue. Si es Claude, se para, porque es quien dirige: lo hecho queda guardado, y sigues después con [`/forge --resume <run>`](docs/es/forge.md#cómo-retomarla).
 
 ```mermaid
 flowchart TD
@@ -243,4 +243,4 @@ Tus mediciones y ajustes no están en el plugin, así que se quedan cuando lo ac
 | | | [Evals](docs/es/evals.md) |
 | | | [Fuentes](docs/es/fuentes.md) |
 
-Las ideas y los fallos son bienvenidos en [issues](https://github.com/JvegaG/devline-harness/issues). Para cambiar el código, lee [CONTRIBUTING.md](CONTRIBUTING.md) (en inglés). Licencia: [MIT](LICENSE).
+Las ideas y los fallos son bienvenidos en [issues](https://github.com/JvegaG/devline-harness/issues). Qué cambia en cada versión está en el [registro de cambios](CHANGELOG.md), y para cambiar el código, lee [CONTRIBUTING.md](CONTRIBUTING.md) (los dos en inglés). Licencia: [MIT](LICENSE).

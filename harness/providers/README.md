@@ -21,11 +21,32 @@ One file per provider. The harness loads the ones in this folder and those the u
 
 ## Adding another one
 
-1. Copy `gemini.mjs` (takes the order through standard input) or `grok.mjs` (only takes an argument) with the new `id`.
+1. Save this in `~/.local/share/devline-harness/providers/mycli.mjs`, with your own `id` and program. It needs nothing else. Do not copy the files of this folder there: they load others that are only here, and a provider that does not load stops every command.
+
+   ```js
+   import { spawnSync } from 'node:child_process';
+
+   export default {
+     id: 'mycli',
+     name: 'My CLI',
+     tool: 'My CLI',
+     rank: 9,
+     experimental: true,
+     modelPattern: /^mymodel-\d[\w.-]*$/,
+     models: { write: 'mymodel-1', review: 'mymodel-1', read: 'mymodel-1' },
+     readOnly: false,
+     install: 'https://example.com/install',
+     installed: () => spawnSync('mycli', ['--version']).status === 0,
+     // The order arrives through standard input. If your program only takes an argument, look at grok.mjs.
+     command: ({ model, requestFile }) => ({ cmd: 'mycli', args: ['--model', model], stdin: requestFile }),
+     quotaError: /^.*(?:rate limit exceeded|quota exceeded).*$/im,
+   };
+   ```
+
 2. Fill in the fields from its official documentation and leave the link in the comment. What is not documented is not assumed: `readOnly: false` and `experimental: true`.
-3. Add it to `providers.order` in your `policy.json` and check that it appears in `devline trust quota`. Then give it something small in a test repo: `devline agent <id> trial <folder> write low <order.md>`. It has to exit with 0 and leave its report.
+3. Add it to `providers.order` in your `policy.json` and check that it appears in `! devline trust quota`, written in `claude`. Then give it something small in a test repo: `! devline agent <id> trial <folder> write low <order.md>`. It has to exit with 0 and leave its report.
 4. Repeat with `review` and, if you can, with the quota used up: the exact line of the message is what changes most from one program to another.
-5. Add its case to `harness/test/providers.test.mjs` with a fake program, like those of Gemini and Grok.
+5. To bring it to this repository, put it in this folder and add its case to `harness/test/providers.test.mjs` with a fake program, like those of Gemini and Grok.
 
 ## Experimental
 

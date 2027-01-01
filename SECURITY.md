@@ -10,6 +10,7 @@ Only the latest version receives fixes.
 
 - Claude Code and the agent CLIs you have installed, with your own accounts and permissions.
 - The checks of the repository you point it at (tests, linters, builds). Running a repository's tests runs its code: do it only with repositories you trust, or inside a container or virtual machine.
+- Two hooks of the plugin, in every session of Claude Code. They only act while the harness is working in that repository, and they use no network.
 - `git` and `gh`, with your session. The harness never approves or merges a pull request.
 
 ## Repositories you did not write

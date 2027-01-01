@@ -2,7 +2,7 @@
 
 [Español](../es/evolucion.md) · [Back to the README](../../README.md)
 
-This harness was used in private for a month before being published. The version numbers of that time are kept here to tell what changed and why. Version 3.4 is the first public one, published as `v1.0.0`.
+This harness was used in private for a month before being published. The version numbers of that time are kept here to tell what changed and why. Version 3.6 is the first public one. From there on, each version is in the [changelog](../../CHANGELOG.md).
 
 ## At a glance
 
@@ -18,20 +18,22 @@ timeline
   section For anyone
     28 Dec : v3.3, any request and any provider
     30 Dec : v3.4, a program checks what matters
+    31 Dec : v3.5, one command installs it : v3.6, it says what is missing
 ```
 
-| | v1 | v2 | v3 | v3.1 | v3.2 | v3.3 | v3.4 |
-|---|---|---|---|---|---|---|---|
-| Date (2026) | 27 Nov | 6 Dec | 11 Dec | 22 Dec | 22 Dec | 28 Dec | 30 Dec |
-| Review while building | every block | every block | only if something fails | same | same | same | same |
-| Comments of taste | no limit | same | same | same | same | same | 5 at most, without another review |
-| Reviewers in `/land` | 2 | 2 | 1, or 2 if needed | same | same, also without GPT | same | same |
-| When GPT is done | the process ends | same | same | same | it confirms it and it is checked | same, for any provider | same |
-| Precision comes from | Claude's labels | yours and automatic | same | same | only what you judge | same | same |
-| Security | sensitive paths | same | same | more failure paths | ten areas, always | also secrets written in a merge | also optional guards |
-| Ticket | expected | expected | expected | expected | expected | optional | optional |
-| Acceptance tests | with the code | same | same | same | same | same | before the code, and frozen |
-| "Finished" is checked by | Claude | Claude | Claude | Claude | Claude | Claude | a program |
+| | v1 | v2 | v3 | v3.1 | v3.2 | v3.3 | v3.4 | v3.5 and v3.6 |
+|---|---|---|---|---|---|---|---|---|
+| Date (2026) | 27 Nov | 6 Dec | 11 Dec | 22 Dec | 22 Dec | 28 Dec | 30 Dec | 31 Dec |
+| Review while building | every block | every block | only if something fails | same | same | same | same | same |
+| Comments of taste | no limit | same | same | same | same | same | 5 at most, without another review | same |
+| Reviewers in `/land` | 2 | 2 | 1, or 2 if needed | same | same, also without GPT | same | same | same |
+| When GPT is done | the process ends | same | same | same | it confirms it and it is checked | same, for any provider | same | same |
+| Precision comes from | Claude's labels | yours and automatic | same | same | only what you judge | same | same | same |
+| Security | sensitive paths | same | same | more failure paths | ten areas, always | also secrets written in a merge | also optional guards | same |
+| Ticket | expected | expected | expected | expected | expected | optional | optional | same |
+| Acceptance tests | with the code | same | same | same | same | same | before the code, and frozen | same |
+| "Finished" is checked by | Claude | Claude | Claude | Claude | Claude | Claude | a program | same |
+| Installing it | cloning and a script | same | same | same | same | same | same | one command in Claude Code |
 
 ## v1: working with a method
 
@@ -74,6 +76,12 @@ timeline
 **Problem.** Three promises were only instructions: not changing the tests to make them pass, not saying "finished" without checking, and never merging. An instruction can be forgotten in a long session.
 **Change.** The acceptance tests are written before the code, have to fail and are frozen. A hook does not let Claude finish while the current code has not passed the checks. Whoever wants to can also make Claude Code refuse to merge, open secrets or discard work. The review gets facts and not opinions, limits the comments of taste, tells apart the failures that were already there and reads the repository's `REVIEW.md` from its main branch.
 **Result.** Checked with real sessions and with tests of its own. Whether it reduces the bugs that get through is not measured yet.
+
+## v3.5 and v3.6: installing it is not a job
+
+**Problem.** To use it you had to clone the repository and run a script that wrote in your Claude Code folder. Updating was done by hand, and taking it out too. And if something was missing, such as your name in git, you found out when the work stopped halfway.
+**Change.** It is a Claude Code plugin: one command installs it, and others update it and take it out. `/devline:setup` looks at the machine, says what is missing and warns if something of yours has the same name. It changes nothing on its own.
+**Result.** Checked with real sessions in empty user folders: installing it, a first request, updating and uninstalling. Not checked yet by someone new to it, nor on macOS.
 
 ## What is left
 

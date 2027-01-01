@@ -11,7 +11,7 @@
 | git | Branches, and knowing whether the code changed |
 | `gh`, logged in (optional) | Pull requests and tickets on GitHub |
 | `gitleaks` (optional) | A second look for secrets before publishing |
-| Codex and its Claude Code plugin (optional) | So that GPT can write and review |
+| Codex and its Claude Code plugin (optional) | So that GPT can write and review. [How to add it](providers.md#add-gpt) |
 
 ## Install
 
@@ -49,7 +49,8 @@ In a session of `claude`, write `/devline:setup`. It changes nothing. It tells y
 
 | It looks at | If it is missing |
 |---|---|
-| Node and git, and whether git knows your name and email | You cannot start: fix it first |
+| Node and git | You cannot start: fix it first |
+| Whether git knows your name and email | Git refuses to commit. It is a `✗` inside a repository and a `⚠` outside one, because you may have it set in each repository |
 | `gh` and its session | You can work, but without pull requests or issues on GitHub |
 | `gitleaks` | The harness looks for secrets on its own, without the second look |
 | Who can work besides Claude | Claude writes and reviews |

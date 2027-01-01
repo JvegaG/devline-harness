@@ -20,5 +20,5 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Operating system, Node version, Claude Code version and other agent CLIs installed.
+      description: Operating system, version of the plugin (`claude plugin list`), Node version, Claude Code version and other agent CLIs installed.
     validations: { required: true }
