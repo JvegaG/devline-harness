@@ -70,11 +70,11 @@ function checkGuards() {
 }
 
 /** Says nothing unless there is a clash: whoever is new has nothing to look at here. */
-function reportClashes({ commands, hooks, unread, old }) {
+function reportClashes({ commands, hooks, unread, folder, old }) {
   if (!commands.length && !hooks.length && !unread.length) return;
   console.log('\nTo look at');
   for (const { name, path } of commands) warn(`/${name} runs yours and not the plugin's: ${path}\n      The plugin's is always /devline:${name}. To use the short one, rename or move yours`);
-  for (const { path, commands: found } of hooks) warn(`${path} also runs the hooks of the harness from before the plugin. Take them out of that file by hand:\n${found.map((command) => `      ${command}`).join('\n')}`);
+  for (const { path, commands: found } of hooks) warn(`${path} also runs the hooks of the harness from before the plugin. ${folder ? `They protect that installation: first take out ${folder}, and then` : 'Take out of that file, by hand,'} these hooks:\n${found.map((command) => `      ${command}`).join('\n')}`);
   for (const message of unread) warn(message);
   if (old) console.log(`    These come from before the plugin. Step by step: ${GUIDE}`);
   console.log('    Nothing was changed.');
@@ -104,11 +104,13 @@ function add(choice) {
 }
 
 function remove() {
-  const done = removeGuards().filter(({ removed }) => removed.length);
+  const { done: all, failed } = removeGuards();
+  const done = all.filter(({ removed }) => removed.length);
   for (const { file, removed } of done) {
     removed.forEach((rule) => ok(`Removed ${rule}`));
     console.log(`From ${file}`);
   }
+  if (failed.length) fail(`some guards are still there. Fix this and run it again:\n${failed.map((message) => `  ${message}`).join('\n')}`);
   if (!done.length) console.log('There are no guards added by the harness');
 }
 

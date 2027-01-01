@@ -30,5 +30,6 @@ export function findClashes(cwd = process.cwd()) {
       if (found.length) hooks.push({ path, commands: found });
     } catch (error) { unread.push(error.message); }
   }
-  return { commands, hooks, unread, old: hooks.length > 0 || existsSync(join(claudeDir(), 'harness')) };
+  const folder = [join(claudeDir(), 'harness')].find(existsSync);
+  return { commands, hooks, unread, folder, old: hooks.length > 0 || Boolean(folder) };
 }

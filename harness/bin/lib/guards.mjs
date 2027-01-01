@@ -25,7 +25,14 @@ function open(path) {
   const { file, settings } = readSettings(path);
   const deny = settings.permissions?.deny ?? [];
   if (!Array.isArray(deny)) fail(`permissions.deny must be a list: ${file}`);
-  const save = (rules) => { (settings.permissions ??= {}).deny = rules; saveSettings(file, settings); };
+  const save = (rules) => {
+    if (rules.length) (settings.permissions ??= {}).deny = rules;
+    else {
+      delete settings.permissions.deny;
+      if (!Object.keys(settings.permissions).length) delete settings.permissions;
+    }
+    saveSettings(file, settings);
+  };
   return { file, deny, save };
 }
 
@@ -39,21 +46,26 @@ export function addGuards(path, choice) {
   const added = [...new Set(groups.flatMap((group) => GROUPS[group]))].filter((rule) => !deny.includes(rule));
   if (added.length) {
     const files = history();
-    save([...deny, ...added]);
+    // Noted first: a rule in the settings that nobody noted could not be taken out later.
     remember({ ...files, [file]: [...new Set([...(files[file] ?? []), ...added])] });
+    try { save([...deny, ...added]); } catch (error) { remember(files); throw error; }
   }
   return { file, added };
 }
 
-/** In every file they were added to: the folder of the settings can have changed since then. */
+/** In every file they were added to: the folder of the settings can have changed since then. One that fails stays noted, to try again. */
 export function removeGuards() {
   const files = history();
-  const opened = Object.entries(files).map(([path, owned]) => ({ owned, ...open(path) }));
-  const done = opened.map(({ file, deny, owned, save }) => {
-    const removed = deny.filter((rule) => owned.includes(rule));
-    if (removed.length) save(deny.filter((rule) => !owned.includes(rule)));
-    return { file, removed };
-  });
-  if (opened.length) remember({});
-  return done;
+  const done = [];
+  const failed = [];
+  for (const [path, owned] of Object.entries(files)) {
+    try {
+      const { file, deny, save } = open(path);
+      const removed = deny.filter((rule) => owned.includes(rule));
+      if (removed.length) save(deny.filter((rule) => !owned.includes(rule)));
+      done.push({ path, file, removed });
+    } catch (error) { failed.push(error.message); }
+  }
+  if (done.length) remember(Object.fromEntries(Object.entries(files).filter(([path]) => !done.some((one) => one.path === path))));
+  return { done, failed };
 }

@@ -6,6 +6,7 @@ import { deferralStatus, deferrals, findingsById, fixedInOwnPr, inheritedBy, par
 import { POLICY, append, readEvents, samePr, stableFraction, withLedger } from '../lib/ledger.mjs';
 import { isCommitHash } from '../lib/pull-request.mjs';
 import { runCommand } from '../lib/exec.mjs';
+import { jsonProblem } from '../lib/json-problem.mjs';
 import { checkPreExisting, preExistingRow } from '../lib/pre-existing.mjs';
 import { reportProblems, withCurrentAreas } from '../lib/review-report.mjs';
 import { repoIdentity } from '../lib/repo-identity.mjs';
@@ -56,7 +57,7 @@ function candidateSha({ repo, pr, sha }) {
 
 function readReport(path) {
   let report;
-  try { report = withCurrentAreas(JSON.parse(readFileSync(path, 'utf8'))); } catch (error) { fail(`cannot read the report ${path}: ${error.message}`); }
+  try { report = withCurrentAreas(JSON.parse(readFileSync(path, 'utf8'))); } catch (error) { fail(`cannot read the report ${path}: ${jsonProblem(error)}`); }
   const problems = reportProblems(report);
   if (problems.length) fail(`incomplete report, nothing is recorded:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
   return report;

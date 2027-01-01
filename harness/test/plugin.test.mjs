@@ -110,7 +110,7 @@ test('devline: works through a link, and says what there is when the command is 
 });
 
 test('devline: without Node, or with an old one, it says which is needed', () => {
-  for (const [version, found] of [[null, /there is none/], ['v22.12.0', /v22\.12\.0/]]) {
+  for (const [version, found] of [[null, /and none was found/], ['v22.12.0', /v22\.12\.0/]]) {
     const cli = createCli();
     onlyNode(cli, version);
     for (const tool of TOOLS) {

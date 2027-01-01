@@ -102,7 +102,7 @@ test('setup: a skill or command of the user with the same name runs instead of o
 test('setup: an empty folder, other names or hooks of the user are not a clash', () => {
   mkdirSync(join(cli.home, '.claude', 'skills', 'forge'), { recursive: true });
   put(join(cli.home, '.claude', 'agents', 'reviewer.md'), 'mine');
-  put(settings, { ...OWN, hooks: { Stop: [{ hooks: [{ type: 'command', command: 'bash ~/mine/stop-check.sh' }] }, null, { hooks: 'x' }] } });
+  put(settings, { ...OWN, hooks: { Stop: [{ hooks: ['bash ~/mine/stop-check.sh', 'bash ~/test-harness/my/stop-check.sh', 'bash ~/test-harness/bin/stop-check.sh'].map((command) => ({ type: 'command', command })) }, null, { hooks: 'x' }] } });
   assert.doesNotMatch(ok(devline()), EARLIER);
 });
 
@@ -127,12 +127,14 @@ test('setup: the installation with links and the one with real folders both clas
     const stdout = ok(devline());
     assert.equal(stdout.match(/⚠ \/\w+ runs yours/g)?.length, 4);
     assert.match(stdout, /docs\/en\/migrating\.md/);
+    if (existsSync(settings)) assert.ok(stdout.includes(`first take out ${join(cli.home, '.claude', 'harness')}, and then these hooks`), stdout);
     assert.deepEqual(state(), before);
   };
   check();
   rmSync(join(cli.home, '.claude'), { recursive: true });
   for (const name of ['forge', 'land', 'polish', 'calibrate']) put(join(skills, name, 'SKILL.md'), 'old');
   mkdirSync(join(cli.home, '.claude', 'harness'));
+  put(settings, OLD_HOOK);
   check();
 });
 
@@ -148,7 +150,7 @@ test('setup: reads the folder Claude Code is told to use', () => {
   const elsewhere = join(cli.env.CLAUDE_CONFIG_DIR, 'settings.json');
   delete cli.env.CLAUDE_CONFIG_DIR;
   ok(devline(['--remove-guards']));
-  assert.deepEqual(JSON.parse(readFileSync(elsewhere, 'utf8')).permissions.deny, []);
+  assert.deepEqual(JSON.parse(readFileSync(elsewhere, 'utf8')), {});
 });
 
 test('setup: settings that cannot be read are named, never overwritten', () => {
@@ -165,6 +167,20 @@ test('setup: settings that cannot be read are named, never overwritten', () => {
   assert.equal(devline(['--guards', 'merge']).status, 1);
   assert.ok(lstatSync(settings).isSymbolicLink());
   assert.equal(existsSync(settings), false);
+});
+
+test('setup: a broken settings.json never shows a piece of itself, because it can be a key', () => {
+  const key = '{"env":{"TOKEN": SECRETO-abc123xyz}}';
+  put(settings, key);
+  put(join(repo.dir, '.claude', 'settings.local.json'), key);
+  put(join(cli.home, '.local', 'share', 'devline-harness', 'guards.json'), { [settings]: MERGE });
+  const results = [[], ['--guards', 'merge'], ['--remove-guards']].map((args) => devline(args));
+  results.push(spawnSync('bash', [join(BIN, '..', '..', 'install.sh'), '--uninstall'], { env: cli.env, encoding: 'utf8' }));
+  for (const { stdout, stderr } of results) {
+    assert.match(stdout + stderr, /settings\.json: not valid JSON/);
+    assert.doesNotMatch(stdout + stderr, /SECRET|TOKEN/);
+  }
+  assert.equal(text(), key);
 });
 
 test('setup: options that do not exist or do not go together change nothing', () => {
@@ -216,6 +232,40 @@ test('guards --remove-guards: takes away only what it added, also across several
   ok(devline(['--remove-guards']));
   assert.deepEqual(saved(), OWN);
   assert.match(ok(devline(['--remove-guards'])), /There are no guards added by the harness/);
+});
+
+test('guards: if they cannot be noted they are not added, and if they cannot be added they are not noted', () => {
+  put(settings, OWN);
+  const original = text();
+  const notes = join(cli.home, '.local', 'share', 'devline-harness', 'guards.json');
+  // A folder where the file goes fails for everyone, also for root.
+  mkdirSync(`${notes}/x`, { recursive: true });
+  assert.equal(devline(['--guards', 'merge']).status, 1);
+  assert.equal(text(), original);
+  rmSync(notes, { recursive: true });
+  const config = newDir();
+  cli.env.CLAUDE_CONFIG_DIR = join(config, 'a-file', 'folder');
+  writeFileSync(join(config, 'a-file'), '');
+  assert.equal(devline(['--guards', 'merge']).status, 1);
+  delete cli.env.CLAUDE_CONFIG_DIR;
+  assert.match(ok(devline(['--remove-guards'])), /There are no guards/);
+});
+
+test('guards --remove-guards: a broken file does not keep the others, and stays noted until it can be done', () => {
+  ok(devline(['--guards', 'merge']));
+  cli.env.CLAUDE_CONFIG_DIR = newDir();
+  ok(devline(['--guards', 'merge']));
+  const other = join(cli.env.CLAUDE_CONFIG_DIR, 'settings.json');
+  const good = readFileSync(other, 'utf8');
+  writeFileSync(other, '{ broken');
+  const { status, stdout, stderr } = devline(['--remove-guards']);
+  assert.equal(status, 1);
+  assert.ok(stdout.includes(`From ${settings}`), stdout);
+  assert.ok(stderr.includes(other), stderr);
+  assert.deepEqual(saved(), {});
+  writeFileSync(other, good);
+  ok(devline(['--remove-guards']));
+  assert.deepEqual(JSON.parse(readFileSync(other, 'utf8')), {});
 });
 
 test('guards --remove-guards: also takes out the ones install.sh added in earlier versions', () => {

@@ -6,5 +6,5 @@ export const OLD_HOOKS = ['protect-tests', 'stop-check'].map((name) => `bash ~/.
 export function harnessHooks(settings) {
   const groups = Object.values(settings?.hooks ?? {}).flat();
   const commands = groups.flatMap((group) => group?.hooks ?? []).map((hook) => String(hook?.command ?? ''));
-  return commands.filter((command) => /harness.*\b(?:protect-tests|stop-check)\.sh/.test(command));
+  return commands.filter((command) => /(?:^|[\s/"'])harness\/bin\/(?:protect-tests|stop-check)\.sh/.test(command));
 }

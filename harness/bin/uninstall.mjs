@@ -69,7 +69,7 @@ function uninstall(file, settings, path) {
   if (!hooks && !links.length && !left.length && !handWritten.length) ok(`Nothing of the old installation in ${claudeDir}`);
   if (left.length) console.log(`  ⚠ Left as they are, because install.sh did not create them:\n${left.map((name) => `      ${join(claudeDir, name)}`).join('\n')}`);
   if (hooks && inUse) console.log(`  ⚠ ${hooks} hook(s) left in ${file}: they run from ${harness}, which stays`);
-  if (handWritten.length) console.log(`  ⚠ Hook(s) left in ${file}, because install.sh did not write them like this. They run the harness from before the plugin, so take them out by hand:\n${handWritten.map((command) => `      ${command}`).join('\n')}`);
+  if (handWritten.length) console.log(`  ⚠ Hook(s) left in ${file}, because install.sh did not write them like this. They run the harness from before the plugin. ${inUse ? `First take out ${harness}, which they protect, and then these, by hand` : 'Take them out by hand'}:\n${handWritten.map((command) => `      ${command}`).join('\n')}`);
   const skills = SKILLS.filter((name) => left.includes(join('skills', name)));
   if (skills.length) console.log(`  ⚠ With the plugin installed, ${skills.map((name) => `/${name}`).join(', ')} would still run those and not the plugin's: ${skills.map((name) => `/devline:${name}`).join(', ')}`);
   if (left.length || handWritten.length || (hooks && inUse)) process.exitCode = NOT_FINISHED;

@@ -21,6 +21,8 @@ require_node() {
   node_works && return
   load_nvm
   node_works && return
-  echo "devline: Node 22.13 or later is needed, and $(node -v 2>/dev/null || echo 'there is none') was found. Install it from https://nodejs.org" >&2
+  local found
+  found=$(node -v 2>/dev/null) || found=none
+  echo "devline: Node 22.13 or later is needed, and $found was found. Install it from https://nodejs.org" >&2
   return 1
 }

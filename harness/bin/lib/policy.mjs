@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { jsonProblem } from './json-problem.mjs';
 import { deepMerge } from './merge.mjs';
 import { DATA_DIR, HARNESS_DIR } from './paths.mjs';
 
@@ -20,7 +21,7 @@ function problemsOf(base, own, path = '') {
 }
 
 function parse(path) {
-  try { return JSON.parse(readFileSync(path, 'utf8')); } catch (error) { throw new Error(`broken policy: ${path} (${error.message})`); }
+  try { return JSON.parse(readFileSync(path, 'utf8')); } catch (error) { throw new Error(`broken policy: ${path} (${jsonProblem(error)})`); }
 }
 
 /** The user's `policy.json`, or the one named by `HARNESS_POLICY`, holds only what it changes; the rest still comes from the harness. */

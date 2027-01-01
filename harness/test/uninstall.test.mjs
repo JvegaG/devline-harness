@@ -148,12 +148,14 @@ test('install.sh --uninstall: a hook someone wrote in their own way stays, and i
   assert.deepEqual(saved(), { hooks: { Stop: [{ hooks: [{ type: 'command', command: own }] }] } });
   mkdirSync(claude('harness'));
   const before = state();
-  assert.ok(unfinished(script('--uninstall')).includes(own));
+  const again = unfinished(script('--uninstall'));
+  assert.ok(again.includes(own));
+  assert.ok(again.includes(`First take out ${claude('harness')}`), again);
   assert.deepEqual(state(), before);
 });
 
 test('install.sh --uninstall: odd entries in the hooks do not stop it', () => {
-  const odd = { Stop: [null, 'x', {}, { hooks: 'x' }, { hooks: [null, {}, { command: 7 }] }], PreToolUse: null };
+  const odd = { SessionEnd: [{ hooks: [{ type: 'command', command: 'bash ~/test-harness/my/stop-check.sh' }] }], Stop: [null, 'x', {}, { hooks: 'x' }, { hooks: [null, {}, { command: 7 }] }], PreToolUse: null };
   save({ hooks: { ...odd, Stop: [...odd.Stop, { hooks: [{ type: 'command', command: STOP }] }] } });
   ok(script('--uninstall'));
   assert.deepEqual(saved(), { hooks: odd });
