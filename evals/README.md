@@ -35,18 +35,18 @@ The two /land cases launch the real `reviewer` agent (Opus), so they are the exp
 
 ## Reference result
 
-Claude Code 2.1.358 with Opus 5.6, on 1 January 2027, with version 3.6.1 and without GPT (Codex is not installed in the sandbox).
+Claude Code 2.1.358 with Opus 5.6, on 1 January 2027, without GPT (Codex is not installed in the sandbox). `forge-resume` ran with version 3.6.2 and the rest with 3.6.1.
 
 | Case | Score | Runs | Cost per run |
 |---|---|---|---|
 | `forge-plan-gate` | 1.00 | 1 | 0.26 USD |
 | `forge-free-request` | 1.00 | 1 | 0.27 USD |
 | `forge-iteration-cap` | 1.00 | 1 | 0.35 USD |
-| `forge-resume` | 0.86 | 1 | 0.28 USD |
+| `forge-resume` | 1.00 | 1 | 0.16 USD |
 | `land-seeded-bug` | 1.00 | 1 | 1.06 USD |
 | `land-clean-diff` | 1.00 | 1 | 0.98 USD |
 
-`forge-resume` failed one check, not planning again, with two votes of three. The likely cause: the state did not save what had been asked of a block, and Claude had to propose it. Since 3.6.2 it is saved. The case has not been repeated since then.
+`forge-resume` scored 0.86 with 3.6.1: the state did not save what had been asked of a block, and Claude had to propose it. Since 3.6.2 it is saved, and Claude uses it as it is.
 
 `land-clean-diff` scored 0.82 in an earlier run: the reviewer found a real rounding case in the sample code and the judge took it for a contradiction. Its criterion now says that medium and low findings do not count against the report. One or two runs show that something broke; they do not measure small improvements.
 
