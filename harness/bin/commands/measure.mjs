@@ -62,7 +62,7 @@ function sweptText(r) {
   if (r.status.startsWith('error')) return `#${r.pr}: ${r.status}; nothing was written, the next sweep will try again.`;
   if (r.status !== 'merged') return r.status === 'open' ? `#${r.pr}: open, it will be checked once merged.` : null;
   const labelled = r.addressed.length + r.unaddressed.length;
-  const planned = r.planned.map((c) => `  ${c.sha.slice(0, 8)} "${c.subject}" is the PR a failure of this one was deferred to: it is not proposed as an escape. If it also fixes something nobody saw, record it with trust.mjs escape.`);
+  const planned = r.planned.map((c) => `  ${c.sha.slice(0, 8)} "${c.subject}" is the PR a failure of this one was deferred to: it is not proposed as an escape. If it also fixes something nobody saw, record it with devline trust escape.`);
   if (!labelled && !r.escapes.length && !planned.length) return null;
   return [`#${r.pr}: ${r.addressed.length} addressed, ${r.unaddressed.length} unaddressed (the owner's queue), ${r.deferred.length} deferred, ${r.escapes.length} candidate escape(s).`, ...planned].join('\n');
 }
@@ -73,7 +73,7 @@ function escapesText(candidates) {
   const byFix = new Map();
   for (const c of candidates) byFix.set(c.sha, [...(byFix.get(c.sha) ?? []), c]);
   return [
-    `⚠ ${byFix.size} fix(es) to confirm with the owner: did the failure come from those PRs and nobody saw it? They keep appearing until answered (yes: trust.mjs escape per PR and reviewer; no: trust.mjs escape --reject <sha> --repo <r> --pr <n,n>):`,
+    `⚠ ${byFix.size} fix(es) to confirm with the owner: did the failure come from those PRs and nobody saw it? They keep appearing until answered (yes: devline trust escape per PR and reviewer; no: devline trust escape --reject <sha> --repo <r> --pr <n,n>):`,
     ...[...byFix.values()].map((rows) => `  - ${rows[0].sha.slice(0, 8)} "${rows[0].subject}" corrects lines from ${rows.map((c) => `#${c.pr} (${c.lines}; ${c.reviewers.join(', ')})`).join(', ')}`),
   ].join('\n');
 }

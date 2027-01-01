@@ -87,7 +87,7 @@ export const reviewCommands = {
     const why = plan.reasons.length ? `second reviewer because of: ${plan.reasons.join(', ')}` : 'one reviewer is enough (no sensitive paths or mixed authors)';
     console.log([
       plan.reviewers.join(','),
-      `${why}${plan.author ? '' : authorLines ? '' : '; unknown authorship: record it with trust.mjs authors before reviewing'}`,
+      `${why}${plan.author ? '' : authorLines ? '' : '; unknown authorship: record it with devline trust authors before reviewing'}`,
       ...plan.reviewers.map(experimentalText),
       plan.incomplete ? missingText(plan) : null,
       size ? sourceText(size.source) : null,

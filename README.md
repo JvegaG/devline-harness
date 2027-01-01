@@ -58,14 +58,50 @@ The words you will see:
 
 ## Install
 
-You need [Claude Code](https://code.claude.com/docs), Node 22.13 or later and git. To work with pull requests you also need [`gh`](https://cli.github.com), logged in.
+### 1. What you need
 
-```bash
-git clone https://github.com/JvegaG/devline-harness ~/devline-harness
-bash ~/devline-harness/install.sh
+| You need | How to check it | What for |
+|---|---|---|
+| [Claude Code](https://code.claude.com/docs) 2.1.275 or later, logged in | `claude --version` | It does the work |
+| [Node](https://nodejs.org) 22.13 or later | `node -v` | The harness's own programs |
+| git | `git --version` | Branches, and knowing what changed |
+| [`gh`](https://cli.github.com), logged in | `gh auth status` | Only for pull requests and issues on GitHub |
+
+It is used on Linux and on Windows with WSL. On macOS it has been [tested less](#known-limits).
+
+### 2. Install the plugin
+
+The harness is a Claude Code plugin. Open `claude` in any folder and write:
+
+```text
+/plugin install devline --marketplace JvegaG/devline-harness
 ```
 
-The installer links the skills and agents into `~/.claude`, adds two hooks (one protects the tests, the other does not let Claude finish unchecked work) and tells you what is missing. If something with the same name was already there, it keeps a copy next to it and tells you the name. [How to uninstall it](docs/en/getting-started.md#uninstall).
+It can ask you two things. If it says "Add marketplace?", press `y`. If it shows the plugin and where to install it, leave "Install for you (user scope)" and press Enter. When it finishes you will see `Installed devline. Plugin is now active`.
+
+This is what you have now:
+
+- **Four commands** to ask for work: `/forge`, `/land`, `/polish` and `/calibrate`.
+- **Two hooks.** One protects the tests you approved, and the other does not let Claude finish unchecked work. They only act while the harness is working.
+- **Six agents** that the commands start when they need them. You do not call them.
+
+Installing it does not touch your repositories or your permissions.
+
+### 3. Check that it works
+
+In that same session, write this. The `!` at the start tells Claude Code to run it as a command:
+
+```text
+! devline trust quota
+```
+
+It says who can write and who can review. With only Claude, it ends like this, and that is enough to start:
+
+```text
+Only Claude: Claude writes and reviews
+```
+
+If something fails, look in [Troubleshooting](docs/en/troubleshooting.md).
 
 ## Your first request
 
@@ -76,7 +112,9 @@ I need the cart to accept percentage discount coupons, and it must not be
 possible to enter an impossible percentage. Do it with the harness.
 ```
 
-You get a plan and nothing else until you answer. This is part of a real one:
+While it looks at your repository, Claude Code can ask for your permission to run commands such as `devline trust` or `git status`. That is normal: option 2 lets you accept them once and not be asked again.
+
+Then you get a plan, and nothing is written until you answer. This is part of a real one:
 
 ```text
 Acceptance criteria
@@ -89,14 +127,23 @@ Do you approve this plan, or would you change anything?
 
 You can also use the command: `/forge I need…`, or `/forge #212` for an issue on GitHub.
 
-## The four skills
+This is what happens next:
 
-| Skill | What it does | When |
+1. **You approve the plan**, or ask for changes. Look above all at the criteria: the work is measured against them.
+2. **Claude works on its own.** It writes the tests and the code, checks them and opens the pull request. If something needs your decision, it stops and asks.
+3. **You read the verdict**: what the reviewer found, what is fixed and what is still open.
+4. **You decide the merge.** The harness never does it.
+
+## The four commands
+
+| Command | What it does | When |
 |---|---|---|
 | [`/forge`](docs/en/forge.md) | Turns a request into a checked pull request | Every piece of work |
 | [`/land`](docs/en/land.md) | Reviews a pull request and gives a verdict | `/forge` starts it; you can also run it on any PR |
 | [`/polish`](docs/en/polish.md) | Improves code that works but is badly written | After the merge, if `/land` gave the code less than 7 out of 10 |
 | [`/calibrate`](docs/en/calibrate.md) | Measures how far to trust each reviewer | Once a week |
+
+Each one also has a full name, such as `/devline:forge`, and that is how the menu shows it. You only need it if you already have a skill of your own with the same name: the short one runs yours.
 
 ## Providers
 
@@ -142,6 +189,22 @@ flowchart TD
 - Your measurements and settings stay in `~/.local/share/devline-harness/`. There is no telemetry. The agents do send code to their providers.
 
 More in [SECURITY.md](SECURITY.md).
+
+## Update and uninstall
+
+In your terminal, outside `claude`:
+
+| To | Write |
+|---|---|
+| Update | `claude plugin marketplace update devline` and then `claude plugin update devline@devline` |
+| Turn it off for a while | `claude plugin disable devline@devline` (and `enable` to turn it on again) |
+| Uninstall | `claude plugin uninstall devline@devline` and then `claude plugin marketplace remove devline` |
+
+Then open a new session of `claude`, or write `/reload-plugins` in the one you have open.
+
+To have it update by itself, write `/plugin` in `claude`, go to **Marketplaces**, choose `devline` and turn on auto-update.
+
+Your measurements and settings are not in the plugin, so they stay when you update or uninstall it. To delete them too, delete `~/.local/share/devline-harness/`. The logs and temporary files are in `~/.cache/devline-harness/`, and you can delete that folder whenever nothing is running.
 
 ## Known limits
 

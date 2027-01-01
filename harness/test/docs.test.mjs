@@ -20,6 +20,7 @@ const GUIDES = {
   evolution: 'evolucion',
   evals: 'evals',
   sources: 'fuentes',
+  migrating: 'migrar',
 };
 const PAIRS = [
   ['README.md', 'README.es.md'],
@@ -78,6 +79,12 @@ for (const [english, spanish] of PAIRS) {
     assert.ok(linked(spanish).includes(english), `${spanish} does not link to ${english}`);
   });
 }
+
+test('a new user never reads about migrating: only the guide for it does, and it starts by saying so', () => {
+  for (const file of ['README.md', 'README.es.md']) assert.doesNotMatch(read(file), /install\.sh|uninstall\.sh|--uninstall|migra|git clone/i, file);
+  assert.match(read('docs/en/migrating.md').split('\n\n')[2], /^\*\*If this is your first installation, you do not need this\.\*\*/);
+  assert.match(read('docs/es/migrar.md').split('\n\n')[2], /^\*\*Si es tu primera instalación, no necesitas esto\.\*\*/);
+});
 
 test('no internal link is broken', () => {
   const broken = PAIRS.flat().flatMap((file) =>

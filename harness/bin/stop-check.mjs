@@ -32,7 +32,7 @@ function stop({ session_id: id, stop_hook_active: active, background_tasks: task
       exhausted.push(`Work is NOT checked. ${reason}`);
     } else {
       saveRun(file, record, { blocks });
-      blocking.push(`${reason} Run trust.mjs checks, use pause if the owner must decide, or use close --abandon.`);
+      blocking.push(`${reason} Run devline trust checks, use pause if the owner must decide, or use close --abandon.`);
     }
   }
   if (blocking.length) {

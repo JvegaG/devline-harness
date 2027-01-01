@@ -31,7 +31,7 @@ function takeLock() {
 /** Read, decide and write without another process getting in between. */
 export function withLedger(work) {
   if (locked) return work();
-  mkdirSync(dirname(LEDGER), { recursive: true });
+  mkdirSync(dirname(LEDGER), { recursive: true, mode: 0o700 });
   takeLock();
   locked = true;
   try { return work(); } finally { locked = false; rmSync(LOCK, { force: true }); }

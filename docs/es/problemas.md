@@ -6,26 +6,27 @@
 
 | Qué ves | Qué hacer |
 |---|---|
-| «Claude Code is missing» | Instalarlo y repetir `install.sh` |
-| «The clone cannot be ~/.claude» | Clonarlo en otra carpeta |
-| «22.13 or later is needed» | Actualizar Node |
-| «already existed: saved as …» | Tenías algo con ese nombre. Compara la copia y bórrala si no la necesitas |
-| «some tests fail» | `cd ~/devline-harness/harness && node --test test/*.test.mjs` dice cuáles |
+| No conoce `--marketplace`, o no encuentra el plugin | Actualiza Claude Code con `claude update`: hace falta la 2.1.275 o posterior |
+| «Node 22.13 or later is needed» | Instala o actualiza Node, y abre una sesión nueva de `claude` |
+| «each one runs twice» | Usabas el harness antes de que fuera un plugin, y esos hooks siguen puestos. [Cómo quitarlos](migrar.md) |
+| `devline: command not found` | Estás en tu propia terminal. Escríbelo dentro de `claude`, con `!` delante: `! devline trust quota` |
 
 ## Las skills no aparecen
 
-Cierra y abre `claude`. Si siguen sin salir, mira los enlaces: `ls -l ~/.claude/skills`. Si moviste el clon, repite `install.sh`.
+Escribe `/reload-plugins`, o cierra y abre `claude`. Si siguen sin salir, escribe `/plugin`, entra en **Installed** y comprueba que `devline` está y que está encendido.
+
+Si `/forge` ejecuta otra cosa, tienes una skill tuya con ese nombre en `~/.claude/skills`, y la tuya va primero. El nombre completo ejecuta siempre la del plugin: `/devline:forge`. Con las otras tres pasa igual.
 
 ## No se usa un proveedor
 
-```bash
-node ~/.claude/harness/bin/trust.mjs quota
+```text
+! devline trust quota
 ```
 
 | Dice | Por qué |
 |---|---|
 | «is not installed on this machine» | El programa no está en el `PATH`. En GPT, falta el plugin de Codex para Claude Code, aunque `codex` funcione: en `claude`, ejecuta `/plugin marketplace add openai/codex-plugin-cc` y después `/plugin install codex@openai-codex` |
-| «out of quota until …» | Se volverá a usar a esa hora. `trust.mjs quota --clear` para probar ya |
+| «out of quota until …» | Se volverá a usar a esa hora. `devline trust quota --clear` para probar ya |
 | «experimental, off» | Añádelo a `providers.order` |
 | No aparece | Está en `providers.exclude` |
 

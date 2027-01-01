@@ -17,7 +17,7 @@ function mount(name) {
   for (const key of ['HARNESS_DATA_DIR', 'HARNESS_LEDGER']) delete env[key];
   const { status, stderr } = spawnSync('bash', [join(EVALS, name, 'fixture.sh')], { cwd, env, encoding: 'utf8' });
   assert.equal(status, 0, `${name}: ${stderr}`);
-  return (...args) => spawnSync(process.execPath, [join(HOME, '.claude', 'harness', 'bin', 'trust.mjs'), ...args], { cwd, env, encoding: 'utf8' });
+  return (...args) => spawnSync(process.execPath, [join(BIN, 'trust.mjs'), ...args], { cwd, env, encoding: 'utf8' });
 }
 
 test("evals: the test repo of each case is set up with today's harness", () => {
@@ -25,13 +25,14 @@ test("evals: the test repo of each case is set up with today's harness", () => {
   for (const name of cases) assert.equal(mount(name)('report').status, 0, name);
 });
 
-test('evals: the fixture does not touch a HOME that already has the harness', () => {
+test('evals: the fixture does not touch a HOME that already has data of the harness', () => {
   const HOME = newDir();
-  mkdirSync(join(HOME, '.claude', 'harness'), { recursive: true });
+  const data = join(HOME, '.local', 'share', 'devline-harness');
+  mkdirSync(data, { recursive: true });
   const { status, stderr } = spawnSync('bash', [join(EVALS, cases[0], 'fixture.sh')], { cwd: newDir(), env: { ...process.env, HOME }, encoding: 'utf8' });
   assert.equal(status, 1);
   assert.match(stderr, /temporary HOME/);
-  assert.deepEqual(readdirSync(join(HOME, '.claude', 'harness')), []);
+  assert.deepEqual(readdirSync(data), []);
 });
 
 test('evals: when resuming, what GPT delivered is not relaunched', () => {

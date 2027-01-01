@@ -43,7 +43,7 @@ const comparison = ({ dir, base = 'main' }) => ({ dir, base: baseRef(base, { dir
 /** `bite` was cut and left a broken line in the code: publishing it would publish the failure. */
 function interruptedBite(dir) {
   const backup = backupPath(runCommand('git', ['rev-parse', '--absolute-git-dir'], dir).trim());
-  return existsSync(backup) ? `⚠ bite.mjs was cut and may have left a broken line in ${JSON.parse(readFileSync(backup, 'utf8')).path}. Run it again before publishing: it restores the file or says which line to fix.` : null;
+  return existsSync(backup) ? `⚠ devline bite was cut and may have left a broken line in ${JSON.parse(readFileSync(backup, 'utf8')).path}. Run it again before publishing: it restores the file or says which line to fix.` : null;
 }
 
 function secretsReport({ secrets, toConfirm, onlyOwn, unread }) {

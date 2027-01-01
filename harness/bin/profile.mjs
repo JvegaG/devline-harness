@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Profile of a repo for the harness: detects stacks and gates, and merges them with optional overrides.
-// usage: profile.mjs [dir] [--json]
+// usage: devline profile [dir] [--json]
 //   overrides (the last one wins): <data>/profiles/<server>/<owner>/<repo>.json  →  <repo>/.harness.json
 //   --trust <fingerprint>: accepts <repo>/.harness.json; until then only what adds human review applies
 import { existsSync } from 'node:fs';
@@ -69,7 +69,7 @@ function trustRepo(profile, given) {
   const rules = readRules(join(profile.root, REPO_FILE), { ownedByRepo: true }) ?? {};
   if (!needsConsent(rules)) return say(`This repo has nothing to accept in ${REPO_FILE}.`);
   // With the fingerprint, what is accepted is what was shown, even if the file changes in between.
-  if (given !== fingerprint({ ...profile, rules })) throw new Error(`that fingerprint is not the one of the current ${REPO_FILE}. Look at it again: profile.mjs ${shellQuote(profile.root)}`);
+  if (given !== fingerprint({ ...profile, rules })) throw new Error(`that fingerprint is not the one of the current ${REPO_FILE}. Look at it again: devline profile ${shellQuote(profile.root)}`);
   trust({ ...profile, rules });
   return say(`Accepted the ${REPO_FILE} of ${profile.repoKey}. If it changes, you will be asked again.`);
 }
@@ -77,7 +77,7 @@ function trustRepo(profile, given) {
 function printPending({ root, origin, pendingRules: rules }) {
   console.log(`\n⚠ This repo brings its own rules in ${REPO_FILE} and they are NOT used until the user sees and accepts them:`);
   safeJson(rules).split('\n').forEach((line) => say(`  | ${line}`));
-  say(`If they say yes: profile.mjs ${shellQuote(root)} --trust ${fingerprint({ origin, rules })}`);
+  say(`If they say yes: devline profile ${shellQuote(root)} --trust ${fingerprint({ origin, rules })}`);
 }
 
 function printProfile(p) {

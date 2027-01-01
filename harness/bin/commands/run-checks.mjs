@@ -109,7 +109,9 @@ const actions = {
     });
     if (!registerRun(dir)) console.warn('⚠ No valid Claude session id. The Stop hook will not watch this run.');
     const settings = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'settings.json');
-    if (!stopHookRegistered(settings)) console.warn(`⚠ The Stop hook is not registered in ${settings}: run install.sh again, or copy the hooks there if you use CLAUDE_CONFIG_DIR`);
+    const [plugin, old] = [Boolean(process.env.DEVLINE_PLUGIN), stopHookRegistered(settings)];
+    if (!plugin && !old) console.warn(`⚠ The Stop hook is not registered in ${settings}: install the devline plugin, which brings it`);
+    if (plugin && old) console.warn(`⚠ ${settings} also has the hooks from before the plugin, so each one runs twice. How to take them out: https://github.com/JvegaG/devline-harness/blob/main/docs/en/migrating.md`);
     console.log(`Run ${flags.run} is open`);
   },
 

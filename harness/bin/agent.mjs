@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Gives a task to a provider and says whether it confirmed finishing it, without Claude reading the log.
- * usage: agent.sh <provider> <label> <folder> <write|review|read> <low|medium|high> <order-file>
+ * usage: devline agent <provider> <label> <folder> <write|review|read> <low|medium|high> <order-file>
  *   write   implements; principles.md and contracts/write.md are added
  *   review  reviews a PR; the full instructions in agents/reviewer.md are added
  *   read    read-only, with the order as it is
@@ -23,13 +23,15 @@ import { availableProviders, externalProviders, isOff } from './lib/provider-cho
 import { providerStatus } from './lib/quota.mjs';
 import { ignoreReports } from './lib/report-ignore.mjs';
 
-const USAGE = 'usage: agent.sh <provider> <label> <folder> <write|review|read> <low|medium|high> <order-file>';
+const USAGE = 'usage: devline agent <provider> <label> <folder> <write|review|read> <low|medium|high> <order-file>';
 
 const harnessFile = (...path) => readFileSync(join(HARNESS_DIR, ...path), 'utf8');
+/** Claude Code fills in the folder of the plugin only for its own agents: an external provider would receive the name of the variable. */
+const withPaths = (text) => text.replaceAll('${CLAUDE_PLUGIN_ROOT}', join(HARNESS_DIR, '..'));
 const withoutFrontmatter = (text) => text.replace(/^---\n[\s\S]*?\n---\n/, '');
 const ADDED = {
   write: () => [harnessFile('principles.md'), harnessFile('contracts', 'write.md')],
-  review: () => [withoutFrontmatter(harnessFile('..', 'agents', 'reviewer.md')), harnessFile('security.md'), harnessFile('rubric.md'), harnessFile('contracts', 'review-readonly.md')],
+  review: () => [withPaths(withoutFrontmatter(harnessFile('..', 'agents', 'reviewer.md'))), harnessFile('security.md'), harnessFile('rubric.md'), harnessFile('contracts', 'review-readonly.md')],
   read: () => [],
 };
 
@@ -37,7 +39,7 @@ function parseCall(argv) {
   if (argv.length !== 6) fail(USAGE);
   const [id, label, dir, mode, effort, prompt] = argv;
   const provider = providerOf(id) ?? fail(`there is no provider "${id}": ${PROVIDERS.map((p) => p.id).join(', ')}`);
-  if (provider.required) fail(`${provider.name} works with its own agents (implementer, reviewer), not with agent.sh`);
+  if (provider.required) fail(`${provider.name} works with its own agents (implementer, reviewer), not with devline agent`);
   if (!existsSync(dir)) fail(`the folder ${dir} does not exist`);
   return { provider, label, dir: resolve(dir), mode: oneOf('mode', mode, ['write', 'review', 'read']), effort: oneOf('effort', effort, ['low', 'medium', 'high']), prompt: resolve(prompt) };
 }

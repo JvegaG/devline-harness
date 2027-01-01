@@ -113,7 +113,7 @@ export function independenceReason(passes, authorLines) {
 function reviewerReasons({ stats, repo, lang, reviewers, authorLines, needed, modelOfReviewer }) {
   const levelOfAgent = (agent) => levelOf(stats, agent, repo, lang, modelOfReviewer?.(agent));
   const families = writingFamilies(authorLines);
-  if (!families) return ['unknown authorship: there is no telling whether the reviewer is someone other than the writer (trust.mjs authors)'];
+  if (!families) return ['unknown authorship: there is no telling whether the reviewer is someone other than the writer (devline trust authors)'];
   return families.flatMap((family) => {
     const others = reviewers.filter((agent) => familyOf(agent) !== family);
     if (!others.length) return [`no reviewer from a family other than ${family} (which wrote part of the PR)`];
@@ -135,13 +135,13 @@ export function openCriteria(passes) {
 }
 
 function reviewReasons({ reviewed, reviewGap, independence, securityReviewed, openReason, unmet, staleAuthors }) {
-  if (!reviewed) return ['no recorded review: /land is still to be run (trust.mjs record)', openReason].filter(Boolean);
+  if (!reviewed) return ['no recorded review: /land is still to be run (devline trust record)', openReason].filter(Boolean);
   return [
     openReason,
     unmet.length ? `unmet acceptance criteria, according to /land: ${unmet.join('; ')}` : null,
-    staleAuthors ? 'there were fixes after the first review and the authorship is older: there is no telling who wrote them (run trust.mjs authors again)' : null,
+    staleAuthors ? 'there were fixes after the first review and the authorship is older: there is no telling who wrote them (run devline trust authors again)' : null,
     independence,
-    securityReviewed ? null : 'the last review did not go through the security areas (trust.mjs record requires them)',
+    securityReviewed ? null : 'the last review did not go through the security areas (devline trust record requires them)',
     reviewGap,
   ].filter(Boolean);
 }

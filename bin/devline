@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# The commands the skills use. Claude Code puts this folder in the PATH of its terminal, so the name
+# stays the same while the folder of the plugin changes with each version.
+set -uo pipefail
+bin=$(cd "$(dirname "$(realpath "$0")")/../harness/bin" && pwd)
+# shellcheck source=../harness/bin/lib/node.sh
+. "$bin/lib/node.sh"
+
+usage() {
+  cat <<'TEXT'
+usage: devline <command> [arguments]
+
+  profile   what the harness understands of a repository
+  trust     the state of the work, the reviews and the measurements
+  bite      breaks new lines to see whether the tests notice
+  agent     gives a task to an external provider
+
+Each one explains its arguments when called without them, except profile, which reads the current folder.
+TEXT
+}
+
+command="${1-}"
+[ $# -eq 0 ] || shift
+case "$command" in
+  agent) exec bash "$bin/agent.sh" "$@" ;;
+  trust | bite | profile) ;;
+  -h | --help) usage; exit 0 ;;
+  *) [ -z "$command" ] || echo "devline: there is no command '$command'" >&2; usage >&2; exit 1 ;;
+esac
+require_node || exit 1
+# Whoever comes through here has the plugin on, and with it its hooks.
+DEVLINE_PLUGIN=1 exec node "$bin/$command.mjs" "$@"

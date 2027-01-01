@@ -149,6 +149,6 @@ Run `/land` on the same pull request. Findings already recorded keep their numbe
 
 After the merge, look at what was left:
 
-```bash
-node ~/.claude/harness/bin/trust.mjs sweep --dir ~/code/shop
+```text
+! devline trust sweep --dir ~/code/shop
 ```

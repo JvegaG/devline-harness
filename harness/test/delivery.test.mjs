@@ -128,9 +128,9 @@ test('a 400 KB order arrives whole, with the design principles and how to delive
 
 test("review: the order always carries the reviewer's rules and the security ones, and is read-only", () => {
   const echo = `const { readFileSync } = await import('node:fs'); const text = readFileSync(process.argv[process.argv.indexOf('--prompt-file') + 1], 'utf8');
-    console.log(JSON.stringify({ rules: text.includes('The class, not the case'), security: text.includes('Security: what is always reviewed'), rubric: text.includes('Quality rubric'), frontmatter: text.includes('model: opus'), write: process.argv.includes('--write') }));`;
+    console.log(JSON.stringify({ rules: text.includes('The class, not the case'), security: text.includes('Security: what is always reviewed'), rubric: text.includes('Quality rubric'), frontmatter: text.includes('model: opus'), unfilled: text.includes('CLAUDE_PLUGIN_ROOT'), write: process.argv.includes('--write') }));`;
   assert.equal(gpt(echo, { mode: 'review', label: 'land-7' }).status, 0);
-  assert.deepEqual(JSON.parse(repo.read('.harness-out/land-7.json')), { rules: true, security: true, rubric: true, frontmatter: false, write: false });
+  assert.deepEqual(JSON.parse(repo.read('.harness-out/land-7.json')), { rules: true, security: true, rubric: true, frontmatter: false, unfilled: false, write: false });
 });
 
 test('reading without a report does not exit successfully, and does not leave the previous one', () => {
@@ -155,13 +155,13 @@ test('resume: only what GPT confirmed counts as done; Claude finishes the rest',
   writeFileSync(join(repo.dir, '.harness-out/forge-r.json'), JSON.stringify({
     phase: 'build', round: 1, maxIterations: 4,
     blocks: [
-      { id: 'A', status: 'done' }, { id: 'J', status: 'done', writer: 'gpt', label: 'b' }, { id: 'K', status: 'done', writer: 'gpt', label: 'never' }, { id: 'L', status: 'done', writer: 'GPT' }, { id: 'M', status: 'delivered' }, { id: 'N', status: 'done', writer: 'gpt-6.2-sol' }, { id: 'O', status: 'done', writer: 'retired', label: 'x' }, { id: 'P', status: 'done', writer: 'implementer' }, { id: 'Q', status: 'done', writer: 'gpt+sonnet' }, { id: 'T', status: 'done', writer: '6.2 - ???' }, { id: 'R', status: 'done', writer: 'claude-opus-5-6' }, { id: 'S', status: 'done', writer: 'implementer (claude-opus-5-6[1m])' }, running('B', { writer: 'gpt', label: 'b' }), running('C', { writer: 'gpt', label: 'c' }), running('D', { writer: 'gpt', label: 'd' }),
+      { id: 'A', status: 'done' }, { id: 'J', status: 'done', writer: 'gpt', label: 'b' }, { id: 'K', status: 'done', writer: 'gpt', label: 'never' }, { id: 'L', status: 'done', writer: 'GPT' }, { id: 'M', status: 'delivered' }, { id: 'N', status: 'done', writer: 'gpt-6.2-sol' }, { id: 'O', status: 'done', writer: 'retired', label: 'x' }, { id: 'P', status: 'done', writer: 'implementer' }, { id: 'U', status: 'done', writer: 'devline:implementer' }, { id: 'Q', status: 'done', writer: 'gpt+sonnet' }, { id: 'T', status: 'done', writer: '6.2 - ???' }, { id: 'R', status: 'done', writer: 'claude-opus-5-6' }, { id: 'S', status: 'done', writer: 'implementer (claude-opus-5-6[1m])' }, running('B', { writer: 'gpt', label: 'b' }), running('C', { writer: 'gpt', label: 'c' }), running('D', { writer: 'gpt', label: 'd' }),
       running('E', { writer: 'gpt', label: 'alive' }), running('F', { writer: 'gpt', label: 'cut' }),
       running('G', { writer: 'gpt', label: 'never' }), running('H', { writer: 'implementer' }), { id: 'I', status: 'pending' },
     ],
   }));
   const { stdout } = cli.trust('resume', '--dir', repo.dir, '--run', 'r');
-  assert.match(stdout, /^Done: A, J, P, R, S$/m);
+  assert.match(stdout, /^Done: A, J, P, U, R, S$/m);
   assert.match(stdout, /- K: .*there is no record that its author delivered it/);
   assert.match(stdout, /- L: .*no record/);
   assert.match(stdout, /- N: .*no record/);

@@ -1,7 +1,7 @@
 import './isolate.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 
@@ -28,38 +28,11 @@ const save = (content) => writeFileSync(settings, typeof content === 'string' ? 
 const saved = () => JSON.parse(readFileSync(settings, 'utf8'));
 const text = () => readFileSync(settings, 'utf8');
 const backups = () => readdirSync(join(cli.home, '.claude')).filter((name) => name.startsWith('settings.json.bak-'));
-const commands = (event) => (saved().hooks?.[event] ?? []).flatMap((entry) => entry.hooks.map((h) => h.command));
 const deny = () => saved().permissions?.deny ?? [];
-
-test('hooks: registers both once, keeps the rest and backs the file up', () => {
-  save(OWN);
-  const original = text();
-  ok(setup('hooks', settings));
-  assert.deepEqual(commands('PreToolUse'), [PROTECT]);
-  assert.deepEqual(commands('Stop'), ['echo mine', STOP]);
-  assert.equal(saved().model, 'opus');
-  assert.deepEqual(saved().permissions, OWN.permissions);
-  assert.equal(saved().hooks.PreToolUse[0].matcher, 'Edit|Write|MultiEdit|NotebookEdit');
-  assert.equal(backups().length, 1);
-  assert.equal(readFileSync(join(cli.home, '.claude', backups()[0]), 'utf8'), original);
-  const after = text();
-  assert.match(ok(setup('hooks', settings)).stdout, /✓/);
-  assert.equal(text(), after);
-  assert.equal(backups().length, 1);
-});
-
-test('hooks: creates a missing file and adds only what is missing', () => {
-  ok(setup('hooks', settings));
-  assert.equal(backups().length, 0);
-  save({ hooks: { PreToolUse: saved().hooks.PreToolUse } });
-  ok(setup('hooks', settings));
-  assert.deepEqual(commands('PreToolUse'), [PROTECT]);
-  assert.deepEqual(commands('Stop'), [STOP]);
-});
 
 test('setup: a broken settings.json is left untouched and named', () => {
   save('{ broken');
-  for (const args of [['hooks', settings], ['guards', settings, 'merge'], ['guards', settings, '--remove']]) {
+  for (const args of [['uninstall', settings], ['guards', settings, 'merge'], ['guards', settings, '--remove']]) {
     const result = setup(...args);
     assert.equal(result.status, 1, args.join(' '));
     assert.match(result.stderr, /settings\.json/);
@@ -115,7 +88,7 @@ test('guards: extra arguments or a deny that is not a list change nothing', () =
 
 test('setup: a settings.json that is a broken link is named and left as it is', () => {
   symlinkSync(join(cli.home, 'nowhere', 'settings.json'), settings);
-  for (const args of [['hooks', settings], ['guards', settings, 'merge']]) {
+  for (const args of [['uninstall', settings], ['guards', settings, 'merge']]) {
     const result = setup(...args);
     assert.equal(result.status, 1, args.join(' '));
     assert.match(result.stderr, /settings\.json/);
@@ -133,80 +106,208 @@ test('guards --remove: takes away only what it added, also across several runs',
   assert.equal(saved().model, 'opus');
 });
 
-/** A clone without tests: with them, install.sh would run this very suite. */
-function install(...args) {
-  const clone = join(newDir(), 'clone');
-  cpSync(join(BIN, '..', '..'), clone, { recursive: true, filter: (path) => !/[\\/](\.git|node_modules|test)$/.test(path) });
-  return spawnSync('bash', [join(clone, 'install.sh'), ...args], { env: cli.env, encoding: 'utf8' });
-}
-
-test('install.sh: a normal install registers the hooks, adds no guard and says they exist', () => {
-  const { stdout } = ok(install());
-  assert.deepEqual(commands('PreToolUse'), [PROTECT]);
-  assert.deepEqual(commands('Stop'), [STOP]);
-  assert.deepEqual(deny(), []);
-  assert.match(stdout, /--guards/);
-  assert.doesNotMatch(stdout, /python3/);
-});
-
-test('install.sh --guards and --remove-guards do only that', () => {
-  ok(install('--guards'));
-  assert.equal(existsSync(settings), false);
-  ok(install('--guards', 'merge'));
-  assert.deepEqual(deny(), MERGE);
-  assert.deepEqual(commands('Stop'), []);
-  assert.equal(existsSync(join(cli.home, '.claude', 'skills')), false);
-  ok(install('--remove-guards'));
-  assert.deepEqual(deny(), []);
-  assert.equal(existsSync(join(cli.home, '.claude', 'skills')), false);
-});
-
-/** Everything under the user folder: a half install would leave links or a data folder. */
+const ROOT = join(BIN, '..', '..');
+const script = (...args) => spawnSync('bash', [join(ROOT, 'install.sh'), ...args], { env: cli.env, encoding: 'utf8' });
+const SKILLS = ['forge', 'land', 'polish', 'calibrate'];
+const AGENTS = ['e2e-tester', 'implementer', 'judge', 'refactorer', 'reviewer', 'scout'];
+const claude = (...path) => join(cli.home, '.claude', ...path);
+const there = (path) => Boolean(lstatSync(path, { throwIfNoEntry: false }));
+/** Everything under the user folder, to see that nothing else moved. */
 const everything = () => readdirSync(cli.home, { recursive: true }).sort();
 
-test('install.sh --help shows the options and installs nothing', () => {
+/** What earlier versions of install.sh left in ~/.claude, linked to a clone. */
+function oldInstall(clone = ROOT) {
+  for (const folder of ['skills', 'agents']) mkdirSync(claude(folder), { recursive: true });
+  for (const name of SKILLS) symlinkSync(join(clone, 'skills', name), claude('skills', name));
+  for (const name of AGENTS) symlinkSync(join(clone, 'agents', `${name}.md`), claude('agents', `${name}.md`));
+  symlinkSync(join(clone, 'harness'), claude('harness'));
+  save({ ...OWN, hooks: hooksOf(...OWN.hooks.Stop) });
+}
+
+test('install.sh --uninstall: takes out the links and the hooks, and nothing else', () => {
+  oldInstall();
+  const before = text();
+  mkdirSync(claude('skills', 'mine'));
+  writeFileSync(claude('agents', 'mine.md'), 'mine');
+  const data = join(cli.home, '.local/share/devline-harness');
+  mkdirSync(join(data, 'ledger'));
+  writeFileSync(join(data, 'ledger', 'events.jsonl'), '{"type":"mine"}\n');
+  ok(script('--uninstall'));
+  assert.deepEqual(readdirSync(claude('skills')), ['mine']);
+  assert.deepEqual(readdirSync(claude('agents')), ['mine.md']);
+  assert.equal(there(claude('harness')), false);
+  assert.deepEqual(saved(), OWN);
+  assert.equal(readFileSync(claude(backups()[0]), 'utf8'), before);
+  assert.deepEqual(readdirSync(data).sort(), ['ledger', 'policy.json']);
+  assert.equal(readFileSync(join(data, 'ledger', 'events.jsonl'), 'utf8'), '{"type":"mine"}\n');
+  assert.ok(existsSync(join(ROOT, 'skills', 'forge', 'SKILL.md')));
+  const after = everything();
+  assert.match(ok(script('--uninstall')).stdout, /Nothing of the old installation/);
+  assert.deepEqual(everything(), after);
+});
+
+test('install.sh --uninstall: also when the clone was deleted before', () => {
+  oldInstall(join(cli.home, 'deleted-clone'));
+  ok(script('--uninstall'));
+  assert.deepEqual([...readdirSync(claude('skills')), ...readdirSync(claude('agents'))], []);
+  assert.equal(there(claude('harness')), false);
+});
+
+/** Every path under ~/.claude with its kind, content and date: what has to be the same if nothing was touched. */
+function state(dir = claude()) {
+  return readdirSync(dir, { recursive: true }).sort().map((name) => {
+    const info = lstatSync(join(dir, name));
+    const content = info.isSymbolicLink() ? readlinkSync(join(dir, name)) : info.isFile() ? readFileSync(join(dir, name), 'utf8') : 'folder';
+    return [name, info.mode, info.mtimeMs, content];
+  });
+}
+/** Left on purpose: it says so with its own code, and never tells to go on as if it had finished. */
+function unfinished(result) {
+  assert.equal(result.status, 2, result.stdout + result.stderr);
+  assert.match(result.stderr, /NOT finished/);
+  assert.doesNotMatch(result.stdout, /install the plugin|\/plugin install|✓/);
+  return result.stdout;
+}
+const hooksOf = (...before) => ({
+  PreToolUse: [{ matcher: 'Edit|Write|MultiEdit|NotebookEdit', hooks: [{ type: 'command', command: PROTECT }] }],
+  Stop: [...before, { hooks: [{ type: 'command', command: STOP }] }],
+});
+
+test('install.sh --uninstall: real folders and files stay identical, with their hooks, and it names them', () => {
+  for (const name of SKILLS) { mkdirSync(claude('skills', name), { recursive: true }); writeFileSync(claude('skills', name, 'SKILL.md'), `old ${name}`); }
+  mkdirSync(claude('agents'));
+  for (const name of AGENTS) writeFileSync(claude('agents', `${name}.md`), `old ${name}`);
+  cpSync(join(ROOT, 'harness', 'bin'), claude('harness', 'bin'), { recursive: true });
+  save({ ...OWN, hooks: hooksOf(...OWN.hooks.Stop) });
+  const before = state();
+  const stdout = unfinished(script('--uninstall'));
+  assert.deepEqual(state(), before);
+  for (const path of [claude('harness'), ...SKILLS.map((name) => claude('skills', name)), ...AGENTS.map((name) => claude('agents', `${name}.md`))]) assert.ok(stdout.includes(`${path}\n`), path);
+  assert.match(stdout, /2 hook\(s\) left in .*settings\.json/);
+  assert.match(stdout, /\/forge, \/land, \/polish, \/calibrate would still run those.*\/devline:forge/);
+});
+
+test('install.sh --uninstall: with links and real folders mixed, only the links go', () => {
+  oldInstall();
+  rmSync(claude('skills', 'forge'));
+  mkdirSync(claude('skills', 'forge'));
+  writeFileSync(claude('skills', 'forge', 'SKILL.md'), 'mine');
+  const { status, stdout, stderr } = script('--uninstall');
+  assert.equal(status, 2, stdout);
+  assert.match(stderr, /NOT finished/);
+  assert.deepEqual(readdirSync(claude('skills')), ['forge']);
+  assert.equal(readFileSync(claude('skills', 'forge', 'SKILL.md'), 'utf8'), 'mine');
+  assert.match(stdout, /⚠ .*\/forge would still run/);
+  // Its hooks ran from the link that is gone.
+  assert.equal(there(claude('harness')), false);
+  assert.deepEqual(saved(), OWN);
+});
+
+test('install.sh --uninstall: links with our names to somewhere else stay, and it says so', () => {
+  const other = newDir();
+  for (const name of ['skills/land', 'harness']) mkdirSync(join(other, name), { recursive: true });
+  mkdirSync(claude('skills'));
+  symlinkSync(join(other, 'skills', 'land'), claude('skills', 'land'));
+  symlinkSync(join(other, 'missing', 'skills', 'polish'), claude('skills', 'polish'));
+  symlinkSync(join(other, 'harness'), claude('harness'));
+  save({ hooks: hooksOf() });
+  const before = state();
+  const stdout = unfinished(script('--uninstall'));
+  assert.deepEqual(state(), before);
+  for (const path of [claude('skills', 'land'), claude('skills', 'polish'), claude('harness')]) assert.ok(stdout.includes(path), path);
+});
+
+test('install.sh --uninstall: a hook someone wrote in their own way stays, and it says which one', () => {
+  oldInstall();
+  const own = `bash ${claude('harness', 'bin', 'stop-check.sh')}`;
+  save({ hooks: hooksOf({ hooks: [{ type: 'command', command: own }] }) });
+  const { status, stdout, stderr } = script('--uninstall');
+  assert.equal(status, 2, stdout);
+  assert.match(stderr, /NOT finished/);
+  assert.ok(stdout.includes(`      ${own}\n`), stdout);
+  assert.deepEqual(saved(), { hooks: { Stop: [{ hooks: [{ type: 'command', command: own }] }] } });
+  mkdirSync(claude('harness'));
+  const before = state();
+  assert.ok(unfinished(script('--uninstall')).includes(own));
+  assert.deepEqual(state(), before);
+});
+
+test('install.sh --uninstall: odd entries in the hooks do not stop it', () => {
+  const odd = { Stop: [null, 'x', {}, { hooks: 'x' }, { hooks: [null, {}, { command: 7 }] }], PreToolUse: null };
+  save({ hooks: { ...odd, Stop: [...odd.Stop, { hooks: [{ type: 'command', command: STOP }] }] } });
+  ok(script('--uninstall'));
+  assert.deepEqual(saved(), { hooks: odd });
+});
+
+test('install.sh --uninstall: on a clean machine it changes nothing and says there was nothing', () => {
+  rmSync(join(cli.home, '.local'), { recursive: true });
   const before = everything();
-  for (const option of ['--help', '-h']) {
-    const { status, stdout } = install(option);
-    assert.equal(status, 0);
-    for (const name of ['--guards', '--remove-guards', 'merge, secrets, discard']) assert.ok(stdout.includes(name), name);
-  }
+  const { stdout } = ok(script('--uninstall'));
+  assert.match(stdout, /Nothing of the old installation/);
+  assert.doesNotMatch(stdout, /measurements|guards/);
   assert.deepEqual(everything(), before);
 });
 
-test('install.sh: what it does not know installs nothing, so nobody believes they have guards', () => {
-  const before = everything();
-  for (const options of [['--guards=merge'], ['--uninstall'], ['install'], [''], ['', '--uninstall'], ['--help', '--uninstall']]) {
-    const { status, stderr } = install(...options);
-    assert.equal(status, 1, options.join(' '));
-    assert.ok(stderr.includes(`Unknown option: '${options.at(options[0] === '--help' ? 1 : 0)}'`), stderr);
-  }
-  assert.deepEqual(everything(), before);
+test('install.sh --uninstall: with the whole folder linked to the clone, the originals stay', () => {
+  const clone = join(newDir(), 'clone');
+  for (const folder of ['skills', 'agents', 'harness/bin']) cpSync(join(ROOT, folder), join(clone, folder), { recursive: true });
+  for (const folder of ['skills', 'agents']) symlinkSync(join(clone, folder), claude(folder));
+  unfinished(script('--uninstall'));
+  assert.deepEqual(readdirSync(join(clone, 'skills')).sort(), [...SKILLS].sort());
+  assert.deepEqual(readdirSync(join(clone, 'agents')).sort(), AGENTS.map((name) => `${name}.md`));
 });
 
-test('install.sh: the help and the rejection also work from a clone in ~/.claude', () => {
-  cpSync(join(BIN, '..', '..', 'install.sh'), join(cli.home, '.claude', 'install.sh'));
-  const run = (option) => spawnSync('bash', [join(cli.home, '.claude', 'install.sh'), option], { env: cli.env, encoding: 'utf8' });
-  const [help, unknown] = [run('--help'), run('--uninstall')];
-  assert.deepEqual([help.status, unknown.status], [0, 1]);
-  assert.match(help.stdout, /^Usage:/);
-  assert.match(unknown.stderr, /Unknown option/);
+test('install.sh --uninstall: also cleans the settings of CLAUDE_CONFIG_DIR, where the hooks were copied', () => {
+  oldInstall();
+  cli.env.CLAUDE_CONFIG_DIR = newDir();
+  const copied = join(cli.env.CLAUDE_CONFIG_DIR, 'settings.json');
+  writeFileSync(copied, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }, { type: 'command', command: STOP }] }] } }));
+  ok(script('--uninstall'));
+  assert.deepEqual(JSON.parse(readFileSync(copied, 'utf8')), { hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] } });
+  assert.deepEqual(saved(), OWN);
 });
 
-test('install.sh: the help and the rejection do not need a user folder', () => {
-  delete cli.env.HOME;
-  const [help, unknown] = [install('--help'), install('--uninstall')];
-  assert.deepEqual([help.status, unknown.status], [0, 1]);
-  assert.match(help.stdout, /^Usage:/);
-  assert.match(unknown.stderr, /Unknown option/);
-});
-
-test('install.sh: a broken settings.json is not overwritten', () => {
+test('install.sh --uninstall: a broken settings.json is not overwritten, and the links stay too', () => {
+  oldInstall();
   save('{ broken');
-  const result = install();
+  const before = everything();
+  const result = script('--uninstall');
   assert.equal(result.status, 1, result.stdout);
   assert.match(result.stderr, /settings\.json/);
   assert.equal(text(), '{ broken');
+  assert.deepEqual(everything(), before);
+});
+
+test('install.sh --guards and --remove-guards do only that', () => {
+  ok(script('--guards'));
+  assert.equal(existsSync(settings), false);
+  ok(script('--guards', 'merge'));
+  assert.deepEqual(deny(), MERGE);
+  ok(script('--remove-guards'));
+  assert.deepEqual(deny(), []);
+});
+
+test('install.sh: alone it installs nothing and says how it is done now', () => {
+  const before = everything();
+  const { status, stderr } = script();
+  assert.equal(status, 1);
+  assert.match(stderr, /\/plugin install devline --marketplace JvegaG\/devline-harness/);
+  assert.deepEqual(everything(), before);
+});
+
+test('install.sh: the help and the rejection change nothing and do not need a user folder', () => {
+  const before = everything();
+  delete cli.env.HOME;
+  for (const option of ['--help', '-h']) {
+    const { stdout } = ok(script(option));
+    for (const name of ['--uninstall', '--guards', '--remove-guards', 'merge, secrets, discard']) assert.ok(stdout.includes(name), name);
+  }
+  for (const [options, named] of [[['--guards=merge'], '--guards=merge'], [['install'], 'install'], [[''], ''], [['--help', '--uninstall'], '--uninstall'], [['--uninstall', 'x'], 'x']]) {
+    const { status, stderr } = script(...options);
+    assert.equal(status, 1, options.join(' '));
+    assert.ok(stderr.includes(`Unknown option: '${named}'`), stderr);
+  }
+  assert.deepEqual(everything(), before);
 });
 
 test('settings kept in another folder: the link stays, with the permissions the file had', () => {
@@ -215,8 +316,8 @@ test('settings kept in another folder: the link stays, with the permissions the 
   mkdirSync(join(cli.home, '.claude'), { recursive: true });
   const link = join(cli.home, '.claude', 'settings.json');
   symlinkSync(real, link);
-  assert.equal(cli.run('setup.mjs', 'hooks', link).status, 0);
+  assert.equal(cli.run('setup.mjs', 'guards', link, 'merge').status, 0);
   assert.ok(lstatSync(link).isSymbolicLink());
   assert.equal(statSync(real).mode & 0o777, 0o644);
-  assert.ok(JSON.parse(readFileSync(real, 'utf8')).hooks.Stop);
+  assert.deepEqual(JSON.parse(readFileSync(real, 'utf8')).permissions.deny, MERGE);
 });

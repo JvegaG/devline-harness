@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
-# Installs the harness in ~/.claude: links skills, agents and harness to this clone,
-# registers the hooks and checks the dependencies.
-# It is safe to repeat. The options are in `usage`.
+# The harness is installed as a Claude Code plugin. This script only takes out the installation
+# that earlier versions made in ~/.claude, and manages the optional guards.
 set -euo pipefail
 
 usage() {
   cat <<'TEXT'
-Usage: bash install.sh [option]
+The harness is now a Claude Code plugin. To install it, open claude and write:
 
-  (nothing)           installs the harness in ~/.claude, or repeats the install after moving the clone
+  /plugin install devline --marketplace JvegaG/devline-harness
+
+Usage of this script: bash install.sh <option>
+
+  --uninstall         takes out the links and hooks it used to create in ~/.claude. Your data and everything else stay
   --guards            shows the optional permission guards and changes nothing
   --guards <groups>   adds those groups, separated by commas: merge, secrets, discard
   --remove-guards     takes out the guards it added
@@ -16,71 +19,50 @@ Usage: bash install.sh [option]
 TEXT
 }
 
-# Before looking at the machine: a doubt about the options must not depend on it, nor install anything.
-unknown() { echo "Unknown option: '$1'. Nothing was installed." >&2; usage >&2; exit 1; }
-action="${1-install}"
+# Before looking at the machine: a doubt about the options must not depend on it, nor change anything.
+unknown() { echo "Unknown option: '$1'. Nothing was changed." >&2; usage >&2; exit 1; }
+action="${1-}"
 case "$action" in
   --guards | --remove-guards) ;;
+  --uninstall) [ $# -eq 1 ] || unknown "$2" ;;
   -h | --help) [ $# -eq 1 ] || unknown "$2"; usage; exit 0 ;;
-  *) [ $# -eq 0 ] || unknown "$1" ;;
+  *) [ $# -eq 0 ] || unknown "$1"; echo "Nothing was installed." >&2; usage >&2; exit 1 ;;
 esac
 
 src="$(cd "$(dirname "$0")" && pwd -P)"
-dest="$HOME/.claude"
-stamp="$(date +%Y%m%d-%H%M%S)"
-ok() { printf '  ✓ %s\n' "$1"; }
-warn() { printf '  ⚠ %s\n' "$1"; }
-
-if [ "$src" = "$(cd "$dest" 2>/dev/null && pwd -P)" ]; then
-  echo "The clone cannot be ~/.claude: clone it into another folder and run install.sh again from there." >&2
-  exit 1
-fi
+setup="$src/harness/bin/setup.mjs"
+settings="$HOME/.claude/settings.json"
+# shellcheck source=harness/bin/lib/node.sh
+. "$src/harness/bin/lib/node.sh"
+require_node
 
 case "$action" in
-  --guards) shift; exec node "$src/harness/bin/setup.mjs" guards "$dest/settings.json" "$@" ;;
-  --remove-guards) shift; exec node "$src/harness/bin/setup.mjs" guards "$dest/settings.json" --remove "$@" ;;
+  --guards) shift; exec node "$setup" guards "$settings" "$@" ;;
+  --remove-guards) shift; exec node "$setup" guards "$settings" --remove "$@" ;;
 esac
 
-# Claude orchestrates and is the only one required: without it nobody can use the skills.
-# Inside one of its sessions (CLAUDECODE) the program may not be on the PATH.
-if [ -z "${CLAUDECODE:-}" ] && ! command -v claude >/dev/null; then
-  echo "Claude Code is missing, and it is the one that orchestrates: install it (https://code.claude.com/docs) and run install.sh again." >&2
-  exit 1
-fi
-
-link() {
-  local from="$1" to="$2"
-  if [ "$from" -ef "$to" ]; then return; fi
-  if [ -e "$to" ] || [ -L "$to" ]; then mv "$to" "$to.bak-$stamp"; warn "$to already existed: saved as $to.bak-$stamp"; fi
-  ln -s "$from" "$to"
+guide="https://github.com/JvegaG/devline-harness/blob/main/docs/en/migrating.md"
+finished=yes
+# Code 2 says that something was left on purpose; any other one is a failure.
+take_out() {
+  local code=0
+  node "$setup" uninstall "$1" || code=$?
+  case "$code" in 0) ;; 2) finished=no ;; *) exit "$code" ;; esac
 }
 
-node "$src/harness/bin/setup.mjs" hooks "$dest/settings.json"
+echo "Looking for what install.sh created"
+take_out "$settings"
+# Whoever keeps their settings in another folder was told to copy the hooks there.
+other="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json"
+if ! [ "$other" -ef "$settings" ] && [ "$other" != "$settings" ]; then take_out "$other"; fi
 
-echo "Agent harness → $dest"
-mkdir -p "$dest/skills" "$dest/agents"
-for skill in forge polish land calibrate; do link "$src/skills/$skill" "$dest/skills/$skill"; done
-for agent in "$src"/agents/*.md; do link "$agent" "$dest/agents/$(basename "$agent")"; done
-link "$src/harness" "$dest/harness"
-ok "skills, agents and harness linked to $src"
+if [ "$finished" = no ]; then
+  echo "NOT finished: what is listed above is still in place, and this script does not touch it. What to do: $guide" >&2
+  exit 2
+fi
 
 data="${HARNESS_DATA_DIR:-.local/share/devline-harness}"
 case "$data" in /*) ;; *) data="$HOME/$data" ;; esac
-mkdir -p "$data/ledger" "$data/lessons" "$data/profiles"
-chmod 700 "$data"
-ok "your measurements, lessons and profiles: $data"
-
-echo "Dependencies"
-# 22.13 brings stripTypeScriptTypes, which bite uses to drop breaks that do not compile.
-node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 13) ? 0 : 1)' && ok "node $(node -v)" || warn "node $(node -v): 22.13 or later is needed"
-command -v git >/dev/null && ok "git" || warn "git is missing"
-command -v gitleaks >/dev/null && ok "gitleaks (second look for secrets)" || warn "gitleaks is missing: preflight looks for secrets with its own patterns only"
-if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then ok "gh is logged in"; else warn "gh is not installed or not logged in: /land and the sweep need it (gh auth login)"; fi
-echo "Providers (Claude always orchestrates; the rest are optional)"
-node "$dest/harness/bin/trust.mjs" quota | sed 's/^/  /' || true
-
-echo "Tests"
-scratch="$(mktemp -d)"; trap 'rm -rf "$scratch"' EXIT
-if (cd "$dest/harness" && env -u HARNESS_LEDGER -u HARNESS_POLICY HARNESS_DATA_DIR="$scratch" node --test test/*.test.mjs >/dev/null 2>&1); then ok "harness tests are green"; else warn "some tests fail: cd ~/.claude/harness && node --test test/*.test.mjs"; fi
-echo "Done. Open claude and use /forge, /land, /polish or /calibrate."
-echo "Optional permission guards are available with bash install.sh --guards."
+if [ -d "$data" ]; then echo "Your measurements, lessons and profiles stay in $data: the plugin uses the same folder."; fi
+if [ -e "$data/guards.json" ]; then echo "The guards you added stay too. To take them out: bash install.sh --remove-guards"; fi
+echo "Now open claude and write: /plugin install devline --marketplace JvegaG/devline-harness"

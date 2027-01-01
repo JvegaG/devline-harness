@@ -289,7 +289,7 @@ test('stop hook: code without checks blocks and names what is missing and the wa
   implement();
   const result = stop();
   blocks(result);
-  for (const pattern of [/never/i, /trust\.mjs checks/, /pause/, /--abandon/]) assert.match(result.stderr, pattern);
+  for (const pattern of [/never/i, /devline trust checks/, /pause/, /--abandon/]) assert.match(result.stderr, pattern);
   lets(stop({ session_id: 'another-session' }));
 });
 
@@ -605,4 +605,9 @@ test('open: warns while the Stop hook is not registered', () => {
   assert.match(says(), warning);
   writeFileSync(join(config, 'settings.json'), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'bash ~/.claude/harness/bin/stop-check.sh' }] }] } }));
   assert.doesNotMatch(says(), warning);
+  assert.doesNotMatch(says(), /runs twice/);
+  cli.env.DEVLINE_PLUGIN = '1';
+  assert.match(says(), /runs twice.*migrating\.md/);
+  writeFileSync(join(config, 'settings.json'), '{}');
+  assert.doesNotMatch(says(), /⚠ .*settings\.json/);
 });
