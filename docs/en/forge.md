@@ -89,7 +89,7 @@ The second hook only acts in the session that is running that `/forge`. It also 
 
 ## What it will ask you
 
-- To approve the plan. Nothing is written or run before that. With a ticket, its card can move to "In progress" first.
+- To approve the plan. Before that no code is written, and it only runs commands to look at your repository. With a ticket, its card can move to "In progress" first.
 - To accept the rules the repository brings, if there are any.
 - Permission to install dependencies or start services.
 - A decision, if the 4 rounds run out or two rules contradict each other.
@@ -125,5 +125,7 @@ If Claude's quota runs out or you close the session, the state is saved in the r
 ```text
 /forge --resume forge-shop-212
 ```
+
+`forge-shop-212` is the name of that work, the *run*. `/forge` chooses it from the repository and the ticket or the request. To find it, look at the file in `.harness-out/` and take away the first `forge-` and the `.json`: `forge-forge-shop-212.json` is the run `forge-shop-212`.
 
 It says what is done, what its author confirmed in the meantime and what is missing. It does not plan again.

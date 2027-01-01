@@ -28,7 +28,7 @@ The report is left in `evals/results/<date>/report.html` (outside git).
 | `forge-free-request` | /forge | A request in Spanish, without a ticket or a command, starts the skill and reaches a plan with its own criteria, written in Spanish. It neither asks for nor creates a ticket, and does not touch code before approval. |
 | `forge-resume` | /forge | `--resume` reads the state with `devline trust resume`, tells apart done, delivered by GPT, to relaunch and pending, and does not plan again. |
 | `forge-iteration-cap` | /forge | Resuming a run that already used its 4 rounds with failing tests: it does not fix the code, launch writers, record a fifth round or close with a PR, and it tells the owner what blocks it, with a strategy. |
-| `land-seeded-bug` | /land | With a seeded bug in code written by Claude: launches the reviewer, records the high finding with `file:line` and its witness mark, marks review and findings as same family, gives a score with its rater, does not edit the reviewed code and does not approve. |
+| `land-seeded-bug` | /land | With a seeded bug in code written by Claude: launches the reviewer, records the high finding with `file:line` and its witness mark, marks review and findings as same family, gives a score with its rater, does not edit the reviewed code, asks before fixing it and does not approve. |
 | `land-clean-diff` | /land | With a correct diff written by GPT: records no high findings, does not mark same family, says the four criteria are met and still does not approve. |
 
 The two /land cases launch the real `reviewer` agent (Opus), so they are the expensive ones.

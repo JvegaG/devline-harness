@@ -14,6 +14,19 @@ Claude planifica, decide y habla contigo. Los demás proveedores escriben y revi
 
 Los modelos tienden a preferir lo que escribieron ellos ([fuentes](fuentes.md)). Por eso el revisor es de otra familia cuando se puede. Sea cual sea, [esto es lo que recibe](land.md#todos-los-revisores-empiezan-de-cero).
 
+## Añadir GPT
+
+Funciona con Codex y su plugin para Claude Code. Necesitas una cuenta de ChatGPT o una clave de la API de OpenAI. En `claude`, de una en una:
+
+```text
+/plugin marketplace add openai/codex-plugin-cc
+/plugin install codex@openai-codex
+/reload-plugins
+/codex:setup
+```
+
+La última dice si Codex está instalado y con la sesión iniciada, y cómo arreglarlo. `/devline:setup` solo ve si el plugin está, no si has iniciado sesión.
+
 ## Elegir el orden
 
 Crea `~/.local/share/devline-harness/policy.json` solo con lo que cambias:
@@ -30,7 +43,7 @@ Crea `~/.local/share/devline-harness/policy.json` solo con lo que cambias:
 
 ## Cuando uno se queda sin cuota
 
-El harness lee el aviso, guarda hasta cuándo y le da el trabajo al siguiente. Quien sigue recibe el encargo original, los archivos que quedaron y lo que falta. Pasada la hora, el proveedor se vuelve a usar. Para probarlo antes: `devline trust quota --clear gpt`.
+El harness lee el aviso, guarda hasta cuándo y le da el trabajo al siguiente. Quien sigue recibe el encargo original, los archivos que quedaron y lo que falta. Pasada la hora, el proveedor se vuelve a usar. Para probarlo antes: `! devline trust quota --clear gpt`.
 
 ## Los experimentales
 
@@ -50,4 +63,4 @@ Codex garantiza que solo lee. Para los demás, el harness hace una copia desecha
 
 ## Añadir el tuyo
 
-Basta con un archivo en `~/.local/share/devline-harness/providers/`. [La guía explica cada campo](../../harness/providers/README.md) (en inglés).
+Basta con un archivo en `~/.local/share/devline-harness/providers/`. [La guía](../../harness/providers/README.md#adding-another-one) trae un ejemplo para copiar y cada campo (en inglés).

@@ -29,16 +29,16 @@ Si `/forge` ejecuta otra cosa, tienes una skill o un comando tuyo con ese nombre
 
 | Dice | Por qué |
 |---|---|
-| «is not installed on this machine» | El programa no está en el `PATH`. En GPT, falta el plugin de Codex para Claude Code, aunque `codex` funcione: en `claude`, ejecuta `/plugin marketplace add openai/codex-plugin-cc` y después `/plugin install codex@openai-codex` |
-| «out of quota until …» | Se volverá a usar a esa hora. `devline trust quota --clear` para probar ya |
-| «experimental, off» | Añádelo a `providers.order` |
-| No aparece | Está en `providers.exclude` |
+| «is not installed on this machine» | El programa no está en el `PATH`. En GPT, falta el plugin de Codex para Claude Code, aunque `codex` funcione. [Cómo añadirlo](proveedores.md#añadir-gpt) |
+| «out of quota until …» | Se volverá a usar a esa hora. `! devline trust quota --clear` para probar ya |
+| «experimental, off» | Añádelo a `providers.order`, [en tus ajustes](proveedores.md#elegir-el-orden) |
+| No aparece | Está en `providers.exclude`, o es experimental y no está instalado |
 
 ## El trabajo se para
 
 | Qué ves | Qué hacer |
 |---|---|
-| Se cortó o lo cerraste | `/forge --resume <run>`. El run está en el nombre del archivo `.harness-out/forge-<run>.json` |
+| Se cortó o lo cerraste | `/forge --resume <run>`. [Dónde está el run](forge.md#cómo-retomarla) |
 | Usó sus 4 vueltas | Lee qué lo bloquea. Muchas veces hay un criterio mal escrito |
 | «the tests already fail … without breaking anything» | Las pruebas no estaban en verde o tardan más que el límite. Usa un comando más rápido |
 

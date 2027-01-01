@@ -33,9 +33,9 @@ Una vez por semana, unos cinco minutos. Los primeros días no dice nada útil: n
 ## Ejemplo
 
 ```text
-/calibrate sweep shop
+/calibrate sweep ~/code/shop
 /calibrate label
-/calibrate seed shop
+/calibrate seed ~/code/shop
 /calibrate report
 ```
 

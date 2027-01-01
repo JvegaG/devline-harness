@@ -29,16 +29,16 @@ If `/forge` runs something else, you have a skill or command of your own with th
 
 | It says | Why |
 |---|---|
-| "is not installed on this machine" | The program is not on the `PATH`. For GPT, the Codex plugin for Claude Code is missing, even if `codex` works: in `claude`, run `/plugin marketplace add openai/codex-plugin-cc` and then `/plugin install codex@openai-codex` |
-| "out of quota until …" | It will be used again then. `devline trust quota --clear` to try now |
-| "experimental, off" | Add it to `providers.order` |
-| It does not appear | It is in `providers.exclude` |
+| "is not installed on this machine" | The program is not on the `PATH`. For GPT, the Codex plugin for Claude Code is missing, even if `codex` works. [How to add it](providers.md#add-gpt) |
+| "out of quota until …" | It will be used again then. `! devline trust quota --clear` to try now |
+| "experimental, off" | Add it to `providers.order`, [in your settings](providers.md#choose-the-order) |
+| It does not appear | It is in `providers.exclude`, or it is experimental and is not installed |
 
 ## The work stops
 
 | What you see | What to do |
 |---|---|
-| It was cut or you closed it | `/forge --resume <run>`. The run is in the name of the file `.harness-out/forge-<run>.json` |
+| It was cut or you closed it | `/forge --resume <run>`. [Where to find the run](forge.md#how-to-resume-it) |
 | It used its 4 rounds | Read what blocks it. Often a criterion is badly written |
 | "the tests already fail … without breaking anything" | The tests were not green, or take longer than the limit. Use a faster command |
 

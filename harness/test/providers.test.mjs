@@ -38,6 +38,24 @@ function addProvider(id, script, { file = id, ...extra } = {}) {
 const agent = (id, { mode = 'write', label = 'b1' } = {}) => cli.run('agent.sh', id, label, repo.dir, mode, 'low', cli.file('order.md', 'build the block'));
 const reportOf = (label = 'b1') => join(repo.dir, '.harness-out', `${label}.json`);
 
+test('the example of the guide works as it is, copied to the folder of the user', () => {
+  const [, example] = /```js\n([\s\S]*?)```/.exec(readFileSync(join(BIN, '..', 'providers', 'README.md'), 'utf8'));
+  mkdirSync(providersDir(), { recursive: true });
+  writeFileSync(join(providersDir(), 'mycli.mjs'), example.replace(/^ {3}/gm, ''));
+  const settings = (order) => writeFileSync(join(providersDir(), '..', 'policy.json'), JSON.stringify({ providers: { order, exclude: ['gpt', 'gemini', 'grok'] } }));
+  settings(['mycli']);
+  assert.match(cli.trust('quota').stdout, /mycli: My CLI is not installed/);
+  const program = (script) => writeFileSync(join(cli.home, 'bin', 'mycli'), `#!/usr/bin/env bash\n[ "$1" = --version ] && exit 0\n${script}\n`, { mode: 0o755 });
+  program(`grep -q 'build the block' || exit 9\necho 'export {}' > new.ts\n${answer(DONE)}`);
+  assert.match(cli.trust('quota').stdout, /mycli: available \(experimental\)/);
+  const done = agent('mycli');
+  assert.equal(done.status, 0, done.stderr);
+  program("echo 'Error: quota exceeded'; exit 1");
+  assert.equal(agent('mycli', { label: 'b2' }).status, 4);
+  settings([]);
+  assert.doesNotMatch(cli.trust('quota').stdout, /Writes first: mycli/);
+});
+
 test("a user's provider writes with the same contract as the harness's own", () => {
   addProvider('fake', `cat > received.txt; echo "$1 $2 $3" >> received.txt; ${answer({ ...DONE, files: ['received.txt'] })}`);
   const result = agent('fake');

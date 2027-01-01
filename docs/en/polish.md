@@ -48,7 +48,7 @@ There is no example with real output here: this skill has no test case yet.
 |---|---|---|
 | It stops at the start | The tests of `main` are not green | Fix them first |
 | "the base wins" | No candidate was clearly better | Nothing: it is a valid result |
-| An edit to a test is blocked | The hook is protecting the tests | Correct while it runs |
+| An edit to a test is blocked | The hook is protecting the tests | Nothing: it is meant to happen while `/polish` runs |
 | Tests still blocked afterwards | It was cut and left its lock | `rm "$(git rev-parse --git-common-dir)/harness-polish.lock"` |
 
 ## How to resume it

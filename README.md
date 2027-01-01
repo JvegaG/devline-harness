@@ -184,7 +184,7 @@ flowchart TD
   E --> F["The verdict says that<br/>both are the same family"]
 ```
 
-If another provider runs out of quota, the work goes on. If it is Claude, it stops, because it is the one that directs: what was done is saved, and you continue later with `/forge --resume`.
+If another provider runs out of quota, the work goes on. If it is Claude, it stops, because it is the one that directs: what was done is saved, and you continue later with [`/forge --resume <run>`](docs/en/forge.md#how-to-resume-it).
 
 ```mermaid
 flowchart TD
@@ -243,4 +243,4 @@ Your measurements and settings are not in the plugin, so they stay when you upda
 | | | [Evals](docs/en/evals.md) |
 | | | [Sources](docs/en/sources.md) |
 
-Ideas and failures are welcome in [issues](https://github.com/JvegaG/devline-harness/issues). To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md). License: [MIT](LICENSE).
+Ideas and failures are welcome in [issues](https://github.com/JvegaG/devline-harness/issues). What changes in each version is in the [changelog](CHANGELOG.md). To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md). License: [MIT](LICENSE).

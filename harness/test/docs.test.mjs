@@ -87,7 +87,7 @@ test('a new user never reads about migrating: only the guide for it does, and it
 });
 
 test('no internal link is broken', () => {
-  const broken = PAIRS.flat().flatMap((file) =>
+  const broken = [...PAIRS.flat(), 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'evals/README.md', 'harness/README.md'].flatMap((file) =>
     links(read(file))
       .filter((target) => !/^https?:/.test(target))
       .filter((target) => {

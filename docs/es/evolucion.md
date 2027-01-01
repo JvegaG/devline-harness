@@ -2,7 +2,7 @@
 
 [English](../en/evolution.md) · [Volver al README](../../README.es.md)
 
-Este harness se usó en privado durante un mes antes de publicarse. Aquí se conservan los números de versión de esa época para contar qué cambió y por qué. La 3.4 es la primera pública, publicada como `v1.0.0`.
+Este harness se usó en privado durante un mes antes de publicarse. Aquí se conservan los números de versión de esa época para contar qué cambió y por qué. La 3.6 es la primera pública. Desde ahí, cada versión está en el [registro de cambios](../../CHANGELOG.md) (en inglés).
 
 ## De un vistazo
 
@@ -18,20 +18,22 @@ timeline
   section Para cualquiera
     28 dic : v3.3, cualquier petición y proveedor
     30 dic : v3.4, un programa comprueba lo importante
+    31 dic : v3.5, un comando lo instala : v3.6, dice lo que falta
 ```
 
-| | v1 | v2 | v3 | v3.1 | v3.2 | v3.3 | v3.4 |
-|---|---|---|---|---|---|---|---|
-| Fecha (2026) | 27 nov | 6 dic | 11 dic | 22 dic | 22 dic | 28 dic | 30 dic |
-| Revisión al construir | cada bloque | cada bloque | solo si algo falla | igual | igual | igual | igual |
-| Comentarios de gusto | sin límite | igual | igual | igual | igual | igual | 5 como máximo, sin otra revisión |
-| Revisores en `/land` | 2 | 2 | 1, o 2 si hace falta | igual | igual, también sin GPT | igual | igual |
-| Cuándo termina GPT | acaba el proceso | igual | igual | igual | lo confirma y se comprueba | igual, para cualquier proveedor | igual |
-| La precisión sale de | etiquetas de Claude | tuyas y automáticas | igual | igual | solo lo que juzgas tú | igual | igual |
-| Seguridad | rutas sensibles | igual | igual | más caminos de fallo | diez áreas, siempre | también secretos escritos en un merge | también bloqueos opcionales |
-| Ticket | se esperaba | se esperaba | se esperaba | se esperaba | se esperaba | opcional | opcional |
-| Pruebas de aceptación | con el código | igual | igual | igual | igual | igual | antes del código, y bloqueadas |
-| «Terminado» lo comprueba | Claude | Claude | Claude | Claude | Claude | Claude | un programa |
+| | v1 | v2 | v3 | v3.1 | v3.2 | v3.3 | v3.4 | v3.5 y v3.6 |
+|---|---|---|---|---|---|---|---|---|
+| Fecha (2026) | 27 nov | 6 dic | 11 dic | 22 dic | 22 dic | 28 dic | 30 dic | 31 dic |
+| Revisión al construir | cada bloque | cada bloque | solo si algo falla | igual | igual | igual | igual | igual |
+| Comentarios de gusto | sin límite | igual | igual | igual | igual | igual | 5 como máximo, sin otra revisión | igual |
+| Revisores en `/land` | 2 | 2 | 1, o 2 si hace falta | igual | igual, también sin GPT | igual | igual | igual |
+| Cuándo termina GPT | acaba el proceso | igual | igual | igual | lo confirma y se comprueba | igual, para cualquier proveedor | igual | igual |
+| La precisión sale de | etiquetas de Claude | tuyas y automáticas | igual | igual | solo lo que juzgas tú | igual | igual | igual |
+| Seguridad | rutas sensibles | igual | igual | más caminos de fallo | diez áreas, siempre | también secretos escritos en un merge | también bloqueos opcionales | igual |
+| Ticket | se esperaba | se esperaba | se esperaba | se esperaba | se esperaba | opcional | opcional | igual |
+| Pruebas de aceptación | con el código | igual | igual | igual | igual | igual | antes del código, y bloqueadas | igual |
+| «Terminado» lo comprueba | Claude | Claude | Claude | Claude | Claude | Claude | un programa | igual |
+| Instalarlo | clonar y un script | igual | igual | igual | igual | igual | igual | un comando en Claude Code |
 
 ## v1: trabajar con método
 
@@ -74,6 +76,12 @@ timeline
 **Problema.** Tres promesas eran solo instrucciones: no cambiar las pruebas para que pasen, no decir «terminado» sin comprobar y no mergear nunca. Una instrucción se puede olvidar en una sesión larga.
 **Cambio.** Las pruebas de aceptación se escriben antes del código, tienen que fallar y se bloquean. Un hook no deja terminar a Claude mientras el código actual no haya pasado las comprobaciones. Quien quiera puede hacer además que Claude Code se niegue a mergear, abrir secretos o tirar trabajo. La revisión recibe hechos y no opiniones, limita los comentarios de gusto, separa los fallos que ya estaban y lee el `REVIEW.md` del repositorio desde su rama principal.
 **Resultado.** Comprobado con sesiones de verdad y con sus propias pruebas. Aún no se ha medido si reduce los fallos que se escapan.
+
+## v3.5 y v3.6: instalarlo no es un trabajo
+
+**Problema.** Para usarlo había que clonar el repositorio y ejecutar un script que escribía en tu carpeta de Claude Code. Actualizarlo se hacía a mano, y quitarlo también. Y si faltaba algo, como tu nombre en git, te enterabas cuando el trabajo se paraba a medias.
+**Cambio.** Es un plugin de Claude Code: un comando lo instala, y otros lo actualizan y lo quitan. `/devline:setup` mira la máquina, dice qué falta y avisa si algo tuyo se llama igual. No cambia nada por su cuenta.
+**Resultado.** Comprobado con sesiones de verdad en carpetas de usuario vacías: instalarlo, una primera petición, actualizarlo y desinstalarlo. Aún no lo ha probado nadie que no lo conociera, ni en macOS.
 
 ## Qué queda
 

@@ -1,8 +1,8 @@
 # Per-repo profiles (optional)
 
-`bin/profile.mjs` detects the stack, the gates and the kind of project of any repo by itself. Your profiles are kept in `~/.local/share/devline-harness/profiles/<server>/<owner>/<repo>.json`, in lower case, such as `profiles/github.com/ana/shop.json`, outside this repo. Without a remote on a server they go in `profiles/_local/`; the exact path is the "Lessons" one that `profile.mjs` shows, with `profiles` and `.json`. They are kept like this so that someone else's repo with the same name does not use yours.
+`devline profile` detects the stack, the gates and the kind of project of any repo by itself. Your profiles are kept in `~/.local/share/devline-harness/profiles/<server>/<owner>/<repo>.json`, in lower case, such as `profiles/github.com/ana/shop.json`, outside this repo. Without a remote on a server they go in `profiles/_local/`; the exact path is the "Lessons" one that `devline profile` shows, with `profiles` and `.json`. They are kept like this so that someone else's repo with the same name does not use yours.
 
-You only need a profile for what **cannot be detected**. A `.harness.json` in the root of the repo does the same and wins over yours, but it comes with the repo and anyone could have written it: nothing in it is used until you see all of it and accept it with `profile.mjs <repo> --trust <fingerprint>`. Only what adds human review applies from the start, and it can never remove what you ask for.
+You only need a profile for what **cannot be detected**. A `.harness.json` in the root of the repo does the same and wins over yours, but it comes with the repo and anyone could have written it: nothing in it is used until you see all of it and accept it with `! devline profile <repo> --trust <fingerprint>`, written in `claude`. Only what adds human review applies from the start, and it can never remove what you ask for.
 
 Accepted keys (all optional; arrays are added up, objects are merged). Any other key or type is an error:
 

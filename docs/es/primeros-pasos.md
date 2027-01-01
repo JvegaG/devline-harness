@@ -13,7 +13,7 @@ Los programas del harness escriben en inglés. Los agentes te responden en tu id
 | git | Las ramas y saber si el código ha cambiado |
 | `gh`, con la sesión iniciada (opcional) | Pull requests y tickets de GitHub |
 | `gitleaks` (opcional) | Una segunda búsqueda de secretos antes de publicar |
-| Codex y su plugin de Claude Code (opcional) | Para que GPT pueda escribir y revisar |
+| Codex y su plugin de Claude Code (opcional) | Para que GPT pueda escribir y revisar. [Cómo añadirlo](proveedores.md#añadir-gpt) |
 
 ## Instalar
 
@@ -51,7 +51,8 @@ En una sesión de `claude`, escribe `/devline:setup`. No cambia nada. Te dice si
 
 | Qué mira | Si falta |
 |---|---|
-| Node y git, y si git sabe tu nombre y tu correo | No puedes empezar: arréglalo antes |
+| Node y git | No puedes empezar: arréglalo antes |
+| Si git sabe tu nombre y tu correo | Git se niega a hacer commits. Sale `✗` dentro de un repositorio y `⚠` fuera, porque puedes tenerlo puesto en cada repositorio |
 | `gh` y su sesión | Puedes trabajar, pero sin pull requests ni issues de GitHub |
 | `gitleaks` | El harness busca secretos por su cuenta, sin la segunda búsqueda |
 | Quién puede trabajar además de Claude | Claude escribe y revisa |
