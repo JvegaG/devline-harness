@@ -47,7 +47,7 @@ Only for whoever maintains the repository. What is in `main` is what people rece
 And after merging:
 
 1. Update it as a user does: `claude plugin marketplace update devline` and `claude plugin update devline@devline`. Open a session and write `/devline:setup`.
-2. Tag that commit of `main` with the number: `git tag v3.6.1 && git push origin v3.6.1`.
+2. Tag that commit of `main` with the number: `git tag v3.6.2 && git push origin v3.6.2`.
 3. Create the release on GitHub from that tag, with its part of the changelog.
 
 If a version comes out wrong, revert it and raise the number again, instead of going back to the old one: each number has to mean one single version.

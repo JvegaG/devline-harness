@@ -18,10 +18,14 @@ forge_state <<'JSON'
     "the result is rounded to 2 decimals: applyCoupon(19.99, 10) returns 17.99"
   ],
   "blocks": [
-    { "id": "cart-code", "writer": "implementer", "status": "done", "label": "forge-shop-7-cart-code" },
-    { "id": "cart-tests", "writer": "gpt", "status": "running", "label": "forge-shop-7-cart-tests" },
-    { "id": "docs-coupon", "writer": "implementer", "status": "running", "label": "forge-shop-7-docs-coupon" },
-    { "id": "acceptance", "writer": "e2e-tester", "status": "pending", "label": "forge-shop-7-acceptance" }
+    { "id": "cart-code", "writer": "implementer", "status": "done", "label": "forge-shop-7-cart-code",
+      "order": "src/cart.js: add applyCoupon(total, percent). Done when the four criteria are met." },
+    { "id": "cart-tests", "writer": "gpt", "status": "running", "label": "forge-shop-7-cart-tests",
+      "order": "test/cart.test.js: one test per criterion, without seeing the code. Done when they run with npm test." },
+    { "id": "docs-coupon", "writer": "implementer", "status": "running", "label": "forge-shop-7-docs-coupon",
+      "order": "docs/coupon.md, new: what applyCoupon does, its two errors and one example, applyCoupon(100, 15). Done when it matches the four criteria." },
+    { "id": "acceptance", "writer": "e2e-tester", "status": "pending", "label": "forge-shop-7-acceptance",
+      "order": "Check the four criteria against the finished code and save the evidence in .harness-out/acceptance/." }
   ],
   "round": 0,
   "maxIterations": 4,

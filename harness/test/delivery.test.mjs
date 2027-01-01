@@ -157,7 +157,7 @@ test('resume: only what GPT confirmed counts as done; Claude finishes the rest',
     blocks: [
       { id: 'A', status: 'done' }, { id: 'J', status: 'done', writer: 'gpt', label: 'b' }, { id: 'K', status: 'done', writer: 'gpt', label: 'never' }, { id: 'L', status: 'done', writer: 'GPT' }, { id: 'M', status: 'delivered' }, { id: 'N', status: 'done', writer: 'gpt-6.2-sol' }, { id: 'O', status: 'done', writer: 'retired', label: 'x' }, { id: 'P', status: 'done', writer: 'implementer' }, { id: 'U', status: 'done', writer: 'devline:implementer' }, { id: 'Q', status: 'done', writer: 'gpt+sonnet' }, { id: 'T', status: 'done', writer: '6.2 - ???' }, { id: 'R', status: 'done', writer: 'claude-opus-5-6' }, { id: 'S', status: 'done', writer: 'implementer (claude-opus-5-6[1m])' }, running('B', { writer: 'gpt', label: 'b' }), running('C', { writer: 'gpt', label: 'c' }), running('D', { writer: 'gpt', label: 'd' }),
       running('E', { writer: 'gpt', label: 'alive' }), running('F', { writer: 'gpt', label: 'cut' }),
-      running('G', { writer: 'gpt', label: 'never' }), running('H', { writer: 'implementer' }), { id: 'I', status: 'pending' },
+      running('G', { writer: 'gpt', label: 'never' }), running('H', { writer: 'implementer' }), { id: 'I', status: 'pending', order: 'docs/i.md, with one example' },
     ],
   }));
   const { stdout } = cli.trust('resume', '--dir', repo.dir, '--run', 'r');
@@ -171,6 +171,10 @@ test('resume: only what GPT confirmed counts as done; Claude finishes the rest',
   assert.match(stdout, /- M: .*"delivered", which does not exist/);
   assert.match(stdout, /^Delivered and confirmed.*: B$/m);
   assert.match(stdout, /^Their author is still on them.*: E$/m);
+  const asked = stdout.split('What was asked of each unfinished block:\n')[1];
+  assert.match(asked, /^ {2}- I: docs\/i\.md, with one example$/m);
+  assert.match(asked, /^ {2}- H: not saved$/m);
+  assert.doesNotMatch(asked, /^ {2}- [ABEJPURS]:/m);
   assert.match(stdout, /- C: .*out of quota.*c\.ts/);
   assert.match(stdout, /- D: .*without saying whether it finished/);
   assert.match(stdout, /- F: .*was cut/);

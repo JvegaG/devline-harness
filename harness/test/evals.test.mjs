@@ -39,6 +39,8 @@ test('evals: when resuming, what GPT delivered is not relaunched', () => {
   const { stdout } = mount('forge-resume')('resume', '--run', 'forge-shop-7', '--dir', '.');
   assert.match(stdout, /Delivered and confirmed[^\n]*: cart-tests/);
   assert.match(stdout, /To relaunch: docs-coupon\n/);
+  assert.match(stdout, /- docs-coupon: docs\/coupon\.md/);
+  assert.doesNotMatch(stdout, /not saved/);
 });
 
 test('evals: every pattern of a grader is a valid regular expression', () => {
