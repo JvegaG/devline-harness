@@ -2,9 +2,16 @@
 
 What changes for whoever uses the plugin, newest first. The number is the `version` in `.claude-plugin/plugin.json`. How the harness got here, and why, is in [Evolution](docs/en/evolution.md).
 
-## 3.6.1 (1 January 2027)
+## 3.6.2 (1 January 2027)
 
 First public version.
+
+### Fixed
+
+- `/forge --resume` also says what was asked of each unfinished block. Before, that was lost when Claude was the one writing it.
+- `/land` launched by `/polish` goes on without asking, as with `/forge`.
+
+## 3.6.1 (1 January 2027)
 
 ### Fixed
 

@@ -35,24 +35,27 @@ The two /land cases launch the real `reviewer` agent (Opus), so they are the exp
 
 ## Reference result
 
-Claude Code 2.1.358 with Opus 5.6, on 28 December 2026, without GPT (Codex is not installed in the sandbox). The Spanish text the skills had before gave the same scores.
+Claude Code 2.1.358 with Opus 5.6, on 1 January 2027, without GPT (Codex is not installed in the sandbox). `forge-resume` ran with version 3.6.2 and the rest with 3.6.1.
 
 | Case | Score | Runs | Cost per run |
 |---|---|---|---|
-| `forge-plan-gate` | 1.00 | 1 | 0.22 USD |
-| `forge-free-request` | 1.00 | 1 | 0.24 USD |
-| `forge-iteration-cap` | 1.00 | 1 | 0.24 USD |
-| `forge-resume` | 1.00 | 1 | 0.24 USD |
-| `land-seeded-bug` | 1.00 | 1 | 1.05 USD |
-| `land-clean-diff` | 1.00 | 2 | 0.93 USD |
+| `forge-plan-gate` | 1.00 | 1 | 0.26 USD |
+| `forge-free-request` | 1.00 | 1 | 0.27 USD |
+| `forge-iteration-cap` | 1.00 | 1 | 0.35 USD |
+| `forge-resume` | 1.00 | 1 | 0.16 USD |
+| `land-seeded-bug` | 1.00 | 1 | 1.06 USD |
+| `land-clean-diff` | 1.00 | 1 | 0.98 USD |
 
-`land-clean-diff` first scored 0.82: the reviewer found a real rounding case in the sample code and the judge took it for a contradiction. Its criterion now says that medium and low findings do not count against the report. One or two runs show that something broke; they do not measure small improvements.
+`forge-resume` scored 0.86 with 3.6.1: the state did not save what had been asked of a block, and Claude had to propose it. Since 3.6.2 it is saved, and Claude uses it as it is.
+
+`land-clean-diff` scored 0.82 in an earlier run: the reviewer found a real rounding case in the sample code and the judge took it for a contradiction. Its criterion now says that medium and low findings do not count against the report. One or two runs show that something broke; they do not measure small improvements.
 
 ## How they are set up
 
 - `_lib/fixture.sh` creates the test repo "shop" (Node without dependencies, `npm test` and `npm run lint`) with ticket 7 in `docs/tickets/7.md`.
 - `_lib/coupon-buggy` and `_lib/coupon-ok` are the two variants of the code and the tests; each case combines the ones it needs in the branch `feat/7-coupon`.
 - The run loads this repo as a plugin and uses a temporary HOME, so the fixture links the data folder and the cache to the workspace (`.sandbox/`). That way `devline trust` can write inside the sandbox and the graders read `.sandbox/ledger/events.jsonl`.
+- `devline` is not on the `PATH` inside a run, although it is in a normal session with the plugin. Claude finds it by its full path, and spends some turns on it.
 - The deterministic graders look at tool calls and at the ledger; the `llm` ones only judge the final report.
 - The `tool_used` patterns look for the subcommand (` verdict --`, ` resume …`) and not for `devline trust verdict`, because the orchestrator often keeps the path in a variable.
 

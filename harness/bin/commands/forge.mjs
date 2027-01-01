@@ -180,6 +180,8 @@ export const forgeCommands = {
       ...plan.toFinish.map(({ id, delivery }) => `  - ${id}: ${deliveryText(delivery)}`),
       `To relaunch: ${list(plan.toRelaunch)}`,
       `Pending: ${list(plan.pending)}`,
+      ...(plan.orders.length ? ['What was asked of each unfinished block:'] : []),
+      ...plan.orders.map(({ id, order }) => `  - ${id}: ${order ?? 'not saved'}`),
     ].join('\n'));
   },
 };

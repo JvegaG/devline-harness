@@ -30,14 +30,18 @@ export function resumePlan(state, deliveryOf) {
     .map((b) => ({ id: b.id, delivery: deliveryOfBlock(b) }));
   const inState = (...states) => running.filter(({ delivery }) => states.includes(delivery?.state));
   const ids = (list) => list.map(({ id }) => id);
+  const delivered = ids(inState('done'));
+  const stillRunning = ids(inState('running'));
+  const done = ids(marked.filter(isProven));
+  const settled = new Set([...done, ...delivered, ...stillRunning]);
   return {
     phase: state.phase,
     round: state.round ?? 0,
     maxIterations: state.maxIterations ?? null,
     greenSha: state.greenSha ?? null,
-    done: ids(marked.filter(isProven)),
-    delivered: ids(inState('done')),
-    stillRunning: ids(inState('running')),
+    done,
+    delivered,
+    stillRunning,
     toFinish: [
       ...inState('quota', 'unconfirmed', 'incomplete', 'failed'),
       ...marked.filter((b) => !isProven(b)).map(({ id, delivery }) => ({ id, delivery: delivery ?? UNPROVEN })),
@@ -45,5 +49,6 @@ export function resumePlan(state, deliveryOf) {
     ],
     toRelaunch: ids(running.filter(({ delivery }) => !delivery)),
     pending: ids(blocks.filter((b) => b.status === 'pending')),
+    orders: blocks.filter(({ id }) => !settled.has(id)).map(({ id, order }) => ({ id, order: order || null })),
   };
 }

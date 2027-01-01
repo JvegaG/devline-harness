@@ -13,7 +13,7 @@ Always write to the user in the language they use. Project-agnostic. Without Git
 ## Push: none until the PR is ready
 Each push runs the whole CI of the PR again and spends GitHub Actions minutes. The limit is `policy.json` → `push.maxPerPr` (2 today): the one that opened the PR and the one that leaves it ready. This is the only place with the rule; /forge and /polish point here.
 - How many it has and whether one is left: `devline trust pushes --dir <repo> --pr <n>`. It counts them on GitHub since the PR was opened, says how many local commits are not pushed and exits with code 3 at the limit. Look at it before any push, because it is easy to lose count from memory.
-- If the user started /land, and not /forge, ask before fixing anything: the branch may be someone else's. Record the review and give the report first. Without a yes there are no fixes, no second pass and no push.
+- If the user started /land, ask before fixing anything: the branch may be someone else's. Record the review and give the report first. Without a yes there are no fixes, no second pass and no push. If /forge or /polish launched it, go on without asking.
 - During /land there is no push. Fixes (from the first pass, the second and each round) are local commits in the branch's worktree; no remote backup is needed.
 - Both review passes read the local branch, not `origin/<branch>`: after the first push the remote falls behind on purpose. `reviewers` and `verdict` do the same and say where they measured; if they warn that the local branch does not contain the remote, merge the remote into it before going on.
 - The gates (typecheck, lint, format and the whole suite) run locally before telling the owner.
